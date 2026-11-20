@@ -1,23 +1,20 @@
 """External API gateway — webhook receiver, partner management, sync."""
+
 from __future__ import annotations
 
-import logging
 import hashlib
 import hmac
 import json
+import logging
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-from uuid import UUID, uuid4
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Header
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
 
-from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
-from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/gateway", tags=["Integrations Gateway"])
@@ -26,6 +23,7 @@ router = APIRouter(prefix="/gateway", tags=["Integrations Gateway"])
 # ---------------------------------------------------------------------------
 # Schemas
 # ---------------------------------------------------------------------------
+
 
 class PartnerCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
@@ -86,6 +84,7 @@ _sync_logs: List[Dict[str, Any]] = []
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _verify_webhook_signature(payload: bytes, signature: str, secret: str) -> bool:
     """Verify HMAC-SHA256 webhook signature."""
     expected = hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
@@ -102,6 +101,7 @@ def _check_ip_whitelist(client_ip: str, whitelist: List[str]) -> bool:
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
+
 
 @router.post("/partners", response_model=PartnerResponse)
 async def create_partner(
@@ -265,18 +265,18 @@ async def get_sync_logs(
     """Get sync logs."""
     logs = _sync_logs
     if partner_id:
-        logs = [l for l in logs if l["partner_id"] == partner_id]
+        logs = [log for log in logs if log["partner_id"] == partner_id]
     logs = logs[-limit:]
 
     return [
         SyncLogEntry(
-            id=l["id"],
-            partner_id=l["partner_id"],
-            event_type=l["event_type"],
-            payload_preview=l["payload_preview"],
-            status=l["status"],
-            error_message=l.get("error_message"),
-            created_at=l["created_at"],
+            id=log["id"],
+            partner_id=log["partner_id"],
+            event_type=log["event_type"],
+            payload_preview=log["payload_preview"],
+            status=log["status"],
+            error_message=log.get("error_message"),
+            created_at=log["created_at"],
         )
-        for l in logs
+        for log in logs
     ]

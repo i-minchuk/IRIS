@@ -1,16 +1,13 @@
-from app.modules.auth.recovery_codes import (
-    generate_recovery_codes, hash_recovery_codes, verify_recovery_code, consume_recovery_code
-)# app/modules/auth/router.py
-from fastapi import APIRouter, Depends, HTTPException, status, Response, Request
-from fastapi.security import OAuth2PasswordRequestForm
-from fastapi.responses import RedirectResponse
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import RedirectResponse
+from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import security
-from app.core.email import email_configured, send_password_reset_email
 from app.core.ai_key import (
     get_openai_api_key,
     is_openai_configured,
@@ -18,18 +15,45 @@ from app.core.ai_key import (
     set_openai_api_key,
 )
 from app.core.config import settings
-from app.core.security_utils import limiter, rate_limit_standard, rate_limit_refresh_route
-from app.db.session import get_db
-from app.modules.auth.schemas import (
-    User, UserResponse, UserCreate, UserUpdate, UserMeUpdate, Token, LoginRequest, RefreshTokenRequest,
-    ForgotPasswordRequest, ResetPasswordRequest, PasswordResetResponse,
-    ApiTokenCreate, ApiTokenResponse, ApiTokenListItem,
+from app.core.email import send_password_reset_email
+from app.core.security_utils import (
+    limiter,
+    rate_limit_refresh_route,
+    rate_limit_standard,
 )
-from app.modules.auth.models import ApiToken as ApiTokenModel
-from app.modules.auth.repository import UserRepository
-from app.modules.auth.deps import get_current_active_user, is_admin
-from app.modules.auth.totp import generate_totp_secret, get_totp_uri, generate_qr_code, verify_totp
 from app.core.session import SessionStore
+from app.db.session import get_db
+from app.modules.auth.deps import get_current_active_user, is_admin
+from app.modules.auth.models import ApiToken as ApiTokenModel
+from app.modules.auth.recovery_codes import (
+    consume_recovery_code,
+    generate_recovery_codes,
+    hash_recovery_codes,
+    verify_recovery_code,
+)  # app/modules/auth/router.py
+from app.modules.auth.repository import UserRepository
+from app.modules.auth.schemas import (
+    ApiTokenCreate,
+    ApiTokenListItem,
+    ApiTokenResponse,
+    ForgotPasswordRequest,
+    LoginRequest,
+    PasswordResetResponse,
+    RefreshTokenRequest,
+    ResetPasswordRequest,
+    Token,
+    User,
+    UserCreate,
+    UserMeUpdate,
+    UserResponse,
+    UserUpdate,
+)
+from app.modules.auth.totp import (
+    generate_qr_code,
+    generate_totp_secret,
+    get_totp_uri,
+    verify_totp,
+)
 
 router = APIRouter()
 
@@ -64,25 +88,27 @@ async def login_json(
     login_data: LoginRequest,
 ):
     """JSON-based вход. Возвращает access + refresh токены.
-    
+
     По умолчанию устанавливает HttpOnly cookies.
     Для JSON response используйте query параметр ?response_type=json
     """
     repo = UserRepository(db)
-    
+
     # Проверяем вход по email или username
     if login_data.email:
         user = await repo.get_by_email(email=login_data.email)
     else:
         user = await repo.get_by_username(username=login_data.username)
-    
-    if not user or not security.verify_password(login_data.password, user.hashed_password):
+
+    if not user or not security.verify_password(
+        login_data.password, user.hashed_password
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email/username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     # Если включен 2FA — требуем TOTP token
     if user.totp_enabled:
         totp_token = request.query_params.get("totp_token")
@@ -92,7 +118,7 @@ async def login_json(
                 detail="TOTP token required or invalid",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-    
+
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = security.create_access_token(
         data={"sub": str(user.id)}, expires_delta=access_token_expires
@@ -114,10 +140,15 @@ async def login_json(
 
     if response_type == "json":
         # Возвращаем токены в body (для совместимости)
-        return {"access_token": access_token, "refresh_token": refresh_token, "token_type": "bearer"}
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+        }
     else:
         # Устанавливаем HttpOnly cookies (рекомендуется для production)
         from app.modules.auth.cookies import set_auth_cookies
+
         set_auth_cookies(response, access_token, refresh_token)
         response.set_cookie(
             key="session_id",
@@ -129,7 +160,11 @@ async def login_json(
             path="/",
         )
 
-        return {"access_token": access_token, "refresh_token": refresh_token, "token_type": "bearer"}
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+        }
 
 
 @router.post("/login/oauth2", response_model=Token)
@@ -148,7 +183,9 @@ async def login_oauth2(
     """
     repo = UserRepository(db)
     user = await repo.get_by_email(email=form_data.username)
-    if not user or not security.verify_password(form_data.password, user.hashed_password):
+    if not user or not security.verify_password(
+        form_data.password, user.hashed_password
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -185,9 +222,14 @@ async def login_oauth2(
     response_type = request.query_params.get("response_type")
 
     if response_type == "json":
-        return {"access_token": access_token, "refresh_token": refresh_token, "token_type": "bearer"}
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+        }
     else:
         from app.modules.auth.cookies import set_auth_cookies
+
         set_auth_cookies(response, access_token, refresh_token)
         response.set_cookie(
             key="session_id",
@@ -199,7 +241,11 @@ async def login_oauth2(
             path="/",
         )
 
-        return {"access_token": access_token, "refresh_token": refresh_token, "token_type": "bearer"}
+        return {
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "token_type": "bearer",
+        }
 
 
 @router.post("/refresh", response_model=Token)
@@ -212,7 +258,7 @@ async def refresh_token(
     token_data: RefreshTokenRequest,
 ):
     """Обновление access token по refresh token.
-    
+
     По умолчанию устанавливает новые HttpOnly cookies.
     Для JSON response используйте query параметр ?response_type=json
     """
@@ -222,7 +268,8 @@ async def refresh_token(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        from jose import jwt, JWTError
+        from jose import JWTError, jwt
+
         payload = jwt.decode(
             token_data.refresh_token,
             settings.SECRET_KEY,
@@ -247,10 +294,10 @@ async def refresh_token(
         data={"sub": str(user.id)}, expires_delta=access_token_expires
     )
     new_refresh_token = security.create_refresh_token(data={"sub": str(user.id)})
-    
+
     # Проверка: использовать cookies или JSON response
     response_type = request.query_params.get("response_type")
-    
+
     if response_type == "json":
         return {
             "access_token": access_token,
@@ -259,6 +306,7 @@ async def refresh_token(
         }
     else:
         from app.modules.auth.cookies import set_auth_cookies
+
         set_auth_cookies(response, access_token, new_refresh_token)
 
         return {
@@ -303,6 +351,7 @@ async def update_users_me(
     current_password = update_data.pop("current_password", None)
     if new_password:
         from app.core.security import get_password_hash, verify_password
+
         if not current_password or not verify_password(
             current_password, current_user.hashed_password
         ):
@@ -415,7 +464,9 @@ async def revoke_api_token(
     )
     token = result.scalar_one_or_none()
     if not token:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Token not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Token not found"
+        )
 
     token.is_active = False
     await db.commit()
@@ -465,6 +516,7 @@ async def update_user(
     update_data = updates.model_dump(exclude_unset=True)
     if "password" in update_data:
         from app.core.security import get_password_hash
+
         update_data["hashed_password"] = get_password_hash(update_data.pop("password"))
     await repo.update(user, **update_data)
     return user
@@ -474,6 +526,7 @@ async def update_user(
 async def logout(request: Request, response: Response = None):
     """Выйти из системы и очистить cookies."""
     from app.modules.auth.cookies import clear_auth_cookies
+
     clear_auth_cookies(response)
     session_id = request.cookies.get("session_id")
     if session_id:
@@ -538,28 +591,31 @@ async def generate_2fa_recovery_codes(
     """Generate recovery codes for 2FA account recovery."""
     if not current_user.totp_enabled:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "2FA is not enabled")
-    
+
     codes = generate_recovery_codes(10)
     hashed = hash_recovery_codes(codes)
-    
+
     # Store hashed codes in user (need to add recovery_codes field to User model)
     # For now, store in a JSON field or separate table
     # Using user metadata as temporary storage
     from app.modules.auth.models import User as UserModel
+
     result = await db.execute(select(UserModel).where(UserModel.id == current_user.id))
     user = result.scalar_one()
-    
+
     # Store in a separate table or JSON field - using content as temp
-    if not hasattr(user, 'recovery_codes'):
+    if not hasattr(user, "recovery_codes"):
         # Create a simple storage mechanism
         import json
+
         from sqlalchemy import text
+
         await db.execute(
             text("UPDATE users SET recovery_codes = :codes WHERE id = :id"),
-            {"codes": json.dumps(hashed), "id": user.id}
+            {"codes": json.dumps(hashed), "id": user.id},
         )
         await db.commit()
-    
+
     return {"codes": codes, "count": len(codes)}
 
 
@@ -572,46 +628,49 @@ async def recover_with_2fa_code(
     data = await request.json()
     email = data.get("email")
     recovery_code = data.get("recovery_code")
-    
+
     if not email or not recovery_code:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Email and recovery code required")
-    
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Email and recovery code required"
+        )
+
     repo = UserRepository(db)
     user = await repo.get_by_email(email)
     if not user or not user.totp_enabled:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
-    
+
     # Check recovery codes
     import json
+
     from sqlalchemy import text
+
     result = await db.execute(
-        text("SELECT recovery_codes FROM users WHERE id = :id"),
-        {"id": user.id}
+        text("SELECT recovery_codes FROM users WHERE id = :id"), {"id": user.id}
     )
     row = result.scalar()
     if not row:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No recovery codes available")
-    
+
     hashed_codes = json.loads(row)
     if not verify_recovery_code(recovery_code, hashed_codes):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid recovery code")
-    
+
     # Consume the used code
     new_codes = consume_recovery_code(recovery_code, hashed_codes)
     await db.execute(
         text("UPDATE users SET recovery_codes = :codes WHERE id = :id"),
-        {"codes": json.dumps(new_codes), "id": user.id}
+        {"codes": json.dumps(new_codes), "id": user.id},
     )
-    
+
     # Generate tokens (bypass 2FA for this session)
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = security.create_access_token(
         data={"sub": str(user.id)}, expires_delta=access_token_expires
     )
     refresh_token = security.create_refresh_token(data={"sub": str(user.id)})
-    
+
     await db.commit()
-    
+
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
@@ -633,7 +692,9 @@ async def forgot_password(
     user = await repo.get_by_email(email=data.email)
     if not user:
         # Не раскрываем, существует ли email
-        return PasswordResetResponse(message="If the email exists, a reset link has been sent")
+        return PasswordResetResponse(
+            message="If the email exists, a reset link has been sent"
+        )
 
     reset_token = security.create_reset_token(
         data={"sub": str(user.id)},
@@ -687,7 +748,9 @@ async def reset_password(
         )
 
     # Проверяем срок действия токена
-    if user.reset_token_expires and user.reset_token_expires < datetime.now(timezone.utc):
+    if user.reset_token_expires and user.reset_token_expires < datetime.now(
+        timezone.utc
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Reset token has expired",
@@ -725,8 +788,10 @@ async def get_or_create_user_by_email(db: AsyncSession, email: str) -> User:
     if user:
         return user
     # Create a new user without password for SAML auth
-    from app.core.security import get_password_hash
     import secrets
+
+    from app.core.security import get_password_hash
+
     db_user = User(
         email=email,
         username=email.split("@")[0],
@@ -744,6 +809,7 @@ async def get_or_create_user_by_email(db: AsyncSession, email: str) -> User:
 @router.get("/saml/login")
 async def saml_login(request: Request):
     from app.modules.auth.saml import init_saml_auth, prepare_request
+
     auth = init_saml_auth(prepare_request(request))
     return RedirectResponse(auth.login())
 
@@ -751,6 +817,7 @@ async def saml_login(request: Request):
 @router.post("/saml/acs")
 async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
     from app.modules.auth.saml import init_saml_auth, prepare_request
+
     auth = init_saml_auth(prepare_request(request))
     auth.process_response()
     if auth.is_authenticated():
@@ -758,12 +825,15 @@ async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
         user = await get_or_create_user_by_email(db, email)
         tokens = _create_tokens_for_user(user)
         return RedirectResponse(f"/login?token={tokens['access_token']}")
-    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="SAML authentication failed")
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail="SAML authentication failed"
+    )
 
 
 @router.get("/saml/metadata")
 async def saml_metadata():
     from app.modules.auth.saml import init_saml_auth
+
     auth = init_saml_auth({})
     return Response(auth.get_settings().get_sp_metadata(), media_type="text/xml")
 
@@ -771,6 +841,7 @@ async def saml_metadata():
 # ---------------------------------------------------------------------------
 # Admin settings
 # ---------------------------------------------------------------------------
+
 
 class AIKeyUpdate(BaseModel):
     openai_api_key: str

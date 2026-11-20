@@ -5,6 +5,7 @@ app.tasks.documents.generate_pdf. Шрифт DejaVuSans bundled в app/assets/fo
 (без него кириллица в PDF не отображается — встроенные шрифты PyMuPDF
 латинские / CJK-only, см. reports/exporters.py).
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -116,16 +117,23 @@ def build_title_sheet_bytes(fields: dict[str, Any]) -> bytes:
     font = fitz.Font(fontfile=str(_resolve_font_path()))
 
     doc = fitz.open()
-    page = doc.new_page(width=fitz.paper_rect("a4").width,
-                        height=fitz.paper_rect("a4").height)
+    page = doc.new_page(
+        width=fitz.paper_rect("a4").width, height=fitz.paper_rect("a4").height
+    )
     w, h = page.rect.width, page.rect.height
     tw = fitz.TextWriter(page.rect)
 
     # Двойная рамка листа (20 / 5 мм от кромки — как в ГОСТ 2.301)
-    page.draw_rect(fitz.Rect(20 * _MM, 20 * _MM, w - 20 * _MM, h - 20 * _MM),
-                   color=(0, 0, 0), width=1.2)
-    page.draw_rect(fitz.Rect(5 * _MM, 5 * _MM, w - 5 * _MM, h - 5 * _MM),
-                   color=(0, 0, 0), width=2.0)
+    page.draw_rect(
+        fitz.Rect(20 * _MM, 20 * _MM, w - 20 * _MM, h - 20 * _MM),
+        color=(0, 0, 0),
+        width=1.2,
+    )
+    page.draw_rect(
+        fitz.Rect(5 * _MM, 5 * _MM, w - 5 * _MM, h - 5 * _MM),
+        color=(0, 0, 0),
+        width=2.0,
+    )
     frame_left, frame_bottom = 20 * _MM, h - 20 * _MM
 
     # Шапка внутри рамки: проект, наименование, обозначение
@@ -175,19 +183,25 @@ def build_title_sheet_bytes(fields: dict[str, Any]) -> bytes:
     # Заливка и сетка основной надписи
     page.draw_rect(fitz.Rect(x0, y0, x0 + stamp_w, y1), color=None, fill=(1, 1, 1))
     for cy in row_y:
-        page.draw_line(fitz.Point(x0, cy), fitz.Point(x0 + stamp_w, cy),
-                       color=(0, 0, 0), width=0.7)
+        page.draw_line(
+            fitz.Point(x0, cy), fitz.Point(x0 + stamp_w, cy), color=(0, 0, 0), width=0.7
+        )
     for cx in col_x:
-        page.draw_line(fitz.Point(cx, y0), fitz.Point(cx, y1),
-                       color=(0, 0, 0), width=0.7)
+        page.draw_line(
+            fitz.Point(cx, y0), fitz.Point(cx, y1), color=(0, 0, 0), width=0.7
+        )
     page.draw_rect(fitz.Rect(x0, y0, x0 + stamp_w, y1), color=(0, 0, 0), width=1.0)
 
     for row, c_from, c_to, text, size, _center in cells:
         cx0, cx1 = col_x[c_from], col_x[c_to]
         cy0, cy1 = row_y[row], row_y[row + 1]
         fitted = _fit_text(font, text, size, cx1 - cx0)
-        tw.append((cx0 + 3, cy1 - (cy1 - cy0) / 2 + size / 2 - 1),
-                  fitted, font=font, fontsize=size)
+        tw.append(
+            (cx0 + 3, cy1 - (cy1 - cy0) / 2 + size / 2 - 1),
+            fitted,
+            font=font,
+            fontsize=size,
+        )
 
     tw.write_text(page)
     return doc.tobytes()

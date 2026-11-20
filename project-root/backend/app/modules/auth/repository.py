@@ -1,9 +1,10 @@
 # app/modules/auth/repository.py
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.security import get_password_hash
 from app.modules.auth.models import User
 from app.modules.auth.schemas import UserCreate
-from app.core.security import get_password_hash
 
 
 class UserRepository:

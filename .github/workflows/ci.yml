@@ -26,6 +26,11 @@ jobs:
       - uses: ./.github/actions/frontend-install
       - name: Compile backend
         run: python -m compileall project-root/backend
+      - name: Lint backend with ruff
+        working-directory: project-root/backend
+        run: |
+          ruff check app
+          ruff format --check app
       - name: Security scan with safety
         continue-on-error: true # TODO: устранить 10 уязвимостей (python-jose<3.4.0, python-dotenv<1.2.2, ...), см. лог прогона
         run: |

@@ -1,15 +1,18 @@
 """Pydantic schemas for Archive API"""
-from datetime import datetime, date
-from typing import Optional, List, Any
-from uuid import UUID
+
+from datetime import date, datetime
 from decimal import Decimal
-from pydantic import BaseModel, ConfigDict, Field
 from enum import Enum
+from typing import Any, List, Optional
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # Enums
 class ArchiveEntryType(str, Enum):
     """Типы архивных записей"""
+
     DOCUMENT = "document"
     REVISION = "revision"
     REMARK = "remark"
@@ -30,6 +33,7 @@ class ArchiveEntryType(str, Enum):
 
 class ArchiveMaterialType(str, Enum):
     """Типы материалов"""
+
     STEEL = "steel"
     CONCRETE = "concrete"
     REINFORCEMENT = "reinforcement"
@@ -43,6 +47,7 @@ class ArchiveMaterialType(str, Enum):
 
 class ArchiveConstructionType(str, Enum):
     """Типы конструкций"""
+
     FOUNDATION = "foundation"
     COLUMN = "column"
     BEAM = "beam"
@@ -57,6 +62,7 @@ class ArchiveConstructionType(str, Enum):
 
 class ArchiveConstructionStatus(str, Enum):
     """Статусы конструкций"""
+
     PLANNED = "planned"
     IN_PRODUCTION = "in_production"
     INSTALLED = "installed"
@@ -68,6 +74,7 @@ class ArchiveConstructionStatus(str, Enum):
 # Attachment schemas
 class AttachmentCreate(BaseModel):
     """Создание вложения"""
+
     filename: str
     url: str
     type: str
@@ -76,12 +83,14 @@ class AttachmentCreate(BaseModel):
 
 class AttachmentResponse(AttachmentCreate):
     """Ответ с вложением"""
+
     model_config = ConfigDict(from_attributes=True)
 
 
 # Certificate schemas
 class CertificateCreate(BaseModel):
     """Создание сертификата"""
+
     number: str
     issued_at: datetime
     valid_until: datetime
@@ -90,12 +99,14 @@ class CertificateCreate(BaseModel):
 
 class CertificateResponse(CertificateCreate):
     """Ответ с сертификатом"""
+
     model_config = ConfigDict(from_attributes=True)
 
 
 # Archive Entry schemas
 class ArchiveEntryCreate(BaseModel):
     """Создание архивной записи"""
+
     project_id: int
     entry_type: ArchiveEntryType
     source_table: str
@@ -112,6 +123,7 @@ class ArchiveEntryCreate(BaseModel):
 
 class ArchiveEntryUpdate(BaseModel):
     """Обновление архивной записи"""
+
     title: Optional[str] = Field(None, max_length=255)
     description: Optional[str] = None
     content_snapshot: Optional[dict] = None
@@ -123,6 +135,7 @@ class ArchiveEntryUpdate(BaseModel):
 
 class ArchiveEntryResponse(BaseModel):
     """Ответ архивной записи"""
+
     id: UUID
     project_id: int
     entry_type: ArchiveEntryType
@@ -147,6 +160,7 @@ class ArchiveEntryResponse(BaseModel):
 # Archive Material schemas
 class ArchiveMaterialCreate(BaseModel):
     """Создание материала"""
+
     project_id: int
     material_type: ArchiveMaterialType
     name: str = Field(..., max_length=255)
@@ -162,6 +176,7 @@ class ArchiveMaterialCreate(BaseModel):
 
 class ArchiveMaterialUpdate(BaseModel):
     """Обновление материала"""
+
     name: Optional[str] = Field(None, max_length=255)
     specification: Optional[str] = Field(None, max_length=500)
     manufacturer: Optional[str] = Field(None, max_length=255)
@@ -174,6 +189,7 @@ class ArchiveMaterialUpdate(BaseModel):
 
 class ArchiveMaterialResponse(BaseModel):
     """Ответ материала"""
+
     id: UUID
     project_id: int
     material_type: ArchiveMaterialType
@@ -195,6 +211,7 @@ class ArchiveMaterialResponse(BaseModel):
 # Archive Construction schemas
 class ArchiveConstructionCreate(BaseModel):
     """Создание конструкции"""
+
     project_id: int
     name: str = Field(..., max_length=255)
     construction_type: ArchiveConstructionType
@@ -212,6 +229,7 @@ class ArchiveConstructionCreate(BaseModel):
 
 class ArchiveConstructionUpdate(BaseModel):
     """Обновление конструкции"""
+
     name: Optional[str] = Field(None, max_length=255)
     construction_type: Optional[ArchiveConstructionType] = None
     designation: Optional[str] = Field(None, max_length=100)
@@ -227,6 +245,7 @@ class ArchiveConstructionUpdate(BaseModel):
 
 class ArchiveConstructionResponse(BaseModel):
     """Ответ конструкции"""
+
     id: UUID
     project_id: int
     name: str
@@ -250,6 +269,7 @@ class ArchiveConstructionResponse(BaseModel):
 # Filter schemas
 class ArchiveFilter(BaseModel):
     """Фильтры для архива"""
+
     date_from: Optional[datetime] = None
     date_to: Optional[datetime] = None
     entry_types: List[ArchiveEntryType] = Field(default_factory=list)
@@ -262,6 +282,7 @@ class ArchiveFilter(BaseModel):
 # Statistics schemas
 class ArchiveStatistics(BaseModel):
     """Статистика по проекту"""
+
     total_entries: int
     by_type: dict[str, int]
     by_month: dict[str, int]
@@ -272,6 +293,7 @@ class ArchiveStatistics(BaseModel):
 # Search schemas
 class ArchiveSearchQuery(BaseModel):
     """Запрос поиска"""
+
     q: str
     project_id: int
     filters: Optional[ArchiveFilter] = None
@@ -281,6 +303,7 @@ class ArchiveSearchQuery(BaseModel):
 
 class SearchResultItem(BaseModel):
     """Элемент результата поиска"""
+
     id: UUID
     type: str  # 'entry', 'material', 'construction'
     title: str
@@ -292,6 +315,7 @@ class SearchResultItem(BaseModel):
 
 class ArchiveSearchResult(BaseModel):
     """Результат поиска"""
+
     entries: List[ArchiveEntryResponse]
     materials: List[ArchiveMaterialResponse]
     constructions: List[ArchiveConstructionResponse]
@@ -302,6 +326,7 @@ class ArchiveSearchResult(BaseModel):
 # Export schema
 class ArchiveExport(BaseModel):
     """Параметры экспорта"""
+
     format: str = Field(..., pattern="^(pdf|excel)$")
     filters: Optional[ArchiveFilter] = None
 
@@ -309,6 +334,7 @@ class ArchiveExport(BaseModel):
 # Timeline schema
 class TimelineEvent(BaseModel):
     """Событие таймлайна"""
+
     id: UUID
     type: str
     title: str
@@ -319,5 +345,6 @@ class TimelineEvent(BaseModel):
 
 class TimelineResponse(BaseModel):
     """Ответ таймлайна"""
+
     events: List[TimelineEvent]
     total: int

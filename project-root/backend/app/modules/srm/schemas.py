@@ -1,33 +1,74 @@
 """SRM Pydantic schemas (mirror frontend types in src/types/srm.ts)."""
-from datetime import datetime
-from typing import Optional, Literal
 
-from pydantic import BaseModel, Field, ConfigDict
+from datetime import datetime
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
 
 SupplierStatus = Literal[
-    "draft", "verification", "approved", "active", "suspended", "blacklisted", "archived"
+    "draft",
+    "verification",
+    "approved",
+    "active",
+    "suspended",
+    "blacklisted",
+    "archived",
 ]
-SupplierType = Literal["manufacturer", "distributor", "contractor", "service_provider", "customer"]
-SupplierCategory = Literal["materials", "equipment", "services", "subcontractors", "supply"]
+SupplierType = Literal[
+    "manufacturer", "distributor", "contractor", "service_provider", "customer"
+]
+SupplierCategory = Literal[
+    "materials", "equipment", "services", "subcontractors", "supply"
+]
 PurchaseRequestStatus = Literal[
-    "draft", "submitted", "manager_review", "director_review", "approved", "rejected",
-    "rfq_sent", "quotation_received", "comparison", "po_issued", "completed",
+    "draft",
+    "submitted",
+    "manager_review",
+    "director_review",
+    "approved",
+    "rejected",
+    "rfq_sent",
+    "quotation_received",
+    "comparison",
+    "po_issued",
+    "completed",
 ]
 RequestPriority = Literal["low", "medium", "high", "critical"]
 ContractStatus = Literal[
-    "draft", "legal_review", "negotiation", "approved", "signed", "active", "completed", "terminated"
+    "draft",
+    "legal_review",
+    "negotiation",
+    "approved",
+    "signed",
+    "active",
+    "completed",
+    "terminated",
 ]
 OrderStatus = Literal[
-    "draft", "submitted", "confirmed", "in_production", "shipped", "in_transit",
-    "customs", "delivered", "inspection", "accepted", "rejected", "completed",
+    "draft",
+    "submitted",
+    "confirmed",
+    "in_production",
+    "shipped",
+    "in_transit",
+    "customs",
+    "delivered",
+    "inspection",
+    "accepted",
+    "rejected",
+    "completed",
 ]
-InvoiceStatus = Literal["received", "verified", "approved", "paid", "overdue", "cancelled"]
+InvoiceStatus = Literal[
+    "received", "verified", "approved", "paid", "overdue", "cancelled"
+]
 
 
 # ---------- Supplier ----------
 
+
 class SupplierBase(BaseModel):
     """Shared supplier fields."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: str = Field(..., min_length=1, max_length=255)
@@ -53,6 +94,7 @@ class SupplierCreate(SupplierBase):
 
 class SupplierUpdate(BaseModel):
     """Schema for updating supplier fields (all optional)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: Optional[str] = Field(None, min_length=1, max_length=255)
@@ -74,6 +116,7 @@ class SupplierUpdate(BaseModel):
 
 class SupplierResponse(SupplierBase):
     """Supplier response schema."""
+
     id: int
     created_at: datetime
     updated_at: datetime
@@ -81,6 +124,7 @@ class SupplierResponse(SupplierBase):
 
 # ---------- Customer ----------
 # Заказчики — отдельное хранилище, поля совпадают с поставщиками.
+
 
 class CustomerCreate(SupplierBase):
     """Schema for creating a customer."""
@@ -96,8 +140,10 @@ class CustomerResponse(SupplierResponse):
 
 # ---------- PurchaseRequest ----------
 
+
 class PurchaseRequestBase(BaseModel):
     """Shared purchase request fields."""
+
     model_config = ConfigDict(from_attributes=True)
 
     number: str = Field("", max_length=100)
@@ -119,6 +165,7 @@ class PurchaseRequestCreate(PurchaseRequestBase):
 
 class PurchaseRequestUpdate(BaseModel):
     """Schema for updating purchase request fields (all optional)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     number: Optional[str] = Field(None, max_length=100)
@@ -136,6 +183,7 @@ class PurchaseRequestUpdate(BaseModel):
 
 class PurchaseRequestResponse(PurchaseRequestBase):
     """Purchase request response schema."""
+
     id: int
     created_at: datetime
     # Скрывается (None) для ролей без finance.read
@@ -144,8 +192,10 @@ class PurchaseRequestResponse(PurchaseRequestBase):
 
 # ---------- Contract ----------
 
+
 class ContractBase(BaseModel):
     """Shared contract fields."""
+
     model_config = ConfigDict(from_attributes=True)
 
     number: str = Field(..., min_length=1, max_length=100)
@@ -170,6 +220,7 @@ class ContractCreate(ContractBase):
 
 class ContractUpdate(BaseModel):
     """Schema for updating contract fields (all optional)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     number: Optional[str] = Field(None, min_length=1, max_length=100)
@@ -190,6 +241,7 @@ class ContractUpdate(BaseModel):
 
 class ContractResponse(ContractBase):
     """Contract response schema."""
+
     id: int
     # Скрывается (None) для ролей без finance.read
     amount: Optional[float] = None
@@ -197,8 +249,10 @@ class ContractResponse(ContractBase):
 
 # ---------- PurchaseOrder ----------
 
+
 class PurchaseOrderBase(BaseModel):
     """Shared purchase order fields."""
+
     model_config = ConfigDict(from_attributes=True)
 
     number: str = Field(..., min_length=1, max_length=100)
@@ -219,6 +273,7 @@ class PurchaseOrderCreate(PurchaseOrderBase):
 
 class PurchaseOrderUpdate(BaseModel):
     """Schema for updating purchase order fields (all optional)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     number: Optional[str] = Field(None, min_length=1, max_length=100)
@@ -235,6 +290,7 @@ class PurchaseOrderUpdate(BaseModel):
 
 class PurchaseOrderResponse(PurchaseOrderBase):
     """Purchase order response schema."""
+
     id: int
     # Скрывается (None) для ролей без finance.read
     amount: Optional[float] = None
@@ -242,8 +298,10 @@ class PurchaseOrderResponse(PurchaseOrderBase):
 
 # ---------- Invoice ----------
 
+
 class InvoiceBase(BaseModel):
     """Shared invoice fields."""
+
     model_config = ConfigDict(from_attributes=True)
 
     number: str = Field(..., min_length=1, max_length=100)
@@ -264,6 +322,7 @@ class InvoiceCreate(InvoiceBase):
 
 class InvoiceUpdate(BaseModel):
     """Schema for updating invoice fields (all optional)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     number: Optional[str] = Field(None, min_length=1, max_length=100)
@@ -280,6 +339,7 @@ class InvoiceUpdate(BaseModel):
 
 class InvoiceResponse(InvoiceBase):
     """Invoice response schema."""
+
     id: int
     # Скрывается (None) для ролей без finance.read
     amount: Optional[float] = None

@@ -1,13 +1,17 @@
 """Task DTOs for API requests and responses."""
+
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, Field, ConfigDict
-from app.core.enums import TaskType, TaskStatus, TaskPriority
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.core.enums import TaskPriority, TaskStatus, TaskType
 
 
 # === Create/Update ===
 class TaskCreate(BaseModel):
     """Create a new task."""
+
     title: str = Field(..., min_length=1, max_length=500)
     description: Optional[str] = None
     type: TaskType = TaskType.PRODUCTION
@@ -25,6 +29,7 @@ class TaskCreate(BaseModel):
 
 class TaskUpdate(BaseModel):
     """Update task fields."""
+
     title: Optional[str] = Field(None, min_length=1, max_length=500)
     description: Optional[str] = None
     type: Optional[TaskType] = None
@@ -45,6 +50,7 @@ class TaskUpdate(BaseModel):
 
 class TaskStatusUpdate(BaseModel):
     """Update task status with sync to production tables."""
+
     status: TaskStatus
     percent_complete: Optional[int] = Field(None, ge=0, le=100)
     notes: Optional[str] = None
@@ -53,6 +59,7 @@ class TaskStatusUpdate(BaseModel):
 # === Response ===
 class TaskResponse(BaseModel):
     """Task response with related entities."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -91,6 +98,7 @@ class TaskResponse(BaseModel):
 # === Paginated List ===
 class PaginatedTaskList(BaseModel):
     """Paginated list of tasks."""
+
     items: list[TaskResponse]
     total: int
     page: int
@@ -101,6 +109,7 @@ class PaginatedTaskList(BaseModel):
 # === Filtering ===
 class TaskFilters(BaseModel):
     """Filters for task list."""
+
     project_id: Optional[int] = None
     project_code: Optional[str] = None
     assignee_id: Optional[int] = None
@@ -117,6 +126,7 @@ class TaskFilters(BaseModel):
 # === Summary/Statistics ===
 class TaskStatistics(BaseModel):
     """Task statistics for dashboard."""
+
     total: int
     by_status: dict[str, int]
     by_priority: dict[str, int]

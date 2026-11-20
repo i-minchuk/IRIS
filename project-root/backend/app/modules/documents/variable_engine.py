@@ -1,13 +1,14 @@
 """Variable engine: substitution, cascade updates, computed variables."""
+
 import re
 from datetime import datetime, timezone
 from typing import Dict, Optional
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.variables.models import Variable
 from app.modules.documents.models import Document
-
+from app.modules.variables.models import Variable
 
 VARIABLE_PATTERN = re.compile(r"\{\{(\s*[\w.]+\s*)\}\}")
 
@@ -19,7 +20,12 @@ def evaluate_expression(expression: str, context: Dict[str, str]) -> Optional[st
     try:
         # Only allow basic math and context variables
         safe_dict = {"__builtins__": {}}
-        safe_dict.update({k: float(v) if v.replace(".", "", 1).isdigit() else v for k, v in context.items()})
+        safe_dict.update(
+            {
+                k: float(v) if v.replace(".", "", 1).isdigit() else v
+                for k, v in context.items()
+            }
+        )
         result = eval(expression, safe_dict)
         return str(result)
     except Exception:
@@ -66,7 +72,7 @@ async def collect_variables(
     # Computed variables (project or document level)
     computed_result = await session.execute(
         select(Variable).where(
-            Variable.is_computed == True,
+            Variable.is_computed is True,
             Variable.project_id.in_([project_id]) if project_id else True,
         )
     )
@@ -81,9 +87,11 @@ async def collect_variables(
 
 def substitute_template(template: str, variables: Dict[str, str]) -> str:
     """Replace {{key}} with values. Leave unmatched variables as-is."""
+
     def replacer(match: re.Match) -> str:
         key = match.group(1).strip()
         return variables.get(key, match.group(0))
+
     return VARIABLE_PATTERN.sub(replacer, template)
 
 
@@ -142,7 +150,9 @@ async def cascade_update(
         if doc.variables_snapshot is None:
             doc.variables_snapshot = {}
         doc.variables_snapshot["rendered"] = rendered
-        doc.variables_snapshot["last_rendered_at"] = datetime.now(timezone.utc).isoformat()
+        doc.variables_snapshot["last_rendered_at"] = datetime.now(
+            timezone.utc
+        ).isoformat()
         snapshots[doc.id] = rendered
     await session.commit()
     return snapshots

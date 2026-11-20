@@ -1,8 +1,8 @@
 import asyncio
 import logging
 import smtplib
-from email.mime.text import MIMEText
 from email.header import Header
+from email.mime.text import MIMEText
 
 from sendgrid import SendGridAPIClient
 from sendgrid.helpers.mail import Mail
@@ -59,7 +59,9 @@ async def send_email(
     return await asyncio.to_thread(_send_via_smtp, to, subject, html_content)
 
 
-async def send_password_reset_email(to: str, reset_link: str, expires_minutes: int = 30) -> int | None:
+async def send_password_reset_email(
+    to: str, reset_link: str, expires_minutes: int = 30
+) -> int | None:
     """Письмо со ссылкой на сброс пароля."""
     subject = "Восстановление пароля — ДокПоток IRIS"
     html = f"""
@@ -91,34 +93,34 @@ async def send_notification_email(
     user_email: str, notification_type: str, data: dict
 ) -> int | None:
     templates = {
-    "workflow_started": {
-        "subject": "Новый маршрут согласования",
-        "html": "<h1>Вам назначен маршрут согласования</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Срок: {deadline_hours} ч</p>",
-    },
-    "step_assigned": {
-        "subject": "Новый этап согласования",
-        "html": "<h1>Вам назначен этап согласования</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Срок: {deadline_hours} ч</p>",
-    },
-    "step_approved": {
-        "subject": "Этап согласован",
-        "html": "<h1>Этап согласован</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p>",
-    },
-    "step_rejected": {
-        "subject": "Отказ в согласовании",
-        "html": "<h1>Отказ в согласовании</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Причина: {reason}</p>",
-    },
-    "step_rejected_return": {
-        "subject": "Возврат на доработку",
-        "html": "<h1>Этап возвращён на доработку</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Причина: {reason}</p>",
-    },
-    "step_delegated": {
-        "subject": "Делегирование этапа",
-        "html": "<h1>Вам делегирован этап согласования</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Причина: {reason}</p>",
-    },
-    "workflow_completed": {
-        "subject": "Маршрут согласования завершён",
-        "html": "<h1>Маршрут согласования завершён</h1><p>Документ: {document_name}</p><p>Все этапы пройдены.</p>",
-    },
+        "workflow_started": {
+            "subject": "Новый маршрут согласования",
+            "html": "<h1>Вам назначен маршрут согласования</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Срок: {deadline_hours} ч</p>",
+        },
+        "step_assigned": {
+            "subject": "Новый этап согласования",
+            "html": "<h1>Вам назначен этап согласования</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Срок: {deadline_hours} ч</p>",
+        },
+        "step_approved": {
+            "subject": "Этап согласован",
+            "html": "<h1>Этап согласован</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p>",
+        },
+        "step_rejected": {
+            "subject": "Отказ в согласовании",
+            "html": "<h1>Отказ в согласовании</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Причина: {reason}</p>",
+        },
+        "step_rejected_return": {
+            "subject": "Возврат на доработку",
+            "html": "<h1>Этап возвращён на доработку</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Причина: {reason}</p>",
+        },
+        "step_delegated": {
+            "subject": "Делегирование этапа",
+            "html": "<h1>Вам делегирован этап согласования</h1><p>Документ: {document_name}</p><p>Этап: {step_name}</p><p>Причина: {reason}</p>",
+        },
+        "workflow_completed": {
+            "subject": "Маршрут согласования завершён",
+            "html": "<h1>Маршрут согласования завершён</h1><p>Документ: {document_name}</p><p>Все этапы пройдены.</p>",
+        },
     }
     template = templates.get(
         notification_type,

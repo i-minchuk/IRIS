@@ -1,23 +1,26 @@
 """Documents service - business logic layer."""
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional, List, Dict, Any
-from sqlalchemy.ext.asyncio import AsyncSession
-from fastapi import HTTPException, status
-
-from app.modules.documents.repository import (
-    DocumentRepository, RevisionRepository,
-    ApprovalWorkflowRepository, ActionTaskStatusRepository,
-    DelegationRepository,
-)
-from app.modules.documents.variable_engine import render_document, cascade_update
-from app.modules.gamification.service import GamificationService
-from app.modules.gamification.repository import NotificationRepository
-from app.parser.indexer import DocumentIndexer
-from app.parser.factory import ParserFactory
-from app.ai.classification import classify_document
-import logging
 import io
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional
+
+from fastapi import HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.ai.classification import classify_document
+from app.modules.documents.repository import (
+    ActionTaskStatusRepository,
+    ApprovalWorkflowRepository,
+    DelegationRepository,
+    DocumentRepository,
+    RevisionRepository,
+)
+from app.modules.documents.variable_engine import cascade_update, render_document
+from app.modules.gamification.repository import NotificationRepository
+from app.modules.gamification.service import GamificationService
+from app.parser.base import ParsedDocument
+from app.parser.indexer import DocumentIndexer
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +49,8 @@ def business_hours_between(start: datetime, end: datetime) -> float:
     finish = _to_business_tz(end)
     total = 0.0
     day = current.date()
-    from datetime import time as dtime, timedelta as dt_delta
+    from datetime import time as dtime
+    from datetime import timedelta as dt_delta
 
     while True:
         day_start = datetime.combine(
@@ -68,7 +72,7 @@ def business_hours_between(start: datetime, end: datetime) -> float:
 
 class DocumentService:
     """Service for document business logic."""
-    
+
     def __init__(self, db: AsyncSession):
         self.db = db
         self.doc_repo = DocumentRepository(db)
@@ -77,7 +81,7 @@ class DocumentService:
         self.action_task_repo = ActionTaskStatusRepository(db)
         self.notif_repo = NotificationRepository(db)
         self.delegation_repo = DelegationRepository(db)
-    
+
     async def list_documents(
         self,
         project_id: Optional[int] = None,
@@ -85,7 +89,7 @@ class DocumentService:
     ) -> List[Dict[str, Any]]:
         """List documents with filters."""
         docs = await self.doc_repo.get_by_project(project_id, section_id)
-        
+
         return [
             {
                 "id": d.id,
@@ -102,23 +106,22 @@ class DocumentService:
             }
             for d in docs
         ]
-    
+
     async def get_document(self, document_id: int) -> Dict[str, Any]:
         """Get document by ID with full details."""
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
-        
+
         locked_by_user = None
         if doc.locked_by:
             locked_by_user = {
                 "id": doc.locked_by.id,
-                "full_name": doc.locked_by.full_name or doc.locked_by.email
+                "full_name": doc.locked_by.full_name or doc.locked_by.email,
             }
-        
+
         return {
             "id": doc.id,
             "number": doc.number,
@@ -127,7 +130,9 @@ class DocumentService:
             "status": doc.status,
             "discipline": doc.discipline,
             "crs_code": doc.crs_code,
-            "crs_approved_date": doc.crs_approved_date.isoformat() if doc.crs_approved_date else None,
+            "crs_approved_date": doc.crs_approved_date.isoformat()
+            if doc.crs_approved_date
+            else None,
             "content": doc.content,
             "variables_snapshot": doc.variables_snapshot,
             "author_id": doc.author_id,
@@ -152,11 +157,9 @@ class DocumentService:
                 for r in doc.revisions
             ],
         }
-    
+
     async def create_document(
-        self, 
-        data: Dict[str, Any],
-        user_id: int
+        self, data: Dict[str, Any], user_id: int
     ) -> Dict[str, Any]:
         """Create new document."""
         doc_data = {
@@ -176,16 +179,16 @@ class DocumentService:
             "standard_ids": data.get("standard_ids") or [],
             "process_task_id": data.get("process_task_id"),
         }
-        
+
         doc = await self.doc_repo.create(doc_data)
-        
+
         # AI auto-classification if content available
         content = ""
         if doc.content and isinstance(doc.content, dict):
             content = doc.content.get("body") or doc.content.get("text") or ""
         if not content:
             content = doc.name or ""
-        
+
         if content:
             try:
                 result = await classify_document(content)
@@ -197,7 +200,7 @@ class DocumentService:
 
         # Уведомляем исполнителей о назначении документа в работу
         await self._notify_assignees(doc, doc.assignee_ids or [], user_id)
-        
+
         return {
             "id": doc.id,
             "number": doc.number,
@@ -208,7 +211,7 @@ class DocumentService:
             "ai_confidence": doc.ai_confidence,
             "process_task_id": doc.process_task_id,
         }
-    
+
     async def update_document(
         self,
         document_id: int,
@@ -219,14 +222,13 @@ class DocumentService:
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
-        
+
         # Снимок исполнителей до обновления — для уведомления только новых.
         old_assignee_ids = set(doc.assignee_ids or [])
         # Remember whether the document was already approved to avoid duplicate awards.
-        was_already_approved = doc.status == 'approved'
+        was_already_approved = doc.status == "approved"
         # При смене проекта привязка к этапу/комплекту/разделу старого проекта
         # теряет смысл — сбрасываем, чтобы документ не висел в чужой структуре.
         if (
@@ -239,12 +241,12 @@ class DocumentService:
             data["kit_id"] = None
             data["section_id"] = None
         doc = await self.doc_repo.update(doc, data)
-        
+
         # Gamification: award XP/points when document is approved.
         # Bonus points are given for speed (approved before planned deadline)
         # and quality (minimal revisions).
         if (
-            data.get('status') == 'approved'
+            data.get("status") == "approved"
             and doc.author_id
             and not was_already_approved
         ):
@@ -295,6 +297,7 @@ class DocumentService:
                 # История замен согласующих — кто, когда и кого изменил.
                 try:
                     from sqlalchemy import select as _select
+
                     from app.modules.auth.models import User as _User
 
                     current_content = (
@@ -302,29 +305,43 @@ class DocumentService:
                     )
                     history = list(current_content.get("assignee_history") or [])
                     changed_ids = sorted(new_assignee_ids | removed_assignee_ids)
-                    id_filter = list(set(changed_ids) | ({actor_id} if actor_id else set()))
+                    id_filter = list(
+                        set(changed_ids) | ({actor_id} if actor_id else set())
+                    )
                     rows = (
-                        await self.db.execute(
-                            _select(_User).where(_User.id.in_(id_filter))
+                        (
+                            await self.db.execute(
+                                _select(_User).where(_User.id.in_(id_filter))
+                            )
                         )
-                    ).scalars().all()
+                        .scalars()
+                        .all()
+                    )
                     names = {u.id: (u.full_name or u.email or f"№{u.id}") for u in rows}
-                    history.append({
-                        "at": datetime.now(timezone.utc).isoformat(),
-                        "actor_id": actor_id,
-                        "actor_name": names.get(actor_id) if actor_id else None,
-                        "added": [names.get(uid, f"№{uid}") for uid in sorted(new_assignee_ids)],
-                        "removed": [
-                            names.get(uid, f"№{uid}") for uid in sorted(removed_assignee_ids)
-                        ],
-                    })
+                    history.append(
+                        {
+                            "at": datetime.now(timezone.utc).isoformat(),
+                            "actor_id": actor_id,
+                            "actor_name": names.get(actor_id) if actor_id else None,
+                            "added": [
+                                names.get(uid, f"№{uid}")
+                                for uid in sorted(new_assignee_ids)
+                            ],
+                            "removed": [
+                                names.get(uid, f"№{uid}")
+                                for uid in sorted(removed_assignee_ids)
+                            ],
+                        }
+                    )
                     current_content["assignee_history"] = history[-20:]
                     await self.doc_repo.update(doc, {"content": current_content})
                 except Exception as exc:
-                    logger.warning("Failed to record assignee history for doc %s: %s", doc.id, exc)
+                    logger.warning(
+                        "Failed to record assignee history for doc %s: %s", doc.id, exc
+                    )
             if new_assignee_ids:
                 await self._notify_assignees(doc, list(new_assignee_ids), actor_id)
-        
+
         return {
             "id": doc.id,
             "number": doc.number,
@@ -364,7 +381,12 @@ class DocumentService:
                 )
             except Exception as exc:
                 # Уведомление не должно ломать основную операцию с документом.
-                logger.warning("Failed to notify assignee %s for doc %s: %s", assignee_id, doc.id, exc)
+                logger.warning(
+                    "Failed to notify assignee %s for doc %s: %s",
+                    assignee_id,
+                    doc.id,
+                    exc,
+                )
 
     def _pending_approver_ids(self, doc, approvals: List[Dict[str, Any]]) -> List[int]:
         """Согласующие из assignee_ids, которые ещё не согласовали."""
@@ -405,7 +427,9 @@ class DocumentService:
                 )
             except Exception as exc:
                 # Уведомление не должно ломать согласование.
-                logger.warning("Failed to notify approver %s for doc %s: %s", uid, doc.id, exc)
+                logger.warning(
+                    "Failed to notify approver %s for doc %s: %s", uid, doc.id, exc
+                )
 
     async def copy_document(
         self,
@@ -416,30 +440,31 @@ class DocumentService:
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
         if doc.is_deleted:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot copy an excluded document"
+                detail="Cannot copy an excluded document",
             )
-        new_doc = await self.doc_repo.create({
-            "project_id": doc.project_id,
-            "stage_id": doc.stage_id,
-            "kit_id": doc.kit_id,
-            "section_id": doc.section_id,
-            "number": doc.number,
-            "name": f"{doc.name} (копия)",
-            "doc_type": doc.doc_type,
-            "status": "draft",
-            "author_id": user_id,
-            "content": doc.content,
-            "variables_snapshot": doc.variables_snapshot,
-            "assignee_ids": doc.assignee_ids or [],
-            "standard_ids": doc.standard_ids or [],
-            "process_task_id": None,
-        })
+        new_doc = await self.doc_repo.create(
+            {
+                "project_id": doc.project_id,
+                "stage_id": doc.stage_id,
+                "kit_id": doc.kit_id,
+                "section_id": doc.section_id,
+                "number": doc.number,
+                "name": f"{doc.name} (копия)",
+                "doc_type": doc.doc_type,
+                "status": "draft",
+                "author_id": user_id,
+                "content": doc.content,
+                "variables_snapshot": doc.variables_snapshot,
+                "assignee_ids": doc.assignee_ids or [],
+                "standard_ids": doc.standard_ids or [],
+                "process_task_id": None,
+            }
+        )
         return {
             "id": new_doc.id,
             "number": new_doc.number,
@@ -457,13 +482,12 @@ class DocumentService:
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
         if doc.is_deleted:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail="Document is already excluded"
+                detail="Document is already excluded",
             )
         doc = await self.doc_repo.soft_delete(doc, user_id, reason)
         return {
@@ -484,13 +508,11 @@ class DocumentService:
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
         if not doc.is_deleted:
             raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Document is not excluded"
+                status_code=status.HTTP_409_CONFLICT, detail="Document is not excluded"
             )
         doc = await self.doc_repo.restore(doc)
         return {
@@ -500,77 +522,62 @@ class DocumentService:
             "status": doc.status,
             "is_deleted": doc.is_deleted,
         }
-    
-    async def lock_document(
-        self,
-        document_id: int,
-        user_id: int
-    ) -> Dict[str, Any]:
+
+    async def lock_document(self, document_id: int, user_id: int) -> Dict[str, Any]:
         """Lock document."""
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
-        
+
         if doc.locked_by_id and doc.locked_by_id != user_id:
             # Get locker info for error message
             from sqlalchemy import select
+
             from app.modules.auth.models import User
+
             result = await self.db.execute(
                 select(User).where(User.id == doc.locked_by_id)
             )
             locker = result.scalar_one_or_none()
-            
+
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail={
                     "message": "Document already locked",
                     "locked_by": locker.full_name or locker.email if locker else None,
-                }
+                },
             )
-        
+
         doc = await self.doc_repo.lock(doc, user_id)
-        
+
         return {
             "document_id": doc.id,
             "locked_by_id": doc.locked_by_id,
-            "locked_at": doc.locked_at.isoformat() if doc.locked_at else None
+            "locked_at": doc.locked_at.isoformat() if doc.locked_at else None,
         }
-    
-    async def unlock_document(
-        self,
-        document_id: int,
-        user_id: int
-    ) -> Dict[str, Any]:
+
+    async def unlock_document(self, document_id: int, user_id: int) -> Dict[str, Any]:
         """Unlock document."""
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
-        
+
         if doc.locked_by_id and doc.locked_by_id != user_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Document locked by another user"
+                detail="Document locked by another user",
             )
-        
+
         doc = await self.doc_repo.unlock(doc)
-        
-        return {
-            "document_id": doc.id,
-            "locked_by_id": None,
-            "locked_at": None
-        }
-    
+
+        return {"document_id": doc.id, "locked_by_id": None, "locked_at": None}
+
     async def create_revision(
-        self,
-        document_id: int,
-        data: Dict[str, Any],
-        user_id: int
+        self, document_id: int, data: Dict[str, Any], user_id: int
     ) -> Dict[str, Any]:
         """Create new revision."""
         revision_data = {
@@ -587,20 +594,14 @@ class DocumentService:
             "affected_variables": data.get("affected_variables", []),
             "affected_documents": data.get("affected_documents", []),
         }
-        
+
         revision = await self.revision_repo.create(revision_data)
         await self.revision_repo.update_document_revision(document_id, revision.id)
-        
-        return {
-            "id": revision.id,
-            "number": revision.number,
-            "status": revision.status
-        }
-    
+
+        return {"id": revision.id, "number": revision.number, "status": revision.status}
+
     async def bulk_import_documents(
-        self,
-        items: list[Dict[str, Any]],
-        user_id: int
+        self, items: list[Dict[str, Any]], user_id: int
     ) -> List[Dict[str, Any]]:
         """Bulk import documents from external registry (Excel/MDR)."""
         created: List[Dict[str, Any]] = []
@@ -620,42 +621,42 @@ class DocumentService:
                 "variables_snapshot": item.get("variables_snapshot", {}),
             }
             doc = await self.doc_repo.create(doc_data)
-            created.append({
-                "id": doc.id,
-                "number": doc.number,
-                "name": doc.name,
-                "status": doc.status,
-            })
+            created.append(
+                {
+                    "id": doc.id,
+                    "number": doc.number,
+                    "name": doc.name,
+                    "status": doc.status,
+                }
+            )
         return created
-    
+
     async def upload_document_file(
-        self,
-        document_id: int,
-        file_stream: bytes,
-        file_name: str,
-        user_id: int
+        self, document_id: int, file_stream: bytes, file_name: str, user_id: int
     ) -> Dict[str, Any]:
         """Upload a file for a document, create a revision and index content."""
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
-        
-        from app.core.config import settings
+
         import os
         import uuid
-        
+
+        from app.core.config import settings
+
         ext = os.path.splitext(file_name)[1].lower()
         safe_name = f"{uuid.uuid4().hex}{ext}"
-        doc_dir = os.path.join(settings.IRIS_STORAGE_ROOT, "documents", str(document_id))
+        doc_dir = os.path.join(
+            settings.IRIS_STORAGE_ROOT, "documents", str(document_id)
+        )
         os.makedirs(doc_dir, exist_ok=True)
         file_path = os.path.join(doc_dir, safe_name)
-        
+
         with open(file_path, "wb") as f:
             f.write(file_stream)
-        
+
         revision = await self.create_revision(
             document_id,
             {
@@ -666,9 +667,11 @@ class DocumentService:
             },
             user_id,
         )
-        
-        await self.index_document(document_id, file_stream=file_stream, file_name=file_name)
-        
+
+        await self.index_document(
+            document_id, file_stream=file_stream, file_name=file_name
+        )
+
         return {
             "document_id": document_id,
             "revision_id": revision["id"],
@@ -688,87 +691,96 @@ class DocumentService:
                 "revision_id": data.get("revision_id"),
                 "route_type": data.get("route_type"),
             },
-            data.get("stages", [])
+            data.get("stages", []),
         )
-        
+
         return {
             "id": workflow.id,
             "status": workflow.status,
-            "stages_count": len(data.get("stages", []))
+            "stages_count": len(data.get("stages", [])),
         }
-    
+
     async def submit_for_approval(
-        self,
-        document_id: int,
-        user_id: int
+        self, document_id: int, user_id: int
     ) -> Dict[str, Any]:
         """Submit document for approval (CRS)."""
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
-        
+
         if doc.status in ("crs_pending", "crs_approved", "approved"):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Document already in status '{doc.status}'"
+                detail=f"Document already in status '{doc.status}'",
             )
-        
+
         # Create default approval workflow stages
         default_stages = [
-            {"stage_id": "author_check", "name": "Проверка автора", "role": "author", "required": True},
-            {"stage_id": "peer_review", "name": "Рецензирование", "role": "reviewer", "required": True},
-            {"stage_id": "project_lead", "name": "Утверждение руководителем", "role": "project_lead", "required": True},
+            {
+                "stage_id": "author_check",
+                "name": "Проверка автора",
+                "role": "author",
+                "required": True,
+            },
+            {
+                "stage_id": "peer_review",
+                "name": "Рецензирование",
+                "role": "reviewer",
+                "required": True,
+            },
+            {
+                "stage_id": "project_lead",
+                "name": "Утверждение руководителем",
+                "role": "project_lead",
+                "required": True,
+            },
         ]
-        
+
         workflow = await self.workflow_repo.create(
             {
                 "document_id": document_id,
                 "revision_id": doc.current_revision_id,
                 "route_type": doc.doc_type or "KM",
             },
-            default_stages
+            default_stages,
         )
-        
+
         doc = await self.doc_repo.update(doc, {"status": "crs_pending"})
-        
+
         return {
             "document_id": doc.id,
             "status": doc.status,
             "workflow_id": workflow.id,
         }
-    
-    async def submit_for_review(
-        self,
-        document_id: int,
-        user_id: int
-    ) -> Dict[str, Any]:
+
+    async def submit_for_review(self, document_id: int, user_id: int) -> Dict[str, Any]:
         """Submit document for review."""
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
-        
+
         if doc.status not in ("draft", "in_review"):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
-                detail=f"Cannot submit for review from status '{doc.status}'"
+                detail=f"Cannot submit for review from status '{doc.status}'",
             )
-        
+
         doc = await self.doc_repo.update(doc, {"status": "in_review"})
-        
+
         # Уведомляем согласующих о старте цепочки согласования
         content = doc.content if isinstance(doc.content, dict) else {}
-        pending_ids = self._pending_approver_ids(doc, list(content.get("approvals") or []))
+        pending_ids = self._pending_approver_ids(
+            doc, list(content.get("approvals") or [])
+        )
         if pending_ids:
             await self._notify_pending_approvers(
                 doc, pending_ids, user_id, "Запущено согласование."
             )
-        
+
         return {
             "document_id": doc.id,
             "status": doc.status,
@@ -790,13 +802,13 @@ class DocumentService:
         Прогресс хранится в content["approvals"] и возвращается в ответе.
         """
         from sqlalchemy import select
+
         from app.modules.auth.models import User
 
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
 
         if doc.status == "approved":
@@ -819,9 +831,7 @@ class DocumentService:
             delegations = await self.delegation_repo.list_active_for_users(
                 approvers, now
             )
-            match = next(
-                (d for d in delegations if d.delegate_id == user_id), None
-            )
+            match = next((d for d in delegations if d.delegate_id == user_id), None)
             if match is None:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
@@ -849,9 +859,8 @@ class DocumentService:
         if on_behalf_of is not None:
             approver_user = await self.db.get(User, on_behalf_of)
         approver_name = (
-            (approver_user.full_name if approver_user else None)
-            or f"Пользователь #{effective_id}"
-        )
+            approver_user.full_name if approver_user else None
+        ) or f"Пользователь #{effective_id}"
 
         approval_entry: Dict[str, Any] = {
             "user_id": effective_id,
@@ -868,7 +877,9 @@ class DocumentService:
         pending_ids = [uid for uid in approvers if uid not in approved_ids]
 
         new_status = "approved" if not pending_ids else "in_review"
-        doc = await self.doc_repo.update(doc, {"status": new_status, "content": content})
+        doc = await self.doc_repo.update(
+            doc, {"status": new_status, "content": content}
+        )
 
         # Метрики срывов сроков по цепочке документов: событие согласующему
         # (в срок / с опозданием) + длительность согласования в meta.hours.
@@ -887,8 +898,7 @@ class DocumentService:
             await gamification.award_event(
                 user_id=effective_id,
                 event_type=(
-                    "document_approval_on_time" if on_time
-                    else "document_approval_late"
+                    "document_approval_on_time" if on_time else "document_approval_late"
                 ),
                 points=0,
                 xp=5 if on_time else 0,
@@ -905,13 +915,17 @@ class DocumentService:
                 },
             )
         except Exception as exc:
-            logger.warning("Failed to award approval metric for doc %s: %s", doc.id, exc)
+            logger.warning(
+                "Failed to award approval metric for doc %s: %s", doc.id, exc
+            )
 
         pending = []
         if pending_ids:
             rows = (
-                await self.db.execute(select(User).where(User.id.in_(pending_ids)))
-            ).scalars().all()
+                (await self.db.execute(select(User).where(User.id.in_(pending_ids))))
+                .scalars()
+                .all()
+            )
             names = {u.id: u.full_name for u in rows}
             pending = [
                 {"user_id": uid, "user_name": names.get(uid) or f"Пользователь #{uid}"}
@@ -941,11 +955,14 @@ class DocumentService:
                             type="document_approved",
                             title="Документ утверждён",
                             message=f"Документ {doc.number} полностью согласован "
-                                    f"({user_name} завершил цепочку согласования).",
+                            f"({user_name} завершил цепочку согласования).",
                             user_email=author.email,
                             email_notifications_enabled=author.email_notifications_enabled,
                             telegram_chat_id=author.telegram_chat_id,
-                            meta={"link": f"/documents/{doc.id}", "document_id": doc.id},
+                            meta={
+                                "link": f"/documents/{doc.id}",
+                                "document_id": doc.id,
+                            },
                         )
         except Exception:
             logger.exception("Failed to create approval notification")
@@ -962,6 +979,7 @@ class DocumentService:
     async def approval_feed(self, limit: int = 50) -> List[Dict[str, Any]]:
         """Лента согласований по всем документам (для Документооборота)."""
         from sqlalchemy import select
+
         from app.modules.documents.models import Document
 
         result = await self.db.execute(
@@ -978,17 +996,19 @@ class DocumentService:
                 uid for uid in (doc.assignee_ids or []) if uid not in approved_ids
             ]
             for a in content.get("approvals") or []:
-                feed.append({
-                    "document_id": doc.id,
-                    "document_code": doc.number,
-                    "document_name": doc.name,
-                    "user_id": a.get("user_id"),
-                    "user_name": a.get("user_name"),
-                    "approved_at": a.get("approved_at"),
-                    "document_status": doc.status,
-                    "deadline": deadline.isoformat() if deadline else None,
-                    "pending_count": len(pending),
-                })
+                feed.append(
+                    {
+                        "document_id": doc.id,
+                        "document_code": doc.number,
+                        "document_name": doc.name,
+                        "user_id": a.get("user_id"),
+                        "user_name": a.get("user_name"),
+                        "approved_at": a.get("approved_at"),
+                        "document_status": doc.status,
+                        "deadline": deadline.isoformat() if deadline else None,
+                        "pending_count": len(pending),
+                    }
+                )
         feed.sort(key=lambda x: x["approved_at"] or "", reverse=True)
         return feed[:limit]
 
@@ -1035,6 +1055,7 @@ class DocumentService:
         Миграция не нужна (content — JSONB).
         """
         from sqlalchemy import or_, select
+
         from app.modules.auth.models import User
         from app.modules.documents.models import Document
         from app.modules.projects.models import Project
@@ -1070,11 +1091,13 @@ class DocumentService:
                     deadline = deadline.replace(tzinfo=timezone.utc)
                 remaining = deadline - now
                 business_remaining = (
-                    business_hours_between(now, deadline) if remaining > timedelta(0)
+                    business_hours_between(now, deadline)
+                    if remaining > timedelta(0)
                     else 0.0
                 )
                 business_overdue = (
-                    business_hours_between(deadline, now) if remaining < timedelta(0)
+                    business_hours_between(deadline, now)
+                    if remaining < timedelta(0)
                     else 0.0
                 )
                 need_reminder = not reminded_at and (
@@ -1111,16 +1134,17 @@ class DocumentService:
                     if is_overdue:
                         intro = "Дедлайн по документу истёк."
                     elif remaining <= timedelta(hours=threshold_hours):
-                        intro = (
-                            f"До дедлайна осталось менее {threshold_hours} часов."
-                        )
+                        intro = f"До дедлайна осталось менее {threshold_hours} часов."
                     else:
                         intro = (
                             "До дедлайна осталось менее одного рабочего дня "
                             f"(рабочих часов: {business_remaining})."
                         )
                     await self._notify_pending_approvers(
-                        doc, notify_ids, actor_id=None, intro=intro,
+                        doc,
+                        notify_ids,
+                        actor_id=None,
+                        intro=intro,
                         notif_type="deadline_approaching",
                     )
                     # Автор получает сводку, если не входит в число согласующих.
@@ -1148,7 +1172,9 @@ class DocumentService:
                             except Exception as exc:
                                 logger.warning(
                                     "Failed to notify author %s for doc %s: %s",
-                                    author_id, doc.id, exc,
+                                    author_id,
+                                    doc.id,
+                                    exc,
                                 )
                     content["deadline_reminded_at"] = now.isoformat()
                     reminded += 1
@@ -1187,22 +1213,28 @@ class DocumentService:
                             except Exception as exc:
                                 logger.warning(
                                     "Failed to notify manager %s for doc %s: %s",
-                                    manager_id, doc.id, exc,
+                                    manager_id,
+                                    doc.id,
+                                    exc,
                                 )
                             content["deadline_escalated_at"] = now.isoformat()
                             escalated += 1
                             changed = True
                 if need_level2:
                     admins = (
-                        await self.db.execute(
-                            select(User).where(
-                                or_(
-                                    User.is_superuser.is_(True),
-                                    User.role == "admin",
+                        (
+                            await self.db.execute(
+                                select(User).where(
+                                    or_(
+                                        User.is_superuser.is_(True),
+                                        User.role == "admin",
+                                    )
                                 )
                             )
                         )
-                    ).scalars().all()
+                        .scalars()
+                        .all()
+                    )
                     for admin in admins:
                         try:
                             await self.notif_repo.create_and_notify(
@@ -1226,7 +1258,9 @@ class DocumentService:
                         except Exception as exc:
                             logger.warning(
                                 "Failed to notify admin %s for doc %s: %s",
-                                admin.id, doc.id, exc,
+                                admin.id,
+                                doc.id,
+                                exc,
                             )
                     content["deadline_escalated_at_level2"] = now.isoformat()
                     escalated_level2 += 1
@@ -1242,9 +1276,7 @@ class DocumentService:
             "escalated_level2": escalated_level2,
         }
 
-    async def remind_approvers(
-        self, document_id: int, actor_id: int
-    ) -> Dict[str, Any]:
+    async def remind_approvers(self, document_id: int, actor_id: int) -> Dict[str, Any]:
         """Ручное напоминание несогласовавшим согласующим (и их делегатам)."""
         from app.modules.auth.models import User
 
@@ -1267,9 +1299,7 @@ class DocumentService:
                 detail="Некому напоминать — все согласующие уже согласовали",
             )
         actor = await self.db.get(User, actor_id)
-        actor_name = (
-            (actor.full_name if actor else None) or f"Пользователь #{actor_id}"
-        )
+        actor_name = (actor.full_name if actor else None) or f"Пользователь #{actor_id}"
         notify_ids = await self._delegation_targets(pending_ids)
         await self._notify_pending_approvers(
             doc,
@@ -1355,13 +1385,11 @@ class DocumentService:
                 "id": row.id,
                 "expires_at": row.expires_at.isoformat(),
             }
-            other_id = (
-                row.delegate_id if row.user_id == user_id else row.user_id
-            )
+            other_id = row.delegate_id if row.user_id == user_id else row.user_id
             other = await self.db.get(User, other_id)
             entry["user_name"] = (
-                (other.full_name if other else None) or f"Пользователь #{other_id}"
-            )
+                other.full_name if other else None
+            ) or f"Пользователь #{other_id}"
             if row.user_id == user_id:
                 entry["delegate_id"] = row.delegate_id
                 out["mine"].append(entry)
@@ -1395,41 +1423,34 @@ class DocumentService:
         await self.delegation_repo.delete(row)
         return {"ok": True, "id": delegation_id}
 
-
     async def render_document(
-        self,
-        document_id: int,
-        extra_variables: Optional[Dict[str, Any]] = None
+        self, document_id: int, extra_variables: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """Render document with variable substitution."""
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
-        
+
         rendered = await render_document(self.db, doc, extra_variables)
-        
+
         return {
             "document_id": doc.id,
             "rendered": rendered,
             "variables_snapshot": doc.variables_snapshot,
         }
-    
+
     async def cascade_update(
-        self,
-        project_id: int,
-        changed_keys: List[str]
+        self, project_id: int, changed_keys: List[str]
     ) -> Dict[str, Any]:
         """Trigger cascade update for affected documents."""
         snapshots = await cascade_update(self.db, project_id, changed_keys)
-        
+
         return {
             "affected_documents": len(snapshots),
             "document_ids": list(snapshots.keys()),
         }
-    
 
     async def index_document(
         self,
@@ -1441,25 +1462,26 @@ class DocumentService:
         doc = await self.doc_repo.get_by_id(document_id)
         if not doc:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
             )
-        
+
         # Try to get content from file upload first
         parsed = None
         if file_stream and file_name:
             try:
                 from app.parser.factory import ParserFactory
+
                 stream = io.BytesIO(file_stream)
                 parsed = ParserFactory.parse(stream, file_name)
             except Exception as exc:
                 logger.warning("Parser failed for doc %s: %s", document_id, exc)
-        
+
         # Fallback: use document.content JSON
         if not parsed and doc.content and isinstance(doc.content, dict):
             text = doc.content.get("body") or doc.content.get("text") or ""
             if text:
                 from uuid import uuid4
+
                 parsed = ParsedDocument(
                     document_id=uuid4(),
                     file_name=doc.name or f"doc_{document_id}",
@@ -1469,18 +1491,24 @@ class DocumentService:
                     metadata={"document_id": document_id, "source": "content"},
                     entities=[],
                 )
-        
+
         if not parsed:
-            return {"document_id": document_id, "indexed": False, "chunks": 0, "reason": "no content"}
-        
+            return {
+                "document_id": document_id,
+                "indexed": False,
+                "chunks": 0,
+                "reason": "no content",
+            }
+
         # Override document_id to match our DB id
         from uuid import uuid4
+
         parsed.document_id = uuid4()
-        
+
         try:
             indexer = DocumentIndexer()
             chunk_ids = await indexer.index(parsed, original_doc_id=parsed.document_id)
-            
+
             # Store index metadata in document.content
             if doc.content is None or not isinstance(doc.content, dict):
                 doc.content = {}
@@ -1490,7 +1518,7 @@ class DocumentService:
                 "collection": indexer.collection,
             }
             await self.db.commit()
-            
+
             return {
                 "document_id": document_id,
                 "indexed": True,
@@ -1498,4 +1526,9 @@ class DocumentService:
             }
         except Exception as exc:
             logger.warning("Qdrant indexing failed for doc %s: %s", document_id, exc)
-            return {"document_id": document_id, "indexed": False, "chunks": 0, "reason": str(exc)}
+            return {
+                "document_id": document_id,
+                "indexed": False,
+                "chunks": 0,
+                "reason": str(exc),
+            }

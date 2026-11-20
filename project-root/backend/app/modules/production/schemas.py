@@ -1,4 +1,5 @@
 """Pydantic-схемы производственного процесса (совместимы с фронтенд-типами стратегии)."""
+
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field

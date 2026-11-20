@@ -1,20 +1,20 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select, and_
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
 from app.modules.auth.models import User as UserModel
+from app.modules.calendar.models import CalendarEventModel
 from app.modules.calendar.schemas import (
     BirthdayEvent,
     CalendarEventCreate,
     CalendarEventResponse,
 )
-from app.modules.calendar.models import CalendarEventModel
 from app.modules.documents.models import Document
 from app.modules.operations.models import Operation
 from app.modules.projects.models import Project
@@ -183,7 +183,7 @@ async def get_calendar_events(
 
     # ─── User-created events: global + own ───
     stmt = select(CalendarEventModel).where(
-        (CalendarEventModel.is_global == True)
+        (CalendarEventModel.is_global is True)
         | (CalendarEventModel.user_id == current_user.id)
     )
     user_result = await db.execute(stmt)
@@ -197,7 +197,8 @@ async def get_calendar_events(
                     date=event_date,
                     type=event.type,
                     is_global=event.is_global,
-                    is_editable=event.user_id == current_user.id or current_user.is_superuser,
+                    is_editable=event.user_id == current_user.id
+                    or current_user.is_superuser,
                     source="user",
                     details={"description": event.description or ""},
                 )
@@ -207,7 +208,9 @@ async def get_calendar_events(
     return events
 
 
-@router.post("/events", response_model=CalendarEventResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/events", response_model=CalendarEventResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_calendar_event(
     payload: CalendarEventCreate,
     db: AsyncSession = Depends(get_db),
@@ -246,9 +249,13 @@ async def delete_calendar_event(
     """Delete a personal calendar event. Only owner or superuser can delete."""
     event = await db.get(CalendarEventModel, event_id)
     if event is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Event not found"
+        )
     if event.user_id != current_user.id and not current_user.is_superuser:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions"
+        )
     await db.delete(event)
     await db.commit()
     return {"ok": True}

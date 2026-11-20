@@ -4,6 +4,7 @@
 (в проекте её нет, а модуль `telegram` не установлен).
 Пока TELEGRAM_BOT_TOKEN не задан, сообщения пишутся в лог.
 """
+
 import logging
 
 import httpx

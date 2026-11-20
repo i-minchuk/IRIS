@@ -1,8 +1,9 @@
 """Resources service - business logic layer for workload analytics."""
 
-from datetime import datetime, timedelta, timezone
-from typing import List, Dict, Any
 from collections import OrderedDict
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.resources.repository import WorkloadRepository
@@ -67,11 +68,13 @@ class WorkloadService:
             week_monday = monday - timedelta(weeks=i)
             week_sunday = week_monday + timedelta(days=6)
             label = week_monday.strftime("%Y-W%W")
-            weeks.append({
-                "label": label,
-                "start": week_monday.isoformat(),
-                "end": week_sunday.isoformat(),
-            })
+            weeks.append(
+                {
+                    "label": label,
+                    "start": week_monday.isoformat(),
+                    "end": week_sunday.isoformat(),
+                }
+            )
         return weeks
 
     @staticmethod
@@ -108,10 +111,14 @@ class WorkloadService:
 
         # Prepare week boundaries
         week_starts = [datetime.fromisoformat(w["start"]) for w in weeks]
-        week_ends = [datetime.fromisoformat(w["end"]) + timedelta(days=1) for w in weeks]
+        week_ends = [
+            datetime.fromisoformat(w["end"]) + timedelta(days=1) for w in weeks
+        ]
 
         # Single batch query for all users + stats + docs + projects + weekly hours
-        team = await self.repo.get_all_users_with_stats(month_ago, week_starts, week_ends)
+        team = await self.repo.get_all_users_with_stats(
+            month_ago, week_starts, week_ends
+        )
 
         # Single batch query for active projects with team size
         projects_summary = await self.repo.get_active_projects_with_team_size()

@@ -3,10 +3,11 @@
 import json
 import time
 from functools import wraps
-from typing import Callable, Any
+from typing import Callable
 
 try:
     import redis.asyncio as redis
+
     REDIS_AVAILABLE = True
 except ImportError:
     REDIS_AVAILABLE = False
@@ -69,7 +70,9 @@ def cache_response(expire_seconds: int = 300):
             result = await func(*args, **kwargs)
             if _redis_available():
                 try:
-                    await r.setex(cache_key, expire_seconds, json.dumps(result, default=str))
+                    await r.setex(
+                        cache_key, expire_seconds, json.dumps(result, default=str)
+                    )
                 except Exception:
                     _mark_redis_down()
             return result

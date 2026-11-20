@@ -1,4 +1,5 @@
 """WebSocket connection manager with Redis Pub/Sub support."""
+
 import asyncio
 import logging
 from datetime import datetime, timezone
@@ -175,7 +176,9 @@ class ConnectionManager:
             except Exception as e:
                 logger.error(f"Broadcast failed for user {uid}: {e}")
 
-    async def broadcast(self, message: dict, exclude_user_id: Optional[int] = None) -> None:
+    async def broadcast(
+        self, message: dict, exclude_user_id: Optional[int] = None
+    ) -> None:
         """Broadcast message to all users (local + via Redis)."""
         await self._local_broadcast(message, exclude_user_id=exclude_user_id)
         await redis_pubsub.publish(

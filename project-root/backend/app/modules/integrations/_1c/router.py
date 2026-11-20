@@ -1,17 +1,17 @@
 """1C integration module — export documents to 1C:Enterprise format."""
+
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
 from datetime import datetime
-from uuid import UUID
+from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from app.core.mode import require_integrations
 from pydantic import BaseModel, Field
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.mode import require_integrations
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
@@ -26,6 +26,7 @@ router = APIRouter(prefix="/1c", tags=["1C Integration"])
 # ---------------------------------------------------------------------------
 # Schemas
 # ---------------------------------------------------------------------------
+
 
 class OneCDocumentExport(BaseModel):
     document_id: int = Field(..., gt=0)
@@ -72,27 +73,32 @@ class OneCContractItem(BaseModel):
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _generate_enterprise_data_xml(items: List[Dict[str, Any]], data_type: str) -> str:
     """Generate simplified 1C EnterpriseData XML."""
     xml_parts = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<EnterpriseData xmlns="http://v8.1c.ru/edi/edi_stnd">',
-        f'  <DataType>{data_type}</DataType>',
-        '  <Items>',
+        f"  <DataType>{data_type}</DataType>",
+        "  <Items>",
     ]
     for item in items:
-        xml_parts.append('    <Item>')
+        xml_parts.append("    <Item>")
         for key, value in item.items():
-            xml_parts.append(f'      <{key}>{value}</{key}>')
-        xml_parts.append('    </Item>')
-    xml_parts.extend([
-        '  </Items>',
-        '</EnterpriseData>',
-    ])
-    return '\n'.join(xml_parts)
+            xml_parts.append(f"      <{key}>{value}</{key}>")
+        xml_parts.append("    </Item>")
+    xml_parts.extend(
+        [
+            "  </Items>",
+            "</EnterpriseData>",
+        ]
+    )
+    return "\n".join(xml_parts)
 
 
-def _generate_json_export(items: List[Dict[str, Any]], data_type: str) -> Dict[str, Any]:
+def _generate_json_export(
+    items: List[Dict[str, Any]], data_type: str
+) -> Dict[str, Any]:
     """Generate JSON export format."""
     return {
         "format": "DokPotok_1C_Export",
@@ -107,6 +113,7 @@ def _generate_json_export(items: List[Dict[str, Any]], data_type: str) -> Dict[s
 # Endpoints
 # ---------------------------------------------------------------------------
 
+
 @router.post("/export-documents", response_model=OneCExportResult)
 async def export_documents_to_1c(
     request: OneCDocumentExport,
@@ -116,7 +123,9 @@ async def export_documents_to_1c(
 ):
     """Export documents to 1C EnterpriseData format."""
     # Get document
-    result = await db.execute(select(Document).where(Document.id == request.document_id))
+    result = await db.execute(
+        select(Document).where(Document.id == request.document_id)
+    )
     doc = result.scalar_one_or_none()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -124,7 +133,9 @@ async def export_documents_to_1c(
     # Get project info
     project_name = None
     if doc.project_id:
-        proj_result = await db.execute(select(Project).where(Project.id == doc.project_id))
+        proj_result = await db.execute(
+            select(Project).where(Project.id == doc.project_id)
+        )
         project = proj_result.scalar_one_or_none()
         if project:
             project_name = project.name
@@ -173,21 +184,25 @@ async def export_batch_documents(
 
         project_name = None
         if doc.project_id:
-            proj_result = await db.execute(select(Project).where(Project.id == doc.project_id))
+            proj_result = await db.execute(
+                select(Project).where(Project.id == doc.project_id)
+            )
             project = proj_result.scalar_one_or_none()
             if project:
                 project_name = project.name
 
-        items.append({
-            "id": str(doc.id),
-            "name": doc.name or "",
-            "code": doc.number or "",
-            "doc_type": doc.doc_type or "",
-            "status": doc.status or "",
-            "project_name": project_name or "",
-            "author": str(doc.author_id) if doc.author_id else None,
-            "created_at": doc.created_at.isoformat() if doc.created_at else None,
-        })
+        items.append(
+            {
+                "id": str(doc.id),
+                "name": doc.name or "",
+                "code": doc.number or "",
+                "doc_type": doc.doc_type or "",
+                "status": doc.status or "",
+                "project_name": project_name or "",
+                "author": str(doc.author_id) if doc.author_id else None,
+                "created_at": doc.created_at.isoformat() if doc.created_at else None,
+            }
+        )
 
     xml = _generate_enterprise_data_xml(items, "CatalogObject.Номенклатура")
     json_data = _generate_json_export(items, "nomenclature")

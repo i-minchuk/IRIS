@@ -1,10 +1,19 @@
 # app/modules/gamification/models.py
-from sqlalchemy import (
-    String, Integer, Boolean, DateTime, Date, Numeric, ForeignKey, Text, JSON
-)
-from sqlalchemy.orm import Mapped, mapped_column, relationship
 from datetime import datetime, timezone
 from typing import Optional
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.db.base import Base
 
 
@@ -67,9 +76,7 @@ class GamificationBadge(Base):
 
     user: Mapped["User"] = relationship("User", backref="gamification_badges")
 
-    __table_args__ = (
-        {"sqlite_autoincrement": True},
-    )
+    __table_args__ = ({"sqlite_autoincrement": True},)
 
 
 class DailyQuest(Base):
@@ -88,7 +95,9 @@ class DailyQuest(Base):
     reward_xp: Mapped[int] = mapped_column(Integer, nullable=False)
     date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     is_completed: Mapped[bool] = mapped_column(Boolean, default=False)
-    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     user: Mapped["User"] = relationship("User", backref="daily_quests")
 
@@ -104,7 +113,9 @@ class ComboAchievement(Base):
     current_count: Mapped[int] = mapped_column(Integer, default=0)
     max_count: Mapped[int] = mapped_column(Integer, default=10)
     multiplier: Mapped[float] = mapped_column(Numeric(4, 2), default=1.0)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
     user: Mapped["User"] = relationship("User", backref="combo_achievements")

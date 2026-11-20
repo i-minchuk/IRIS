@@ -1,24 +1,30 @@
 """Reports API router."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select, func, and_
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
+from app.modules.documents.models import Document, Revision
 from app.modules.projects.models import Project
+from app.modules.remarks.models import Remark
+from app.modules.reports.schemas import (
+    ReportRequest,
+    ReportResponse,
+    ReportRow,
+    ReportTemplate,
+)
 from app.modules.tasks.models import Task
 from app.modules.tenders.models import Tender
-from app.modules.time_tracking.models import TimeSession, EmployeeLoad
-from app.modules.documents.models import Document, Revision
-from app.modules.remarks.models import Remark
-from app.modules.reports.schemas import ReportRequest, ReportResponse, ReportRow, ReportTemplate
+from app.modules.time_tracking.models import TimeSession
 
 router = APIRouter(tags=["reports"])
 
@@ -26,6 +32,7 @@ router = APIRouter(tags=["reports"])
 # ---------------------------------------------------------------------------
 # Helper builders
 # ---------------------------------------------------------------------------
+
 
 def _format_datetime(value: datetime | None) -> str:
     """Format datetime as human-readable Russian string."""
@@ -238,7 +245,9 @@ async def _generate_load_report(
                     "Редактирований": s.edit_count or 0,
                     "Ревизий создано": s.revisions_created or 0,
                     "Замечаний закрыто": s.remarks_resolved or 0,
-                    "Эффективность": round(s.efficiency_score, 2) if s.efficiency_score else 0,
+                    "Эффективность": round(s.efficiency_score, 2)
+                    if s.efficiency_score
+                    else 0,
                     "ID проекта": s.project_id,
                     "Период": period,
                 },
@@ -355,7 +364,9 @@ async def _generate_documents_report(
     result = await db.execute(query.order_by(Document.created_at.desc()))
     docs = result.scalars().unique().all()
 
-    current_revision_ids = [doc.current_revision_id for doc in docs if doc.current_revision_id]
+    current_revision_ids = [
+        doc.current_revision_id for doc in docs if doc.current_revision_id
+    ]
     revision_map: dict[int, Revision] = {}
     if current_revision_ids:
         rev_result = await db.execute(
@@ -365,8 +376,16 @@ async def _generate_documents_report(
 
     rows: list[ReportRow] = []
     for idx, doc in enumerate(docs, start=1):
-        current_revision = revision_map.get(doc.current_revision_id) if doc.current_revision_id else None
-        revision_number = current_revision.number if current_revision and current_revision.number else "—"
+        current_revision = (
+            revision_map.get(doc.current_revision_id)
+            if doc.current_revision_id
+            else None
+        )
+        revision_number = (
+            current_revision.number
+            if current_revision and current_revision.number
+            else "—"
+        )
         rows.append(
             _build_report_row(
                 columns,
@@ -416,15 +435,12 @@ async def _generate_remarks_report(
         "Статус",
     ]
 
-    query = (
-        select(Remark)
-        .options(
-            joinedload(Remark.document),
-            joinedload(Remark.project),
-            joinedload(Remark.revision),
-            joinedload(Remark.author),
-            joinedload(Remark.resolved_by_user),
-        )
+    query = select(Remark).options(
+        joinedload(Remark.document),
+        joinedload(Remark.project),
+        joinedload(Remark.revision),
+        joinedload(Remark.author),
+        joinedload(Remark.resolved_by_user),
     )
     if project_id is not None:
         query = query.where(Remark.project_id == project_id)
@@ -437,7 +453,9 @@ async def _generate_remarks_report(
     if to_date is not None:
         query = query.where(Remark.created_at <= to_date)
 
-    result = await db.execute(query.order_by(Remark.project_id, Remark.document_id, Remark.created_at))
+    result = await db.execute(
+        query.order_by(Remark.project_id, Remark.document_id, Remark.created_at)
+    )
     remarks = result.scalars().unique().all()
 
     rows: list[ReportRow] = []
@@ -446,7 +464,9 @@ async def _generate_remarks_report(
         project = remark.project
         revision = remark.revision
         author_name = remark.author.full_name if remark.author else "—"
-        resolved_name = remark.resolved_by_user.full_name if remark.resolved_by_user else "—"
+        resolved_name = (
+            remark.resolved_by_user.full_name if remark.resolved_by_user else "—"
+        )
         not_fixed = "Да" if remark.status not in ("resolved", "closed") else "Нет"
         rows.append(
             _build_report_row(
@@ -457,7 +477,9 @@ async def _generate_remarks_report(
                     "Код документа": doc.number if doc else "—",
                     "Наименование документа": doc.name if doc else "—",
                     "Ревизия": revision.number if revision else "—",
-                    "Дата ревизии": _format_datetime(revision.created_at if revision else None),
+                    "Дата ревизии": _format_datetime(
+                        revision.created_at if revision else None
+                    ),
                     "Замечание": remark.title or "—",
                     "Код замечания": remark.category or "—",
                     "Автор замечания": author_name,
@@ -481,6 +503,7 @@ async def _generate_remarks_report(
 # Endpoint
 # ---------------------------------------------------------------------------
 
+
 async def build_report_response(
     request: ReportRequest,
     db: AsyncSession,
@@ -489,9 +512,13 @@ async def build_report_response(
     from_date = None
     to_date = None
     if request.from_date:
-        from_date = datetime.combine(request.from_date, datetime.min.time()).replace(tzinfo=timezone.utc)
+        from_date = datetime.combine(request.from_date, datetime.min.time()).replace(
+            tzinfo=timezone.utc
+        )
     if request.to_date:
-        to_date = datetime.combine(request.to_date, datetime.max.time()).replace(tzinfo=timezone.utc)
+        to_date = datetime.combine(request.to_date, datetime.max.time()).replace(
+            tzinfo=timezone.utc
+        )
 
     if request.template == ReportTemplate.PROJECTS:
         return await _generate_projects_report(

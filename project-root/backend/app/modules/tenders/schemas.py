@@ -1,12 +1,14 @@
 """Tender Pydantic schemas."""
-from datetime import datetime, date
-from typing import Optional, Literal
 
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from datetime import date, datetime
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class TenderBulkImportItem(BaseModel):
     """Одна строка импорта тендеров из Excel (клиент сам маппит колонки)."""
+
     # Пустые названия допускаются на входе — сервер их пропускает (skipped)
     name: str = Field("", max_length=255)
     customer_name: Optional[str] = Field(None, max_length=255)
@@ -26,7 +28,18 @@ class TenderBulkImportItem(BaseModel):
     @field_validator("stage")
     @classmethod
     def validate_stage(cls, v: Optional[str]) -> str:
-        allowed = {"new", "qualification", "preparation", "approval", "submitted", "auction", "waiting", "won", "lost", "contract"}
+        allowed = {
+            "new",
+            "qualification",
+            "preparation",
+            "approval",
+            "submitted",
+            "auction",
+            "waiting",
+            "won",
+            "lost",
+            "contract",
+        }
         if v and v not in allowed:
             raise ValueError(f"stage must be one of {allowed}")
         return v or "new"
@@ -34,6 +47,7 @@ class TenderBulkImportItem(BaseModel):
 
 class TenderBulkImportResponse(BaseModel):
     """Результат массового импорта тендеров."""
+
     created: int
     skipped: int
     items: list[dict]
@@ -41,6 +55,7 @@ class TenderBulkImportResponse(BaseModel):
 
 class TenderBase(BaseModel):
     """Shared tender fields."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: str = Field(..., min_length=1, max_length=255)
@@ -72,12 +87,24 @@ class TenderBase(BaseModel):
 
 class TenderCreate(TenderBase):
     """Schema for creating a new tender."""
+
     stage: Optional[str] = "new"
 
     @field_validator("stage")
     @classmethod
     def validate_stage(cls, v: Optional[str]) -> str:
-        allowed = {"new", "qualification", "preparation", "approval", "submitted", "auction", "waiting", "won", "lost", "contract"}
+        allowed = {
+            "new",
+            "qualification",
+            "preparation",
+            "approval",
+            "submitted",
+            "auction",
+            "waiting",
+            "won",
+            "lost",
+            "contract",
+        }
         if v and v not in allowed:
             raise ValueError(f"stage must be one of {allowed}")
         return v or "new"
@@ -85,6 +112,7 @@ class TenderCreate(TenderBase):
 
 class TenderUpdate(BaseModel):
     """Schema for updating tender fields (all optional)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: Optional[str] = Field(None, min_length=1, max_length=255)
@@ -120,7 +148,18 @@ class TenderUpdate(BaseModel):
     def validate_stage(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
             return None
-        allowed = {"new", "qualification", "preparation", "approval", "submitted", "auction", "waiting", "won", "lost", "contract"}
+        allowed = {
+            "new",
+            "qualification",
+            "preparation",
+            "approval",
+            "submitted",
+            "auction",
+            "waiting",
+            "won",
+            "lost",
+            "contract",
+        }
         if v not in allowed:
             raise ValueError(f"stage must be one of {allowed}")
         return v
@@ -128,6 +167,7 @@ class TenderUpdate(BaseModel):
 
 class TenderStageUpdate(BaseModel):
     """Schema for PATCH /{tender_id}/stage."""
+
     model_config = ConfigDict(from_attributes=True)
 
     stage: Optional[str] = None
@@ -141,7 +181,18 @@ class TenderStageUpdate(BaseModel):
     def validate_stage(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
             return None
-        allowed = {"new", "qualification", "preparation", "approval", "submitted", "auction", "waiting", "won", "lost", "contract"}
+        allowed = {
+            "new",
+            "qualification",
+            "preparation",
+            "approval",
+            "submitted",
+            "auction",
+            "waiting",
+            "won",
+            "lost",
+            "contract",
+        }
         if v not in allowed:
             raise ValueError(f"stage must be one of {allowed}")
         return v
@@ -149,6 +200,7 @@ class TenderStageUpdate(BaseModel):
 
 class TenderListItem(BaseModel):
     """Schema for list response (lightweight)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -173,6 +225,7 @@ class TenderListItem(BaseModel):
 
 class TenderDetail(BaseModel):
     """Schema for full tender response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -208,6 +261,7 @@ class TenderDetail(BaseModel):
 
 class TenderCreateResponse(BaseModel):
     """Response after creating a tender."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -220,6 +274,7 @@ class TenderCreateResponse(BaseModel):
 
 class TenderStageResponse(BaseModel):
     """Response after updating tender stage."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -230,6 +285,7 @@ class TenderStageResponse(BaseModel):
 
 class TenderCalculateResponse(BaseModel):
     """Response from tender calculation."""
+
     model_config = ConfigDict(from_attributes=True)
 
     tender_id: int
@@ -248,8 +304,10 @@ class TenderCalculateResponse(BaseModel):
             return v
         return []  # Will be filled from monthly_load in router
 
+
 class TenderProjectCreateResponse(BaseModel):
     """Response after creating project from tender."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -264,6 +322,7 @@ class TenderProjectCreateResponse(BaseModel):
 
 class PortfolioSummary(BaseModel):
     """Portfolio summary response."""
+
     model_config = ConfigDict(from_attributes=True)
     active_count: int
     active_sum: float
@@ -276,6 +335,7 @@ class PortfolioSummary(BaseModel):
 
 class TenderDocumentPreviewCreate(BaseModel):
     """Schema for creating a tender document preview."""
+
     model_config = ConfigDict(from_attributes=True)
 
     doc_type: str = Field(..., min_length=1, max_length=50)
@@ -287,6 +347,7 @@ class TenderDocumentPreviewCreate(BaseModel):
 
 class TenderDocumentPreviewResponse(BaseModel):
     """Response after creating a tender document preview."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -296,6 +357,7 @@ class TenderDocumentPreviewResponse(BaseModel):
 
 class TenderTaskItem(BaseModel):
     """Schema for task linked to a tender."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -309,12 +371,14 @@ class TenderTaskItem(BaseModel):
 
 class PaginationParams(BaseModel):
     """Common pagination query parameters."""
+
     page: int = Field(1, ge=1)
     page_size: int = Field(20, ge=1, le=100)
 
 
 class PaginatedTenderList(BaseModel):
     """Paginated list of tenders."""
+
     model_config = ConfigDict(from_attributes=True)
 
     items: list[TenderListItem]

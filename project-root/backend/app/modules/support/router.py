@@ -1,29 +1,30 @@
 """Support API router: tickets, incidents, knowledge base."""
+
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
-from app.modules.support.models import SupportTicket, Incident, KBArticle
+from app.modules.support.models import Incident, KBArticle, SupportTicket
 from app.modules.support.schemas import (
-    SupportTicketCreate,
-    SupportTicketUpdate,
-    SupportTicketResponse,
     IncidentCreate,
-    IncidentUpdate,
     IncidentResponse,
+    IncidentUpdate,
     KBArticleCreate,
-    KBArticleUpdate,
     KBArticleResponse,
+    KBArticleUpdate,
+    SupportTicketCreate,
+    SupportTicketResponse,
+    SupportTicketUpdate,
 )
 
 router = APIRouter(tags=["support"])
@@ -111,7 +112,9 @@ async def get_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    result = await db.execute(select(SupportTicket).where(SupportTicket.id == ticket_id))
+    result = await db.execute(
+        select(SupportTicket).where(SupportTicket.id == ticket_id)
+    )
     ticket = result.scalar_one_or_none()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
@@ -138,12 +141,17 @@ async def update_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    result = await db.execute(select(SupportTicket).where(SupportTicket.id == ticket_id))
+    result = await db.execute(
+        select(SupportTicket).where(SupportTicket.id == ticket_id)
+    )
     ticket = result.scalar_one_or_none()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
     update_data = data.model_dump(exclude_unset=True)
-    if update_data.get("status") in ("resolved", "closed") and ticket.resolved_at is None:
+    if (
+        update_data.get("status") in ("resolved", "closed")
+        and ticket.resolved_at is None
+    ):
         update_data.setdefault("resolved_at", datetime.utcnow())
     for key, value in update_data.items():
         setattr(ticket, key, value)
@@ -158,7 +166,9 @@ async def archive_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    result = await db.execute(select(SupportTicket).where(SupportTicket.id == ticket_id))
+    result = await db.execute(
+        select(SupportTicket).where(SupportTicket.id == ticket_id)
+    )
     ticket = result.scalar_one_or_none()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
@@ -174,7 +184,9 @@ async def unarchive_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    result = await db.execute(select(SupportTicket).where(SupportTicket.id == ticket_id))
+    result = await db.execute(
+        select(SupportTicket).where(SupportTicket.id == ticket_id)
+    )
     ticket = result.scalar_one_or_none()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
@@ -190,7 +202,9 @@ async def delete_ticket(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    result = await db.execute(select(SupportTicket).where(SupportTicket.id == ticket_id))
+    result = await db.execute(
+        select(SupportTicket).where(SupportTicket.id == ticket_id)
+    )
     ticket = result.scalar_one_or_none()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")

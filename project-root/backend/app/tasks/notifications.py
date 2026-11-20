@@ -5,11 +5,13 @@
 уведомления уходят по-настоящему. Если транспорт не настроен, задача
 возвращает status="skipped" с причиной — вместо фиктивного "completed".
 """
+
 import asyncio
 
 from sqlalchemy import select
 
-from app.core.email import email_configured, send_email as core_send_email
+from app.core.email import email_configured
+from app.core.email import send_email as core_send_email
 from app.db.session import AsyncSessionLocal
 from app.modules.auth.models import User
 from app.modules.projects.models import Project
@@ -61,13 +63,21 @@ def notify_project_members(self, project_id: int, event: str, payload: dict):
         async with AsyncSessionLocal() as db:
             project = await db.get(Project, project_id)
             if project is None:
-                return {"status": "failed", "reason": "project_not_found",
-                        "project_id": project_id}
+                return {
+                    "status": "failed",
+                    "reason": "project_not_found",
+                    "project_id": project_id,
+                }
 
-            member_ids = {uid for uid in (project.manager_id, project.created_by_id) if uid}
+            member_ids = {
+                uid for uid in (project.manager_id, project.created_by_id) if uid
+            }
             if not member_ids:
-                return {"status": "skipped", "reason": "no_members",
-                        "project_id": project_id}
+                return {
+                    "status": "skipped",
+                    "reason": "no_members",
+                    "project_id": project_id,
+                }
 
             users = list(
                 (
@@ -78,7 +88,9 @@ def notify_project_members(self, project_id: int, event: str, payload: dict):
                             User.email_notifications_enabled == True,  # noqa: E712
                         )
                     )
-                ).scalars().all()
+                )
+                .scalars()
+                .all()
             )
 
             if not email_configured():

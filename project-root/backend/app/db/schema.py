@@ -9,6 +9,7 @@ Alembic-миграции остаются основным механизмом 
 основной пул приложения и не переживает текущий event loop (иначе
 TestClient в pytest ловит «Event loop is closed» на asyncpg).
 """
+
 import logging
 
 from sqlalchemy import inspect
@@ -21,7 +22,6 @@ logger = logging.getLogger("dokpotok")
 async def ensure_schema() -> None:
     """Создать таблицы, если в БД нет даже users (пустая база)."""
     import app.models  # noqa: F401 — регистрация всех моделей
-
     from app.core.config import settings
     from app.db.base import Base
 

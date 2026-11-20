@@ -7,6 +7,7 @@ process_file — операции:
   * index: парсинг + векторный индекс Qdrant (app.parser.indexer);
   * иначе — честный status=failed.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -19,8 +20,12 @@ _TITLE_SHEET_TEMPLATES = {"title_sheet", "title-sheet", "титульный_ли
 
 
 @celery_app.task(bind=True, max_retries=3)
-def generate_pdf(self, document_id: int, template_name: str = "title_sheet",
-                 params: dict | None = None):
+def generate_pdf(
+    self,
+    document_id: int,
+    template_name: str = "title_sheet",
+    params: dict | None = None,
+):
     """Генерация PDF-документа по шаблону (титульный лист)."""
     if template_name not in _TITLE_SHEET_TEMPLATES:
         return {
@@ -43,8 +48,7 @@ def generate_pdf(self, document_id: int, template_name: str = "title_sheet",
                 out_dir = Path(settings.IRIS_STORAGE_ROOT) / "generated"
                 out_dir.mkdir(parents=True, exist_ok=True)
                 safe = "".join(
-                    c if c.isalnum() or c in "-_" else "_"
-                    for c in fields["number"]
+                    c if c.isalnum() or c in "-_" else "_" for c in fields["number"]
                 ) or str(document_id)
                 stored_name = f"title_sheet_{document_id}_{safe}.pdf"
                 (out_dir / stored_name).write_bytes(pdf)
@@ -117,7 +121,9 @@ def process_file(self, file_path: str, operation: str, options: dict | None = No
                 parsed = ParserFactory.parse(io.BytesIO(fh.read()), path.name)
             parsed.document_id = uuid4()
             indexer = DocumentIndexer()
-            chunk_ids = asyncio.run(indexer.index(parsed, original_doc_id=parsed.document_id))
+            chunk_ids = asyncio.run(
+                indexer.index(parsed, original_doc_id=parsed.document_id)
+            )
             return {
                 "status": "completed",
                 "file_path": file_path,
@@ -172,8 +178,10 @@ def check_document_deadlines(self):
 
     try:
         result = asyncio.run(_run())
-        if result.get("reminded") or result.get("escalated") or result.get(
-            "escalated_level2"
+        if (
+            result.get("reminded")
+            or result.get("escalated")
+            or result.get("escalated_level2")
         ):
             logger.info("Celery deadline check: %s", result)
         return result

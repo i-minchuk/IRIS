@@ -1,4 +1,5 @@
 """API карточек сотрудников: просмотр профилей и их заполнение (upsert)."""
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,9 +29,7 @@ async def directory(
     users = list(
         (await db.execute(select(User).where(User.is_active.is_(True)))).scalars().all()
     )
-    profiles = list(
-        (await db.execute(select(EmployeeProfile))).scalars().all()
-    )
+    profiles = list((await db.execute(select(EmployeeProfile))).scalars().all())
     by_user = {p.user_id: p for p in profiles}
     items = []
     for u in users:

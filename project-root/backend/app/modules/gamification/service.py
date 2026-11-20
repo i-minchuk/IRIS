@@ -1,21 +1,19 @@
 # app/modules/gamification/service.py
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 from typing import Optional
-from datetime import datetime, timezone
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.auth.repository import UserRepository
 from app.modules.gamification.models import GamificationEvent
-
 from app.modules.gamification.repository import (
-    EngineerMetricRepository,
-    GamificationEventRepository,
-    GamificationBadgeRepository,
-    DailyQuestRepository,
     ComboAchievementRepository,
+    DailyQuestRepository,
+    EngineerMetricRepository,
+    GamificationBadgeRepository,
+    GamificationEventRepository,
     NotificationRepository,
 )
-from app.modules.auth.repository import UserRepository
-
 
 LEVELS = [
     (0, "Новичок", 100),
@@ -69,12 +67,14 @@ class GamificationService:
             select(
                 GamificationEvent.event_type,
                 GamificationEvent.created_at,
-            ).where(
+            )
+            .where(
                 GamificationEvent.user_id == user_id,
                 GamificationEvent.event_type.in_(
                     [on_time_type, late_type, sent_on_time_type, sent_late_type]
                 ),
-            ).order_by(GamificationEvent.created_at.asc())
+            )
+            .order_by(GamificationEvent.created_at.asc())
         )
         rows = result.all()
         on_time = sum(1 for r in rows if r.event_type == on_time_type)
@@ -102,18 +102,22 @@ class GamificationService:
 
     async def get_leaderboard(self, exclude_roles: list[str] = None) -> list[dict]:
         """Get leaderboard with scores — single JOIN query, no N+1."""
-        entries = await self.event_repo.get_all_users_scores(exclude_roles=exclude_roles)
+        entries = await self.event_repo.get_all_users_scores(
+            exclude_roles=exclude_roles
+        )
         for i, entry in enumerate(entries, 1):
             entry["rank"] = i
         return entries
 
-    async def award_event(self, user_id: int, event_type: str, points: int = 0, xp: int = 0, **kwargs):
+    async def award_event(
+        self, user_id: int, event_type: str, points: int = 0, xp: int = 0, **kwargs
+    ):
         event = GamificationEvent(
             user_id=user_id,
             event_type=event_type,
             points_delta=points,
             xp_delta=xp,
-            **kwargs
+            **kwargs,
         )
         await self.event_repo.create(event)
         metric = await self.metric_repo.get_by_user(user_id)

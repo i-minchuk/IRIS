@@ -4,7 +4,9 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+
 from app.core.config import settings
+
 
 def _engine_kwargs(url: str) -> dict:
     """Пул-параметры только для PostgreSQL; SQLite их не поддерживает."""

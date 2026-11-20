@@ -2,9 +2,9 @@
 
 import logging
 import sys
-from pathlib import Path
-from logging.handlers import RotatingFileHandler
 from datetime import datetime
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from app.core.config import settings
 from app.core.mode import get_mode_config
@@ -61,11 +61,11 @@ def setup_logging():
         root_logger = logging.getLogger()
         root_logger.addHandler(file_handler)
         root_logger.addHandler(error_handler)
-    
+
     # Логгер для приложения
     logger = logging.getLogger("dokpotok")
     logger.info("Application logging initialized")
-    
+
     return logger
 
 

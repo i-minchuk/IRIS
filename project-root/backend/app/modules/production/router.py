@@ -1,4 +1,5 @@
 """API производственного процесса (вкладка «Стратегия»): схема, отделы, сотрудники, проблемы."""
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,9 +12,9 @@ from app.modules.production.analytics import enrich_strategy
 from app.modules.production.models import (
     ProdDepartment,
     ProdEmployee,
+    ProdProblem,
     ProdProcessEdge,
     ProdProcessNode,
-    ProdProblem,
 )
 from app.modules.production.schemas import (
     DepartmentCreate,
@@ -83,8 +84,12 @@ async def get_strategy(
         departments=await _departments_with_employees(db),
         employees=[EmployeeResponse.model_validate(e) for e in employees],
         nodes=[NodeResponse.model_validate(n) for n in nodes],
-        edges=[EdgeResponse.model_validate(e) for e in await _list(db, ProdProcessEdge)],
-        problems=[ProblemResponse.model_validate(p) for p in await _list(db, ProdProblem)],
+        edges=[
+            EdgeResponse.model_validate(e) for e in await _list(db, ProdProcessEdge)
+        ],
+        problems=[
+            ProblemResponse.model_validate(p) for p in await _list(db, ProdProblem)
+        ],
     )
     # Пустые KPI/загрузка заполняются реальными данными (time tracking,
     # тендеры, замечания, операции) — без сохранения в БД.
@@ -219,7 +224,11 @@ async def list_nodes(
     current_user: User = Depends(get_current_active_user),
 ):
     """Список узлов производственного процесса для привязки документов/операций/замечаний."""
-    return list((await db.execute(select(ProdProcessNode).order_by(ProdProcessNode.position))).scalars().all())
+    return list(
+        (await db.execute(select(ProdProcessNode).order_by(ProdProcessNode.position)))
+        .scalars()
+        .all()
+    )
 
 
 @router.patch("/nodes/{node_id}", response_model=NodeResponse)

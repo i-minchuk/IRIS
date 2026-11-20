@@ -1,30 +1,30 @@
 """Projects API router."""
+
 from datetime import datetime, timezone
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 
+from app.core.cache import invalidate_cache
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
-from app.modules.projects.models import Project, Stage, Kit, Section
+from app.modules.projects.models import Kit, Project, Section, Stage
 from app.modules.projects.schemas import (
-    ProjectCreate,
-    ProjectCreateResponse,
-    ProjectUpdate,
-    ProjectArchiveRequest,
-    ProjectDetailResponse,
-    StageCreate,
-    StageResponse,
     KitCreate,
     KitResponse,
+    ProjectArchiveRequest,
+    ProjectCreate,
+    ProjectCreateResponse,
+    ProjectDetailResponse,
+    ProjectUpdate,
     SectionCreate,
     SectionResponse,
+    StageCreate,
+    StageResponse,
 )
-from app.core.cache import invalidate_cache
 
 router = APIRouter(tags=["projects"])
 
@@ -145,7 +145,9 @@ async def delete_project(
         raise HTTPException(status_code=404, detail="Project not found")
     docs_count = (
         await db.execute(
-            text("SELECT COUNT(*) FROM documents WHERE project_id = :pid AND is_deleted = false"),
+            text(
+                "SELECT COUNT(*) FROM documents WHERE project_id = :pid AND is_deleted = false"
+            ),
             {"pid": project_id},
         )
     ).scalar()
@@ -162,7 +164,9 @@ async def delete_project(
     )
     db.expunge(project)
     try:
-        await db.execute(text("DELETE FROM projects WHERE id = :pid"), {"pid": project_id})
+        await db.execute(
+            text("DELETE FROM projects WHERE id = :pid"), {"pid": project_id}
+        )
         await db.commit()
     except IntegrityError:
         await db.rollback()
@@ -340,7 +344,10 @@ async def get_project_tree(
         select(Project)
         .where(Project.id == project_id)
         .options(
-            selectinload(Project.stages).selectinload(Stage.kits).selectinload(Kit.sections).selectinload(Section.documents)
+            selectinload(Project.stages)
+            .selectinload(Stage.kits)
+            .selectinload(Kit.sections)
+            .selectinload(Section.documents)
         )
     )
     project = result.scalar_one_or_none()

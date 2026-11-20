@@ -5,6 +5,7 @@ IRIS_STORAGE_ROOT/reports (отдача — через GET /api/v1/reports/files
 Экспорт данных — в IRIS_STORAGE_ROOT/exports.
 Локально (без Redis/worker) те же функции можно вызвать напрямую.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -51,7 +52,9 @@ def _save_file(subdir: str, data: bytes, ext: str) -> str:
 
 async def _build_report(report_type: str, params: dict) -> "object":
     template = ReportTemplate(report_type)
-    from_date = date.fromisoformat(params["from_date"]) if params.get("from_date") else None
+    from_date = (
+        date.fromisoformat(params["from_date"]) if params.get("from_date") else None
+    )
     to_date = date.fromisoformat(params["to_date"]) if params.get("to_date") else None
     request = ReportRequest(
         template=template,

@@ -3,10 +3,12 @@
 Демо-данные (проекты, документы, тендеры, тестовые пользователи) удалены —
 наполнение БД выполняется только через рабочий интерфейс.
 """
+
 import asyncio
+
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy import select
 
 from app.core.config import settings
 from app.modules.auth.models import User
@@ -26,10 +28,14 @@ ADMIN = {
 async def seed_db():
     """Создать администратора, если пользователей с таким email нет."""
     engine = create_async_engine(settings.DATABASE_URL, echo=False)
-    AsyncSessionLocal = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    AsyncSessionLocal = (  # noqa: N806
+        sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+    )
 
     async with AsyncSessionLocal() as session:
-        existing = await session.execute(select(User).where(User.email == ADMIN["email"]))
+        existing = await session.execute(
+            select(User).where(User.email == ADMIN["email"])
+        )
         if existing.scalar():
             print(f"User exists: {ADMIN['email']}")
         else:

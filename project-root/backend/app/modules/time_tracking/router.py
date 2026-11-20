@@ -1,23 +1,24 @@
 """Time tracking API router."""
-from typing import Optional
+
 from datetime import datetime, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
-from app.modules.time_tracking.models import TimeSession, EmployeeLoad
+from app.modules.time_tracking.models import TimeSession
 from app.modules.time_tracking.schemas import (
-    SessionStart,
-    SessionStop,
-    SessionListItem,
-    SessionStartResponse,
-    SessionStopResponse,
     EmployeeAnalytics,
     PaginatedSessionList,
+    SessionListItem,
+    SessionStart,
+    SessionStartResponse,
+    SessionStop,
+    SessionStopResponse,
 )
 
 router = APIRouter(tags=["time-tracking"])
@@ -47,7 +48,9 @@ async def list_sessions(
     if project_id:
         query = query.where(TimeSession.project_id == project_id)
     offset = (page - 1) * page_size
-    query = query.order_by(TimeSession.started_at.desc()).offset(offset).limit(page_size)
+    query = (
+        query.order_by(TimeSession.started_at.desc()).offset(offset).limit(page_size)
+    )
     result = await db.execute(query)
     sessions = result.scalars().all()
 
@@ -112,8 +115,12 @@ async def stop_session(
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     session.ended_at = datetime.now(timezone.utc)
-    session.total_duration = int((session.ended_at - session.started_at).total_seconds())
-    session.active_time = data.active_time if data.active_time is not None else session.total_duration
+    session.total_duration = int(
+        (session.ended_at - session.started_at).total_seconds()
+    )
+    session.active_time = (
+        data.active_time if data.active_time is not None else session.total_duration
+    )
     session.idle_time = session.total_duration - session.active_time
     session.edit_count = data.edit_count
     session.blocks_modified = data.blocks_modified or []

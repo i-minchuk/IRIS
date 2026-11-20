@@ -1,16 +1,14 @@
 """CRUD operations for Archive — cross-database compatible (PostgreSQL + SQLite)"""
+
 from datetime import datetime, timezone
-from typing import Optional, List, Tuple
+from typing import List, Optional, Tuple
 from uuid import UUID
-from sqlalchemy import select, func, text, and_, or_
+
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.archive import (
-    ArchiveEntry, ArchiveMaterial, ArchiveConstruction
-)
-from app.modules.projects.models import Project
-from app.modules.auth.models import User
+from app.models.archive import ArchiveConstruction, ArchiveEntry, ArchiveMaterial
 
 
 async def create_entry(
@@ -58,10 +56,10 @@ async def get_entry(db: AsyncSession, entry_id: UUID) -> Optional[ArchiveEntry]:
         .options(
             selectinload(ArchiveEntry.author),
             selectinload(ArchiveEntry.materials),
-            selectinload(ArchiveEntry.constructions)
+            selectinload(ArchiveEntry.constructions),
         )
         .where(ArchiveEntry.id == entry_id)
-        .where(ArchiveEntry.is_deleted == False)
+        .where(ArchiveEntry.is_deleted is False)
     )
     return result.scalar_one_or_none()
 
@@ -82,8 +80,7 @@ async def list_entries(
 ) -> Tuple[List[ArchiveEntry], int]:
     """Список записей с фильтрацией"""
     query = select(ArchiveEntry).where(
-        ArchiveEntry.project_id == project_id,
-        ArchiveEntry.is_deleted == False
+        ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted is False
     )
 
     if entry_types:
@@ -105,16 +102,11 @@ async def list_entries(
         sort_column = sort_column.desc()
     else:
         sort_column = sort_column.asc()
-    query = query.order_by(
-        ArchiveEntry.is_pinned.desc(),
-        sort_column
-    )
+    query = query.order_by(ArchiveEntry.is_pinned.desc(), sort_column)
 
     # Пагинация
     offset = (page - 1) * limit
-    total_result = await db.execute(
-        select(func.count()).select_from(query.subquery())
-    )
+    total_result = await db.execute(select(func.count()).select_from(query.subquery()))
     total = total_result.scalar()
 
     query = query.offset(offset).limit(limit)
@@ -139,7 +131,7 @@ async def search(
     entries_query = (
         select(ArchiveEntry)
         .where(ArchiveEntry.project_id == project_id)
-        .where(ArchiveEntry.is_deleted == False)
+        .where(ArchiveEntry.is_deleted is False)
         .where(
             or_(
                 ArchiveEntry.title.ilike(search_pattern),
@@ -366,50 +358,41 @@ async def get_statistics(db: AsyncSession, project_id: int) -> dict:
     # Общее количество записей
     total_result = await db.execute(
         select(func.count()).where(
-            ArchiveEntry.project_id == project_id,
-            ArchiveEntry.is_deleted == False
+            ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted is False
         )
     )
     total_entries = total_result.scalar()
 
     # По типам
     by_type_result = await db.execute(
-        select(
-            ArchiveEntry.entry_type,
-            func.count()
-        ).where(
-            ArchiveEntry.project_id == project_id,
-            ArchiveEntry.is_deleted == False
-        ).group_by(ArchiveEntry.entry_type)
+        select(ArchiveEntry.entry_type, func.count())
+        .where(ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted is False)
+        .group_by(ArchiveEntry.entry_type)
     )
     by_type = {row[0]: row[1] for row in by_type_result}
 
     # По месяцам — группировка в Python для кросс-базовой совместимости
     entries_for_month = await db.execute(
         select(ArchiveEntry.occurred_at).where(
-            ArchiveEntry.project_id == project_id,
-            ArchiveEntry.is_deleted == False
+            ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted is False
         )
     )
     from collections import Counter
+
     month_counts = Counter()
     for (occurred_at,) in entries_for_month:
-        month_key = occurred_at.strftime('%Y-%m')
+        month_key = occurred_at.strftime("%Y-%m")
         month_counts[month_key] += 1
     by_month = dict(sorted(month_counts.items(), reverse=True))
 
     # Материалы и конструкции
     materials_result = await db.execute(
-        select(func.count()).where(
-            ArchiveMaterial.project_id == project_id
-        )
+        select(func.count()).where(ArchiveMaterial.project_id == project_id)
     )
     materials_count = materials_result.scalar()
 
     constructions_result = await db.execute(
-        select(func.count()).where(
-            ArchiveConstruction.project_id == project_id
-        )
+        select(func.count()).where(ArchiveConstruction.project_id == project_id)
     )
     constructions_count = constructions_result.scalar()
 

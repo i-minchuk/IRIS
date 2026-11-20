@@ -1,0 +1,28 @@
+target-version = "py312"
+line-length = 88
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # Pyflakes
+    "I",   # isort
+    "N",   # pep8-naming
+    "W",   # pycodestyle warnings
+]
+ignore = [
+    "E501",  # line too long — handled by formatter
+]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+# SQLAlchemy declarative models use string-based forward references in
+# relationship() and Mapped["..."] annotations; F821 is a false positive there.
+"app/models/**/*.py" = ["F821"]
+"app/modules/**/models.py" = ["F821"]
+
+[format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"

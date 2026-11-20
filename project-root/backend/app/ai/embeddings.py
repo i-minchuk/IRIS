@@ -20,11 +20,8 @@ class EmbeddingService:
         client = await self._async_client()
 
         for i in range(0, len(texts), batch_size):
-            batch = texts[i:i + batch_size]
-            response = await client.embeddings.create(
-                model=self.model,
-                input=batch
-            )
+            batch = texts[i : i + batch_size]
+            response = await client.embeddings.create(model=self.model, input=batch)
             all_embeddings.extend([item.embedding for item in response.data])
 
         return all_embeddings

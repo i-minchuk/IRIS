@@ -1,11 +1,15 @@
 """Service for automatic archiving of system events"""
+
 from datetime import datetime, timezone
-from typing import Optional, List
+from typing import Optional
 from uuid import UUID
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud import archive as archive_crud
-from app.schemas.archive import ArchiveEntryType, ArchiveMaterialType, ArchiveConstructionType
+from app.schemas.archive import (
+    ArchiveEntryType,
+)
 
 
 async def archive_document_event(
@@ -41,11 +45,11 @@ async def archive_document_event(
         source_table="documents",
         source_id=doc_id,
         title=title_map.get(action, f"Событие документа: {action}"),
-        description=doc_data.get('description'),
+        description=doc_data.get("description"),
         content_snapshot=doc_data,
         author_id=author_id,
         occurred_at=datetime.now(timezone.utc),
-        tags=[doc_data.get('type', 'document'), doc_data.get('status', 'unknown')],
+        tags=[doc_data.get("type", "document"), doc_data.get("status", "unknown")],
     )
 
 
@@ -113,11 +117,11 @@ async def archive_remark_event(
         source_table="remarks",
         source_id=remark_id,
         title=title_map.get(action, f"Событие замечания: {action}"),
-        description=remark_data.get('text'),
+        description=remark_data.get("text"),
         content_snapshot=remark_data,
         author_id=author_id,
         occurred_at=datetime.now(timezone.utc),
-        tags=["remark", remark_data.get('status', 'unknown')],
+        tags=["remark", remark_data.get("status", "unknown")],
     )
 
 
@@ -179,13 +183,15 @@ async def archive_file_upload(
         content_snapshot=file_data,
         author_id=author_id,
         occurred_at=datetime.now(timezone.utc),
-        tags=["file", file_data.get('type', 'unknown')],
-        attachments=[{
-            "filename": file_data.get('filename'),
-            "url": file_data.get('url'),
-            "type": file_data.get('type'),
-            "size": file_data.get('size'),
-        }],
+        tags=["file", file_data.get("type", "unknown")],
+        attachments=[
+            {
+                "filename": file_data.get("filename"),
+                "url": file_data.get("url"),
+                "type": file_data.get("type"),
+                "size": file_data.get("size"),
+            }
+        ],
     )
 
 
@@ -207,7 +213,7 @@ async def archive_material_created(
         content_snapshot=material_data,
         author_id=author_id,
         occurred_at=datetime.now(timezone.utc),
-        tags=["material", material_data.get('material_type', 'unknown')],
+        tags=["material", material_data.get("material_type", "unknown")],
     )
 
     # Связываем запись с материалом
@@ -232,7 +238,7 @@ async def archive_construction_created(
         content_snapshot=construction_data,
         author_id=author_id,
         occurred_at=datetime.now(timezone.utc),
-        tags=["construction", construction_data.get('construction_type', 'unknown')],
+        tags=["construction", construction_data.get("construction_type", "unknown")],
     )
 
     # Связываем запись с конструкцией

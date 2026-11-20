@@ -1,12 +1,13 @@
 """Variable Pydantic schemas."""
-from datetime import datetime
-from typing import Optional, Literal
 
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class VariableBase(BaseModel):
     """Shared variable fields."""
+
     model_config = ConfigDict(from_attributes=True)
 
     scope: Literal["global", "project", "document"] = "project"
@@ -23,11 +24,13 @@ class VariableBase(BaseModel):
 
 class VariableCreate(VariableBase):
     """Schema for creating a variable."""
+
     pass
 
 
 class VariableUpdate(BaseModel):
     """Schema for updating a variable value."""
+
     model_config = ConfigDict(from_attributes=True)
 
     value: Optional[str] = None
@@ -37,6 +40,7 @@ class VariableUpdate(BaseModel):
 
 class VariableSubstitute(BaseModel):
     """Schema for variable substitution request."""
+
     model_config = ConfigDict(from_attributes=True)
 
     template: str = Field(..., min_length=1)
@@ -44,6 +48,7 @@ class VariableSubstitute(BaseModel):
 
 class VariableListItem(BaseModel):
     """Schema for list response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -58,6 +63,7 @@ class VariableListItem(BaseModel):
 
 class VariableResponse(BaseModel):
     """Schema for variable response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -68,6 +74,7 @@ class VariableResponse(BaseModel):
 
 class VariableSubstituteResponse(BaseModel):
     """Schema for substitution response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     original: str
@@ -77,6 +84,7 @@ class VariableSubstituteResponse(BaseModel):
 
 class PaginatedVariableList(BaseModel):
     """Paginated list of variables."""
+
     model_config = ConfigDict(from_attributes=True)
 
     items: list[VariableListItem]

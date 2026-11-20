@@ -1,15 +1,16 @@
 # app/modules/gamification/repository.py
+from datetime import date, datetime, timezone
+from typing import Dict, Optional
+
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, case
-from typing import Optional, Dict
-from datetime import datetime, timezone, date
 
 from app.modules.gamification.models import (
-    EngineerMetric,
-    GamificationEvent,
-    GamificationBadge,
-    DailyQuest,
     ComboAchievement,
+    DailyQuest,
+    EngineerMetric,
+    GamificationBadge,
+    GamificationEvent,
     Notification,
 )
 
@@ -19,7 +20,9 @@ class EngineerMetricRepository:
         self.db = db
 
     async def get_by_user(self, user_id: int) -> Optional[EngineerMetric]:
-        result = await self.db.execute(select(EngineerMetric).where(EngineerMetric.user_id == user_id))
+        result = await self.db.execute(
+            select(EngineerMetric).where(EngineerMetric.user_id == user_id)
+        )
         return result.scalar_one_or_none()
 
     async def create_or_update(self, user_id: int, **kwargs) -> EngineerMetric:
@@ -51,6 +54,7 @@ class GamificationEventRepository:
     async def get_all_users_scores(self, exclude_roles: list[str] = None) -> list[dict]:
         """Get all users with their total scores in a single JOIN query."""
         from app.modules.auth.models import User
+
         stmt = (
             select(
                 User.id,
@@ -58,42 +62,81 @@ class GamificationEventRepository:
                 User.email,
                 User.full_name,
                 User.role,
-                func.coalesce(func.sum(GamificationEvent.points_delta), 0).label("score"),
+                func.coalesce(func.sum(GamificationEvent.points_delta), 0).label(
+                    "score"
+                ),
                 func.coalesce(
-                    func.sum(case(
-                        (GamificationEvent.event_type == "workflow_step_approved_on_time", 1),
-                        else_=0,
-                    )), 0,
+                    func.sum(
+                        case(
+                            (
+                                GamificationEvent.event_type
+                                == "workflow_step_approved_on_time",
+                                1,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
                 ).label("on_time_approvals"),
                 func.coalesce(
-                    func.sum(case(
-                        (GamificationEvent.event_type == "workflow_step_approved_late", 1),
-                        else_=0,
-                    )), 0,
+                    func.sum(
+                        case(
+                            (
+                                GamificationEvent.event_type
+                                == "workflow_step_approved_late",
+                                1,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
                 ).label("late_approvals"),
                 func.coalesce(
-                    func.sum(case(
-                        (GamificationEvent.event_type == "document_sent_on_time", 1),
-                        else_=0,
-                    )), 0,
+                    func.sum(
+                        case(
+                            (
+                                GamificationEvent.event_type == "document_sent_on_time",
+                                1,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
                 ).label("sent_on_time"),
                 func.coalesce(
-                    func.sum(case(
-                        (GamificationEvent.event_type == "document_sent_late", 1),
-                        else_=0,
-                    )), 0,
+                    func.sum(
+                        case(
+                            (GamificationEvent.event_type == "document_sent_late", 1),
+                            else_=0,
+                        )
+                    ),
+                    0,
                 ).label("sent_late"),
                 func.coalesce(
-                    func.sum(case(
-                        (GamificationEvent.event_type == "document_approval_on_time", 1),
-                        else_=0,
-                    )), 0,
+                    func.sum(
+                        case(
+                            (
+                                GamificationEvent.event_type
+                                == "document_approval_on_time",
+                                1,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
                 ).label("doc_on_time"),
                 func.coalesce(
-                    func.sum(case(
-                        (GamificationEvent.event_type == "document_approval_late", 1),
-                        else_=0,
-                    )), 0,
+                    func.sum(
+                        case(
+                            (
+                                GamificationEvent.event_type
+                                == "document_approval_late",
+                                1,
+                            ),
+                            else_=0,
+                        )
+                    ),
+                    0,
                 ).label("doc_late"),
             )
             .outerjoin(GamificationEvent, User.id == GamificationEvent.user_id)
@@ -127,10 +170,12 @@ class GamificationEventRepository:
         """Средняя длительность согласования документов (часы) по пользователям."""
         result = await self.db.execute(
             select(GamificationEvent.user_id, GamificationEvent.meta).where(
-                GamificationEvent.event_type.in_([
-                    "document_approval_on_time",
-                    "document_approval_late",
-                ])
+                GamificationEvent.event_type.in_(
+                    [
+                        "document_approval_on_time",
+                        "document_approval_late",
+                    ]
+                )
             )
         )
         sums: Dict[int, float] = {}
@@ -140,10 +185,7 @@ class GamificationEventRepository:
             if isinstance(hours, (int, float)):
                 sums[user_id] = sums.get(user_id, 0.0) + float(hours)
                 counts[user_id] = counts.get(user_id, 0) + 1
-        return {
-            user_id: round(sums[user_id] / counts[user_id], 1)
-            for user_id in sums
-        }
+        return {user_id: round(sums[user_id] / counts[user_id], 1) for user_id in sums}
 
     async def create(self, event: GamificationEvent) -> GamificationEvent:
         self.db.add(event)
@@ -164,7 +206,9 @@ class GamificationBadgeRepository:
         )
         return list(result.scalars().all())
 
-    async def award_badge(self, user_id: int, badge_id: str, name: str, description: str) -> GamificationBadge:
+    async def award_badge(
+        self, user_id: int, badge_id: str, name: str, description: str
+    ) -> GamificationBadge:
         badge = GamificationBadge(
             user_id=user_id,
             badge_id=badge_id,
@@ -200,7 +244,9 @@ class DailyQuestRepository:
         )
         return result.scalar_one_or_none()
 
-    async def update_quest_progress(self, user_id: int, quest_type: str) -> Optional[DailyQuest]:
+    async def update_quest_progress(
+        self, user_id: int, quest_type: str
+    ) -> Optional[DailyQuest]:
         quest = await self.get_by_type(user_id, quest_type)
         if not quest:
             return None
@@ -242,12 +288,14 @@ class ComboAchievementRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def get_active_combo(self, user_id: int, combo_type: str) -> Optional[ComboAchievement]:
+    async def get_active_combo(
+        self, user_id: int, combo_type: str
+    ) -> Optional[ComboAchievement]:
         result = await self.db.execute(
             select(ComboAchievement)
             .where(ComboAchievement.user_id == user_id)
             .where(ComboAchievement.combo_type == combo_type)
-            .where(ComboAchievement.is_active == True)
+            .where(ComboAchievement.is_active is True)
         )
         return result.scalar_one_or_none()
 
@@ -276,7 +324,9 @@ class NotificationRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def get_user_notifications(self, user_id: int, limit: int = 50) -> list[Notification]:
+    async def get_user_notifications(
+        self, user_id: int, limit: int = 50
+    ) -> list[Notification]:
         result = await self.db.execute(
             select(Notification)
             .where(Notification.user_id == user_id)
@@ -303,7 +353,7 @@ class NotificationRepository:
         result = await self.db.execute(
             select(func.count(Notification.id)).where(
                 Notification.user_id == user_id,
-                Notification.is_read == False,
+                Notification.is_read is False,
             )
         )
         return result.scalar_one()

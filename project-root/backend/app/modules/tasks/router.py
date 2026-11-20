@@ -1,18 +1,24 @@
 """Task API router."""
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
+
 from typing import Optional
 
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.permissions import needs_document_scope
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
-from app.modules.tasks.models import Task
-from app.modules.tasks.service import TaskService
 from app.modules.tasks.dto import (
-    TaskCreate, TaskUpdate, TaskStatusUpdate,
-    TaskFilters, TaskResponse, TaskStatistics, PaginatedTaskList
+    PaginatedTaskList,
+    TaskCreate,
+    TaskFilters,
+    TaskResponse,
+    TaskStatistics,
+    TaskStatusUpdate,
+    TaskUpdate,
 )
-from app.core.permissions import needs_document_scope
+from app.modules.tasks.service import TaskService
 
 router = APIRouter(tags=["tasks"])
 
@@ -25,20 +31,24 @@ async def list_tasks(
     type: Optional[str] = Query(None, description="Filter by type"),
     priority: Optional[str] = Query(None, description="Filter by priority"),
     work_center_id: Optional[int] = Query(None, description="Filter by work center"),
-    due_date_from: Optional[str] = Query(None, description="Filter tasks due from this date"),
-    due_date_to: Optional[str] = Query(None, description="Filter tasks due up to this date"),
+    due_date_from: Optional[str] = Query(
+        None, description="Filter tasks due from this date"
+    ),
+    due_date_to: Optional[str] = Query(
+        None, description="Filter tasks due up to this date"
+    ),
     overdue_only: bool = Query(False, description="Show only overdue tasks"),
     search: Optional[str] = Query(None, description="Search in title/description"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Get list of tasks with filters and pagination."""
     from datetime import datetime
-    
+
     offset = (page - 1) * page_size
-    
+
     # Build filters
     filters = TaskFilters(
         project_id=project_id,
@@ -50,7 +60,7 @@ async def list_tasks(
         due_date_from=datetime.fromisoformat(due_date_from) if due_date_from else None,
         due_date_to=datetime.fromisoformat(due_date_to) if due_date_to else None,
         overdue_only=overdue_only,
-        search=search
+        search=search,
     )
 
     # Объектный уровень (этап 3): scoped-роли видят только задачи, где они исполнитель
@@ -60,7 +70,7 @@ async def list_tasks(
     service = TaskService(db)
     tasks, total = await service.get_tasks(filters, page_size, offset)
     items = [service.task_to_response(task) for task in tasks]
-    
+
     return PaginatedTaskList(
         items=items,
         total=total,
@@ -74,7 +84,7 @@ async def list_tasks(
 async def create_task(
     task_in: TaskCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Create a new task."""
     service = TaskService(db)
@@ -84,9 +94,11 @@ async def create_task(
 
 @router.get("/statistics", response_model=TaskStatistics)
 async def get_task_statistics(
-    project_id: Optional[int] = Query(None, description="Statistics for specific project"),
+    project_id: Optional[int] = Query(
+        None, description="Statistics for specific project"
+    ),
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Get task statistics for dashboard."""
     service = TaskService(db)
@@ -97,7 +109,7 @@ async def get_task_statistics(
 async def get_task(
     task_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Get task by ID."""
     service = TaskService(db)
@@ -105,7 +117,8 @@ async def get_task(
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     if needs_document_scope(current_user) and current_user.id not in (
-        task.assignee_id, task.creator_id
+        task.assignee_id,
+        task.creator_id,
     ):
         raise HTTPException(status_code=404, detail="Task not found")
     return service.task_to_response(task)
@@ -116,13 +129,16 @@ async def update_task(
     task_id: int,
     task_in: TaskUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Update task."""
     service = TaskService(db)
     if needs_document_scope(current_user):
         existing = await service.get_task(task_id)
-        if not existing or current_user.id not in (existing.assignee_id, existing.creator_id):
+        if not existing or current_user.id not in (
+            existing.assignee_id,
+            existing.creator_id,
+        ):
             raise HTTPException(status_code=404, detail="Task not found")
     task = await service.update_task(task_id, task_in, current_user.id)
     if not task:
@@ -135,7 +151,7 @@ async def update_task_status(
     task_id: int,
     status_in: TaskStatusUpdate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Update task status with production synchronization."""
     service = TaskService(db)
@@ -149,7 +165,7 @@ async def update_task_status(
 async def delete_task(
     task_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Delete a task."""
     service = TaskService(db)
@@ -163,7 +179,7 @@ async def delete_task(
 async def start_task(
     task_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Start a task and create a time session."""
     service = TaskService(db)
@@ -177,13 +193,15 @@ async def start_task(
 async def stop_task(
     task_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Stop a task and close the active time session."""
     service = TaskService(db)
     task = await service.stop_task(task_id, current_user.id)
     if not task:
-        raise HTTPException(status_code=404, detail="Task not found or no active session")
+        raise HTTPException(
+            status_code=404, detail="Task not found or no active session"
+        )
     return service.task_to_response(task)
 
 
@@ -191,7 +209,7 @@ async def stop_task(
 async def get_task_time(
     task_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
 ):
     """Get total time spent on a task."""
     service = TaskService(db)
@@ -202,8 +220,9 @@ async def get_task_time(
 @router.get("/recommendations")
 async def get_recommendations(
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     """Get AI-powered task recommendations for current user."""
     from app.ai.recommendations import get_task_recommendations
+
     return await get_task_recommendations(current_user.id, db)

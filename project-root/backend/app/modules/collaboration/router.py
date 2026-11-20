@@ -1,21 +1,32 @@
 """Collaboration WebSocket and REST API."""
+
 import json
 import logging
 from datetime import datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, status
-from jose import jwt, JWTError
+from fastapi import (
+    APIRouter,
+    Depends,
+    Query,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
+from jose import JWTError, jwt
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import ValidationError
 
 from app.core.config import settings
 from app.db.session import get_db
 from app.modules.auth.models import User
-from app.modules.documents.models import Document
-from app.modules.collaboration.ws_manager import ConnectionManager, PresenceState, manager
 from app.modules.collaboration.schemas import WSMessage
+from app.modules.collaboration.ws_manager import (
+    PresenceState,
+    manager,
+)
+from app.modules.documents.models import Document
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +36,9 @@ router = APIRouter(tags=["collaboration"])
 def _decode_ws_token(token: str) -> Optional[int]:
     """Decode WebSocket authentication token."""
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        payload = jwt.decode(
+            token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
+        )
         user_id: Optional[str] = payload.get("sub")
         token_type: Optional[str] = payload.get("type")
         if user_id is None or token_type != "access":
@@ -63,15 +76,17 @@ async def collaboration_websocket(
     """WebSocket handler для real-time коллаборации."""
     user_id = _decode_ws_token(token)
     if user_id is None:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid or expired token")
+        await websocket.close(
+            code=status.WS_1008_POLICY_VIOLATION, reason="Invalid or expired token"
+        )
         return
 
-    result = await db.execute(
-        select(User).where(User.id == user_id)
-    )
+    result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
     if user is None or not user.is_active:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="User not found or inactive")
+        await websocket.close(
+            code=status.WS_1008_POLICY_VIOLATION, reason="User not found or inactive"
+        )
         return
 
     await manager.connect(user.id, websocket)
@@ -110,13 +125,13 @@ async def collaboration_websocket(
                 # Обработка ошибок чтения
                 logger.warning(f"WebSocket receive error for user {user.id}: {e}")
                 break
-            
+
             if len(data) > 65536:
                 try:
-                    await manager.send_to_user(user.id, {
-                        "type": "error",
-                        "payload": {"detail": "Message too large"}
-                    })
+                    await manager.send_to_user(
+                        user.id,
+                        {"type": "error", "payload": {"detail": "Message too large"}},
+                    )
                 except Exception:
                     pass  # Connection may be closed
                 continue
@@ -126,27 +141,30 @@ async def collaboration_websocket(
                 data = json.loads(data)
             except json.JSONDecodeError:
                 try:
-                    await manager.send_to_user(user.id, {
-                        "type": "error",
-                        "payload": {"detail": "Invalid JSON"}
-                    })
+                    await manager.send_to_user(
+                        user.id,
+                        {"type": "error", "payload": {"detail": "Invalid JSON"}},
+                    )
                 except Exception:
                     pass
                 continue
-            
+
             # Валидация сообщения через Pydantic
             try:
                 ws_message = WSMessage(**data)
             except ValidationError as e:
                 try:
-                    await manager.send_to_user(user.id, {
-                        "type": "error",
-                        "payload": {"detail": f"Invalid message format: {str(e)}"}
-                    })
+                    await manager.send_to_user(
+                        user.id,
+                        {
+                            "type": "error",
+                            "payload": {"detail": f"Invalid message format: {str(e)}"},
+                        },
+                    )
                 except Exception:
                     pass
                 continue
-            
+
             msg_type = ws_message.type
             payload = ws_message.payload or {}
 
@@ -197,7 +215,7 @@ async def collaboration_websocket(
                         )
                     except Exception:
                         pass
-                    
+
                     # Notify others
                     try:
                         await manager.broadcast_to_document(
@@ -244,7 +262,7 @@ async def collaboration_websocket(
             await _unlock_user_documents(user.id, db)
         except Exception as e:
             logger.error(f"Error unlocking documents: {e}")
-        
+
         try:
             await manager.broadcast(
                 {

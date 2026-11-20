@@ -40,7 +40,7 @@ class TestArchitecture:
 
     def test_documents_module_dependencies(self, architecture_report):
         """Test that documents module has expected dependencies."""
-        assert "documents: auth, gamification, operations, projects, variables" in architecture_report
+        assert "documents: auth, gamification, projects, variables" in architecture_report
 
     def test_analytics_module_dependencies(self, architecture_report):
         """Test that analytics module has expected dependencies."""

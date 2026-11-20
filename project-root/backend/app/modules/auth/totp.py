@@ -1,8 +1,8 @@
+import base64
+import io
+
 import pyotp
 import qrcode
-import io
-import base64
-from app.core.config import settings
 
 
 def generate_totp_secret() -> str:
@@ -11,8 +11,7 @@ def generate_totp_secret() -> str:
 
 def get_totp_uri(secret: str, email: str) -> str:
     return pyotp.totp.TOTP(secret).provisioning_uri(
-        name=email,
-        issuer_name="ДокПоток IRIS"
+        name=email, issuer_name="ДокПоток IRIS"
     )
 
 

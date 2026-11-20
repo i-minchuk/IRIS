@@ -1,35 +1,34 @@
+import asyncio
 import logging
 import time
-import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, WebSocket, Query, Depends, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import Response
 
 # Ensure all models are imported so SQLAlchemy mappers are configured
 import app.models  # noqa: F401
-
 from app.api.router import api_router
+from app.core.ai_key import load_openai_api_key_into_settings
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging_config import setup_logging
+from app.core.metrics import get_metrics, http_request_duration, http_requests_total
 from app.core.middleware import PerformanceMiddleware
-from app.core.metrics import http_requests_total, http_request_duration, get_metrics
 from app.core.mode import get_mode_config
 from app.core.security_utils import is_secure_secret_key, limiter
-from app.core.ai_key import load_openai_api_key_into_settings
-from app.db.session import get_db, AsyncSessionLocal, primary_engine as engine
-from slowapi.errors import RateLimitExceeded
-from slowapi import _rate_limit_exceeded_handler
-from sqlalchemy import text
+from app.db.session import AsyncSessionLocal, get_db
+from app.db.session import primary_engine as engine
 from app.modules.collaboration import collaboration_websocket
 from app.modules.collaboration.ws_manager import manager as ws_manager
 from app.websocket.redis_pubsub import redis_pubsub
-
 
 setup_logging()
 logger = logging.getLogger("dokpotok")
@@ -45,7 +44,11 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         try:
             response = await call_next(request)
         except Exception:
-            logger.exception("Unhandled error while processing %s %s", request.method, request.url.path)
+            logger.exception(
+                "Unhandled error while processing %s %s",
+                request.method,
+                request.url.path,
+            )
             raise
 
         duration = time.perf_counter() - started_at
@@ -53,16 +56,23 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        response.headers["Permissions-Policy"] = (
+            "geolocation=(), microphone=(), camera=()"
+        )
         response.headers["X-Process-Time"] = f"{duration:.6f}"
 
-        if request.headers.get("x-forwarded-proto") == "https" or request.url.scheme == "https":
+        if (
+            request.headers.get("x-forwarded-proto") == "https"
+            or request.url.scheme == "https"
+        ):
             response.headers["Strict-Transport-Security"] = (
                 "max-age=31536000; includeSubDomains; preload"
             )
 
         if request.url.path.startswith(settings.API_V1_STR):
-            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+            response.headers["Cache-Control"] = (
+                "no-store, no-cache, must-revalidate, private"
+            )
             response.headers["Pragma"] = "no-cache"
 
         logger.debug(
@@ -197,12 +207,11 @@ async def metrics_middleware(request, call_next):
     http_requests_total.labels(
         method=request.method,
         endpoint=request.url.path,
-        status_code=response.status_code
+        status_code=response.status_code,
     ).inc()
 
     http_request_duration.labels(
-        method=request.method,
-        endpoint=request.url.path
+        method=request.method, endpoint=request.url.path
     ).observe(duration)
 
     return response
@@ -216,6 +225,7 @@ async def metrics():
 @app.websocket("/ws/ai/inline/{client_id}")
 async def ai_inline_ws(websocket: WebSocket, client_id: str):
     from app.websocket.ai_ws import inline_ai_endpoint
+
     await inline_ai_endpoint(websocket, client_id)
 
 
@@ -332,6 +342,6 @@ async def db_metrics():
         "checked_in": pool.checkedin() if hasattr(pool, "checkedin") else None,
         "checked_out": pool.checkedout() if hasattr(pool, "checkedout") else None,
         "overflow": pool.overflow() if hasattr(pool, "overflow") else None,
-        "max_overflow": getattr(pool, '_max_overflow', None),
-        "pool_timeout": getattr(pool, '_timeout', None),
+        "max_overflow": getattr(pool, "_max_overflow", None),
+        "pool_timeout": getattr(pool, "_timeout", None),
     }

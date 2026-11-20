@@ -1,7 +1,8 @@
 # app/modules/auth/schemas.py
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from typing import Optional
 from datetime import date, datetime
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class UserBase(BaseModel):
@@ -9,11 +10,11 @@ class UserBase(BaseModel):
     full_name: Optional[str] = None
     username: Optional[str] = None
 
-    @field_validator('email')
+    @field_validator("email")
     @classmethod
     def validate_email(cls, v: str) -> str:
-        if not v or '@' not in v:
-            raise ValueError('Invalid email address')
+        if not v or "@" not in v:
+            raise ValueError("Invalid email address")
         return v
 
 
@@ -37,6 +38,7 @@ class UserUpdate(BaseModel):
 
 class UserMeUpdate(BaseModel):
     """Поля, которые пользователь может менять у себя сам."""
+
     email: Optional[str] = None
     full_name: Optional[str] = None
     phone: Optional[str] = None
@@ -56,6 +58,7 @@ class UserInDB(UserBase):
 
 class UserResponse(UserBase):
     """User response schema — safe for API responses (no hashed_password)."""
+
     id: int
     is_active: bool
     role: str
@@ -86,6 +89,7 @@ class Token(BaseModel):
 
 class TokenWithCookies(BaseModel):
     """Token response with HttpOnly cookie support."""
+
     access_token: str
     refresh_token: str
     token_type: str

@@ -3,32 +3,31 @@
 import os
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Query, UploadFile, File
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_
 
+from app.ai.classification import classify_document
+from app.core.permissions import require_permission
 from app.db.session import get_db, get_db_read_only
 from app.modules.auth.deps import get_current_active_user, is_admin
 from app.modules.auth.models import User
 from app.modules.documents.dependencies import router as deps_router
-from app.modules.documents.service import DocumentService
 from app.modules.documents.deps import get_document_service
 from app.modules.documents.models import Document, Revision
 from app.modules.documents.schemas import (
-    DocumentCreateInput,
-    DocumentUpdateInput,
-    RevisionCreateInput,
     ApprovalWorkflowCreateInput,
-    DocumentRenderRequest,
     CascadeUpdateRequest,
-    LockRequestInput,
     DocumentBulkImportItem,
     DocumentBulkImportResponse,
+    DocumentCreateInput,
+    DocumentRenderRequest,
+    DocumentUpdateInput,
+    RevisionCreateInput,
 )
-from app.ai.classification import classify_document
-from app.core.permissions import require_permission
+from app.modules.documents.service import DocumentService
 
 router = APIRouter(tags=["documents"])
 router.include_router(deps_router, prefix="/dependencies")
@@ -89,10 +88,12 @@ async def list_documents(
     has_file_ids: set[int] = set()
     if docs:
         rows = await db.execute(
-            select(Revision.document_id).where(
+            select(Revision.document_id)
+            .where(
                 Revision.document_id.in_([d.id for d in docs]),
                 Revision.file_path.is_not(None),
-            ).distinct()
+            )
+            .distinct()
         )
         has_file_ids = set(rows.scalars().all())
 
@@ -168,9 +169,7 @@ async def set_action_task_status(
     """Сохранить статус производной задачи (new/in_progress/done)."""
     if not task_key or len(task_key) > 100:
         raise HTTPException(status_code=400, detail="Некорректный ключ задачи")
-    return await service.set_action_task_status(
-        current_user.id, task_key, data.status
-    )
+    return await service.set_action_task_status(current_user.id, task_key, data.status)
 
 
 @router.post("/deadline-check", response_model=dict)
@@ -249,7 +248,9 @@ async def update_document(
     current_user: User = Depends(_docs_write),
     service: DocumentService = Depends(get_document_service),
 ):
-    return await service.update_document(document_id, data.model_dump(exclude_unset=True), actor_id=current_user.id)
+    return await service.update_document(
+        document_id, data.model_dump(exclude_unset=True), actor_id=current_user.id
+    )
 
 
 @router.post("/{document_id}/copy", response_model=dict)
@@ -265,7 +266,9 @@ async def copy_document(
 @router.delete("/{document_id}", response_model=dict)
 async def exclude_document(
     document_id: int,
-    reason: str = Query(None, max_length=500, description="Причина исключения из работы"),
+    reason: str = Query(
+        None, max_length=500, description="Причина исключения из работы"
+    ),
     current_user: User = Depends(_docs_write),
     service: DocumentService = Depends(get_document_service),
 ):
@@ -291,7 +294,8 @@ async def get_document(
     service: DocumentService = Depends(get_document_service),
 ):
     from app.core.permissions import needs_document_scope
-    from app.modules.documents.crud import get_document as _get_doc, user_has_document_access
+    from app.modules.documents.crud import get_document as _get_doc
+    from app.modules.documents.crud import user_has_document_access
 
     if needs_document_scope(current_user):
         doc = await _get_doc(db, document_id)
@@ -307,7 +311,9 @@ async def create_revision(
     current_user: User = Depends(_docs_write),
     service: DocumentService = Depends(get_document_service),
 ):
-    return await service.create_revision(document_id, data.model_dump(), current_user.id)
+    return await service.create_revision(
+        document_id, data.model_dump(), current_user.id
+    )
 
 
 @router.post("/import", response_model=DocumentBulkImportResponse, status_code=201)
@@ -317,7 +323,9 @@ async def import_documents(
     service: DocumentService = Depends(get_document_service),
 ):
     """Bulk import documents from an external registry (MDR / Excel)."""
-    imported = await service.bulk_import_documents([item.model_dump() for item in items], current_user.id)
+    imported = await service.bulk_import_documents(
+        [item.model_dump() for item in items], current_user.id
+    )
     return DocumentBulkImportResponse(created=len(imported), items=imported)
 
 
@@ -330,7 +338,9 @@ async def upload_document_file(
 ):
     """Upload a file for a document and create a revision."""
     content = await file.read()
-    return await service.upload_document_file(document_id, content, file.filename, current_user.id)
+    return await service.upload_document_file(
+        document_id, content, file.filename, current_user.id
+    )
 
 
 @router.post("/{document_id}/approval-workflows", response_model=dict)
@@ -359,10 +369,7 @@ async def cascade_update_endpoint(
     current_user: User = Depends(_docs_write),
     service: DocumentService = Depends(get_document_service),
 ):
-    return await service.cascade_update(
-        data.project_id,
-        data.changed_keys
-    )
+    return await service.cascade_update(data.project_id, data.changed_keys)
 
 
 @router.get("/generated/{stored_name}")
@@ -428,7 +435,8 @@ async def download_revision_file(
 ):
     """Скачать файл ревизии документа."""
     from app.core.permissions import needs_document_scope
-    from app.modules.documents.crud import get_document as _get_doc, user_has_document_access
+    from app.modules.documents.crud import get_document as _get_doc
+    from app.modules.documents.crud import user_has_document_access
 
     if needs_document_scope(current_user):
         doc = await _get_doc(db, document_id)
@@ -553,10 +561,13 @@ async def classify_document_endpoint(
 
 
 @router.post("/suggest-fields", response_model=dict)
-async def suggest_fields(request: dict, db: AsyncSession = Depends(get_db), current_user: User = Depends(_docs_write)):
+async def suggest_fields(
+    request: dict,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(_docs_write),
+):
     from app.ai.autofill import suggest_document_fields
+
     return await suggest_document_fields(
         request.get("template_type"), request.get("project_name", "")
     )
-
-

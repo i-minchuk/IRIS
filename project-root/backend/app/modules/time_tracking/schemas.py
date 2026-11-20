@@ -1,12 +1,13 @@
 """Time tracking Pydantic schemas."""
-from datetime import datetime
+
 from typing import Optional
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SessionStart(BaseModel):
     """Schema for starting a time session."""
+
     model_config = ConfigDict(from_attributes=True)
 
     document_id: Optional[int] = None
@@ -15,6 +16,7 @@ class SessionStart(BaseModel):
 
 class SessionStop(BaseModel):
     """Schema for stopping a time session."""
+
     model_config = ConfigDict(from_attributes=True)
 
     active_time: Optional[int] = Field(None, ge=0)
@@ -28,6 +30,7 @@ class SessionStop(BaseModel):
 
 class SessionListItem(BaseModel):
     """Schema for session list response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -43,6 +46,7 @@ class SessionListItem(BaseModel):
 
 class SessionStartResponse(BaseModel):
     """Response after starting a session."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -51,6 +55,7 @@ class SessionStartResponse(BaseModel):
 
 class SessionStopResponse(BaseModel):
     """Response after stopping a session."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -61,6 +66,7 @@ class SessionStopResponse(BaseModel):
 
 class EmployeeAnalytics(BaseModel):
     """Employee analytics response."""
+
     model_config = ConfigDict(from_attributes=True)
 
     user_id: int
@@ -71,6 +77,7 @@ class EmployeeAnalytics(BaseModel):
 
 class PaginatedSessionList(BaseModel):
     """Paginated list of sessions."""
+
     model_config = ConfigDict(from_attributes=True)
 
     items: list[SessionListItem]

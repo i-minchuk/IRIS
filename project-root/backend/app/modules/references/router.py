@@ -1,4 +1,5 @@
 """API справочников."""
+
 from __future__ import annotations
 
 import json
@@ -14,24 +15,26 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.ai_key import get_ai_client, get_openai_api_key, supports_json_response_format
+from app.core.ai_key import (
+    get_ai_client,
+    get_openai_api_key,
+    supports_json_response_format,
+)
 from app.core.config import settings
+from app.core.permissions import require_permission
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
 from app.modules.documents.models import Document
-from app.modules.projects.models import Project
 from app.modules.references.models import GlossaryTerm, Standard
 from app.modules.references.schemas import (
     GlossaryGenerateRequest,
     GlossaryGenerateResponse,
-    GlossaryGenerateResult,
     GlossaryTermCreate,
     GlossaryTermRead,
     StandardCreate,
     StandardRead,
 )
-from app.core.permissions import require_permission
 from app.parser.factory import ParserFactory
 
 router = APIRouter(tags=["references"])
@@ -69,7 +72,9 @@ def _extract_text_from_content(content: Any) -> str:
                         parts.append(item)
                     elif isinstance(item, dict):
                         parts.extend(
-                            str(v) for v in item.values() if isinstance(v, (str, int, float))
+                            str(v)
+                            for v in item.values()
+                            if isinstance(v, (str, int, float))
                         )
             elif isinstance(value, dict):
                 parts.extend(
@@ -105,7 +110,10 @@ async def _call_llm_for_glossary(text: str, db: AsyncSession) -> list[dict[str, 
 
     messages = [
         {"role": "system", "content": GLOSSARY_SYSTEM_PROMPT},
-        {"role": "user", "content": f"Извлеки термины из следующих документов:\n\n{text[:12000]}"},
+        {
+            "role": "user",
+            "content": f"Извлеки термины из следующих документов:\n\n{text[:12000]}",
+        },
     ]
 
     try:
@@ -164,7 +172,9 @@ async def list_glossary_terms(
     return list(result.scalars().all())
 
 
-@router.post("/glossary", response_model=GlossaryTermRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/glossary", response_model=GlossaryTermRead, status_code=status.HTTP_201_CREATED
+)
 async def create_glossary_term(
     data: GlossaryTermCreate,
     db: AsyncSession = Depends(get_db),
@@ -284,7 +294,9 @@ STANDARDS_PROMPT = """Ты — эксперт по нормативно-техн
 Ответь строго в формате JSON-массива. Не добавляй пояснений вне JSON."""
 
 
-async def _extract_standards_requirements(text: str, db: AsyncSession) -> list[dict[str, Any]]:
+async def _extract_standards_requirements(
+    text: str, db: AsyncSession
+) -> list[dict[str, Any]]:
     """Извлекает требования из текста норматива с помощью LLM."""
     api_key = await get_openai_api_key(db)
     if not api_key:
@@ -324,7 +336,9 @@ async def _generate_glossary_for_standard(
     current_user: User,
 ) -> list[GlossaryTerm]:
     """Генерирует термины глоссария из текста загруженного норматива."""
-    context = f"Норматив: {standard.name}\nКод: {standard.code or '—'}\n\n{text[:12000]}"
+    context = (
+        f"Норматив: {standard.name}\nКод: {standard.code or '—'}\n\n{text[:12000]}"
+    )
     raw_terms = await _call_llm_for_glossary(context, db)
 
     generated_terms: list[GlossaryTerm] = []
@@ -340,7 +354,9 @@ async def _generate_glossary_for_standard(
         if existing.scalar_one_or_none():
             continue
 
-        source_name = f"{standard.name} ({standard.code})" if standard.code else standard.name
+        source_name = (
+            f"{standard.name} ({standard.code})" if standard.code else standard.name
+        )
         term = GlossaryTerm(
             term=term_text,
             definition=definition,
@@ -390,14 +406,15 @@ async def list_standards(
     query = select(Standard)
     if search:
         query = query.where(
-            (Standard.name.ilike(f"%{search}%"))
-            | (Standard.code.ilike(f"%{search}%"))
+            (Standard.name.ilike(f"%{search}%")) | (Standard.code.ilike(f"%{search}%"))
         )
     result = await db.execute(query.order_by(Standard.name))
     return list(result.scalars().all())
 
 
-@router.post("/standards", response_model=StandardRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/standards", response_model=StandardRead, status_code=status.HTTP_201_CREATED
+)
 async def create_standard(
     data: StandardCreate,
     db: AsyncSession = Depends(get_db),
@@ -531,12 +548,14 @@ async def get_standards_by_document(
     for standard in standards:
         for req in standard.requirements or []:
             if isinstance(req, dict):
-                requirements.append({
-                    "type": req.get("type", "other"),
-                    "value": req.get("value", ""),
-                    "description": req.get("description"),
-                    "section": req.get("section"),
-                    "standard_name": standard.name,
-                    "standard_code": standard.code,
-                })
+                requirements.append(
+                    {
+                        "type": req.get("type", "other"),
+                        "value": req.get("value", ""),
+                        "description": req.get("description"),
+                        "section": req.get("section"),
+                        "standard_name": standard.name,
+                        "standard_code": standard.code,
+                    }
+                )
     return requirements

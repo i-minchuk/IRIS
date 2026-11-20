@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
 import warnings
-import secrets 
+from pathlib import Path
 from typing import Optional
 
 from pydantic import Field
@@ -59,9 +58,7 @@ class Settings(BaseSettings):
     )
     DATABASE_REPLICA_URL: Optional[str] = Field(default=None)
 
-    SECRET_KEY: str = Field(
-        default="your-super-secret-key-change-in-production-please"
-    )
+    SECRET_KEY: str = Field(default="your-super-secret-key-change-in-production-please")
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
@@ -110,11 +107,11 @@ class Settings(BaseSettings):
     GIGACHAT_DEFAULT_MODEL: str = "GigaChat-2"
     # Для эмбеддингов у GigaChat отдельные модели — чат-модель тут не подходит
     GIGACHAT_DEFAULT_EMBEDDING_MODEL: str = "Embeddings"
-    
+
     QDRANT_HOST: str = "localhost"
     QDRANT_PORT: int = 6333
     QDRANT_COLLECTION: str = "docpotok_mvp"
-    
+
     CHUNK_SIZE: int = 1000
     CHUNK_OVERLAP: int = 200
     MAX_CONTEXT_TOKENS: int = 8000
@@ -147,7 +144,7 @@ class Settings(BaseSettings):
         if not is_secure_secret_key(self.SECRET_KEY):
             msg = (
                 "CRITICAL: SECRET_KEY is not secure for production! "
-                "Generate a secure key with: python -c \"import secrets; print(secrets.token_urlsafe(32))\" "
+                'Generate a secure key with: python -c "import secrets; print(secrets.token_urlsafe(32))" '
                 "and set it via SECRET_KEY environment variable."
             )
             if not self.DEBUG:

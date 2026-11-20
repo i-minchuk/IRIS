@@ -5,17 +5,17 @@
 без него кириллица в PDF не отображается (встроенные шрифты PyMuPDF
 латинские / CJK-only).
 """
+
 from __future__ import annotations
 
 import io
-from datetime import datetime, timezone
+from datetime import timezone
 from pathlib import Path
 
+import fitz  # PyMuPDF
 from openpyxl import Workbook
 from openpyxl.styles import Font as XlFont
 from openpyxl.utils import get_column_letter
-
-import fitz  # PyMuPDF
 
 from app.modules.reports.schemas import ReportResponse
 
@@ -73,7 +73,9 @@ def report_to_xlsx_bytes(report: ReportResponse) -> bytes:
         max_len = len(str(col))
         for row in report.rows:
             max_len = max(max_len, len(_cell_text(row.columns.get(col))))
-        ws.column_dimensions[get_column_letter(idx)].width = min(max(max_len + 2, 8), 60)
+        ws.column_dimensions[get_column_letter(idx)].width = min(
+            max(max_len + 2, 8), 60
+        )
 
     buffer = io.BytesIO()
     wb.save(buffer)
@@ -127,7 +129,9 @@ def report_to_pdf_bytes(report: ReportResponse) -> bytes:
     title = TEMPLATE_TITLES.get(report.template, f"Отчёт: {report.template}")
     tw.append((margin, y + title_size), title, font=font, fontsize=title_size)
     y += title_size + 6
-    generated = report.generated_at.astimezone(timezone.utc).strftime("%d.%m.%Y %H:%M UTC")
+    generated = report.generated_at.astimezone(timezone.utc).strftime(
+        "%d.%m.%Y %H:%M UTC"
+    )
     tw.append(
         (margin, y + 9),
         f"Сформировано: {generated} · строк: {len(rows)}",
@@ -180,7 +184,9 @@ def report_to_pdf_bytes(report: ReportResponse) -> bytes:
 
     # Пустой отчёт — честно подписываем
     if not rows:
-        tw.append((margin, y + 12), "Нет данных за выбранный период", font=font, fontsize=10)
+        tw.append(
+            (margin, y + 12), "Нет данных за выбранный период", font=font, fontsize=10
+        )
 
     tw.write_text(page)
     return doc.tobytes()

@@ -1,15 +1,15 @@
 """Tender workload calculator: norms, team composition, load chart."""
-from datetime import datetime, timedelta
+
 from typing import Dict, List, Optional
 
 # Historical norms: hours per unit of work (approximate for small company)
 NORMS: Dict[str, Dict[str, float]] = {
     "KM": {
-        "assembly_drawing": 24,      # per drawing
-        "detail_drawing": 8,         # per drawing
-        "specification": 4,          # per spec
-        "calculation_note": 16,      # per note
-        "hour_per_ton": 40,          # for structural steel
+        "assembly_drawing": 24,  # per drawing
+        "detail_drawing": 8,  # per drawing
+        "specification": 4,  # per spec
+        "calculation_note": 16,  # per note
+        "hour_per_ton": 40,  # for structural steel
     },
     "PD": {
         "drawing": 16,
@@ -42,11 +42,36 @@ COMPLEXITY_MULT = {
 
 # Team composition by work type: role -> ratio of total hours
 TEAM_ROLES: Dict[str, Dict[str, float]] = {
-    "KM": {"lead_engineer": 0.15, "engineer": 0.60, "checker": 0.15, "tech_editor": 0.10},
-    "PD": {"lead_engineer": 0.20, "engineer": 0.55, "checker": 0.15, "tech_editor": 0.10},
-    "AK": {"lead_engineer": 0.15, "engineer": 0.55, "checker": 0.20, "tech_editor": 0.10},
-    "montazh": {"lead_engineer": 0.20, "engineer": 0.50, "checker": 0.20, "tech_editor": 0.10},
-    "smety": {"lead_engineer": 0.10, "engineer": 0.70, "checker": 0.15, "tech_editor": 0.05},
+    "KM": {
+        "lead_engineer": 0.15,
+        "engineer": 0.60,
+        "checker": 0.15,
+        "tech_editor": 0.10,
+    },
+    "PD": {
+        "lead_engineer": 0.20,
+        "engineer": 0.55,
+        "checker": 0.15,
+        "tech_editor": 0.10,
+    },
+    "AK": {
+        "lead_engineer": 0.15,
+        "engineer": 0.55,
+        "checker": 0.20,
+        "tech_editor": 0.10,
+    },
+    "montazh": {
+        "lead_engineer": 0.20,
+        "engineer": 0.50,
+        "checker": 0.20,
+        "tech_editor": 0.10,
+    },
+    "smety": {
+        "lead_engineer": 0.10,
+        "engineer": 0.70,
+        "checker": 0.15,
+        "tech_editor": 0.05,
+    },
 }
 
 # Hours per person per month (approx 160h with some reserve)
@@ -121,20 +146,28 @@ def calculate_tender(
             overload_risk = True
         elif utilization > 0.85:
             status = "high"
-        months.append({
-            "month": m + 1,
-            "hours": round(month_hours, 1),
-            "utilization": round(utilization * 100, 1),
-            "status": status,
-        })
+        months.append(
+            {
+                "month": m + 1,
+                "hours": round(month_hours, 1),
+                "utilization": round(utilization * 100, 1),
+                "status": status,
+            }
+        )
 
     recommendations = []
     if overload_risk:
-        recommendations.append("Распределить нагрузку: сдвинуть дедлайн или увеличить команду")
+        recommendations.append(
+            "Распределить нагрузку: сдвинуть дедлайн или увеличить команду"
+        )
     if team_size > 5:
-        recommendations.append("Команда > 5 человек — рекомендуется разбить на подгруппы")
+        recommendations.append(
+            "Команда > 5 человек — рекомендуется разбить на подгруппы"
+        )
     if duration_months < 2 and total_hours > 500:
-        recommendations.append("Сжатые сроки — высокий риск срыва, рекомендуется +2 недели")
+        recommendations.append(
+            "Сжатые сроки — высокий риск срыва, рекомендуется +2 недели"
+        )
 
     return {
         "total_hours": round(total_hours, 1),

@@ -1,8 +1,9 @@
 """Модели производственного процесса: отделы, сотрудники, узлы/связи схемы, проблемы."""
+
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import String, Text, Integer, Float, DateTime, JSON, ForeignKey
+from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -21,7 +22,9 @@ class ProdDepartment(Base):
     lane_h: Mapped[int] = mapped_column(Integer, default=130)
     position: Mapped[int] = mapped_column(Integer, default=0)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -41,7 +44,9 @@ class ProdEmployee(Base):
     tasks: Mapped[list] = mapped_column(JSON, default=list)
     position: Mapped[int] = mapped_column(Integer, default=0)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -57,8 +62,12 @@ class ProdProcessNode(Base):
     y: Mapped[int] = mapped_column(Integer, default=0)
     w: Mapped[int] = mapped_column(Integer, default=170)
     h: Mapped[int] = mapped_column(Integer, default=76)
-    type: Mapped[str] = mapped_column(String(20), default="task")  # event, gateway, task
-    issue: Mapped[str] = mapped_column(String(20), default="ok")  # ok, bottleneck, duplicate
+    type: Mapped[str] = mapped_column(
+        String(20), default="task"
+    )  # event, gateway, task
+    issue: Mapped[str] = mapped_column(
+        String(20), default="ok"
+    )  # ok, bottleneck, duplicate
     docs: Mapped[list] = mapped_column(JSON, default=list)
     employees: Mapped[list] = mapped_column(JSON, default=list)
     kpis: Mapped[list] = mapped_column(JSON, default=list)
@@ -66,7 +75,9 @@ class ProdProcessNode(Base):
     avg_days: Mapped[float] = mapped_column(Float, default=0.0)
     position: Mapped[int] = mapped_column(Integer, default=0)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -78,11 +89,15 @@ class ProdProcessEdge(Base):
     id: Mapped[str] = mapped_column(String(50), primary_key=True)
     from_node: Mapped[str] = mapped_column(String(50))
     to_node: Mapped[str] = mapped_column(String(50))
-    type: Mapped[str] = mapped_column(String(20), default="sequence")  # sequence, conditional, message
+    type: Mapped[str] = mapped_column(
+        String(20), default="sequence"
+    )  # sequence, conditional, message
     label: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -99,7 +114,9 @@ class ProdProblem(Base):
     recommendation: Mapped[str] = mapped_column(Text, default="")
     position: Mapped[int] = mapped_column(Integer, default=0)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )

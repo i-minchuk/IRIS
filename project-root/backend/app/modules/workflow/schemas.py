@@ -1,18 +1,23 @@
 """Pydantic schemas for Workflow API."""
-from typing import Optional, List, Dict, Any
+
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict, model_validator
-from sqlalchemy.orm import Session
+from typing import Any, Dict, List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.workflow.models import (
-    WorkflowStatus, WorkflowStepStatus, ApprovalType, AssignmentType
+    ApprovalType,
+    AssignmentType,
+    WorkflowStatus,
+    WorkflowStepStatus,
 )
-
 
 # ============== Template Schemas ==============
 
+
 class WorkflowStepSchema(BaseModel):
     """Schema for a single workflow step in template."""
+
     id: str = Field(..., description="Уникальный ключ шага")
     name: str = Field(..., description="Название этапа")
     role: Optional[str] = Field(None, description="Роль (role-based assignment)")
@@ -25,8 +30,9 @@ class WorkflowStepSchema(BaseModel):
 
 class WorkflowTemplateCreate(BaseModel):
     """Create workflow template."""
+
     name: str = Field(..., min_length=1, max_length=255)
-    code: str = Field(..., min_length=1, max_length=100, pattern=r'^[a-z_]+$')
+    code: str = Field(..., min_length=1, max_length=100, pattern=r"^[a-z_]+$")
     description: Optional[str] = None
     steps_schema: List[WorkflowStepSchema] = Field(..., min_length=1)
     is_default: bool = False
@@ -34,6 +40,7 @@ class WorkflowTemplateCreate(BaseModel):
 
 class WorkflowTemplateUpdate(BaseModel):
     """Update workflow template."""
+
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     description: Optional[str] = None
     steps_schema: Optional[List[WorkflowStepSchema]] = None
@@ -43,11 +50,13 @@ class WorkflowTemplateUpdate(BaseModel):
 
 class WorkflowStepResponse(WorkflowStepSchema):
     """Response schema for workflow step."""
+
     order_index: int = 0
 
 
 class WorkflowTemplateResponse(BaseModel):
     """Response schema for workflow template."""
+
     id: int
     name: str
     code: str
@@ -65,14 +74,17 @@ class WorkflowTemplateResponse(BaseModel):
 
 class WorkflowTemplateListResponse(BaseModel):
     """List of workflow templates."""
+
     templates: List[WorkflowTemplateResponse]
     total: int
 
 
 # ============== Instance Schemas ==============
 
+
 class WorkflowInstanceCreate(BaseModel):
     """Start a new workflow instance."""
+
     template_id: int = Field(..., gt=0)
     document_id: Optional[int] = Field(None, gt=0)
     document_revision: Optional[int] = Field(None, gt=0)
@@ -83,6 +95,7 @@ class WorkflowInstanceCreate(BaseModel):
 
 class WorkflowStepInstanceResponse(BaseModel):
     """Response for a workflow step in instance."""
+
     id: int
     step_key: str
     step_name: str
@@ -106,6 +119,7 @@ class WorkflowStepInstanceResponse(BaseModel):
 
 class WorkflowInstanceResponse(BaseModel):
     """Response schema for workflow instance."""
+
     id: int
     template_id: int
     template_name: str
@@ -130,6 +144,7 @@ class WorkflowInstanceResponse(BaseModel):
 
 class WorkflowInstanceListResponse(BaseModel):
     """List of workflow instances."""
+
     instances: List[WorkflowInstanceResponse]
     total: int
     page: int
@@ -138,15 +153,20 @@ class WorkflowInstanceListResponse(BaseModel):
 
 # ============== Action Schemas ==============
 
+
 class ApprovalAction(BaseModel):
     """Approve workflow step."""
+
     comment: Optional[str] = None
     delegate_to: Optional[int] = None  # Delegate to another user
-    additional_files: Optional[List[str]] = Field(None, description="IDs прикрепленных файлов")
+    additional_files: Optional[List[str]] = Field(
+        None, description="IDs прикрепленных файлов"
+    )
 
 
 class RejectionAction(BaseModel):
     """Reject workflow step."""
+
     reason: str = Field(..., min_length=1, max_length=1000)
     return_to_author: bool = True
     additional_comments: Optional[str] = None
@@ -154,14 +174,17 @@ class RejectionAction(BaseModel):
 
 class DelegationAction(BaseModel):
     """Delegate workflow step."""
+
     delegate_to: int = Field(..., gt=0)
     reason: Optional[str] = None
 
 
 # ============== Action Response Schemas ==============
 
+
 class ApprovalResponse(BaseModel):
     """Response after approving a step."""
+
     model_config = ConfigDict(from_attributes=True)
     step_id: int
     status: str = "approved"
@@ -173,6 +196,7 @@ class ApprovalResponse(BaseModel):
 
 class SignAction(BaseModel):
     """Sign and approve workflow step."""
+
     comment: Optional[str] = None
     delegate_to: Optional[int] = None
     ip_address: Optional[str] = None
@@ -181,6 +205,7 @@ class SignAction(BaseModel):
 
 class SignResponse(BaseModel):
     """Response after signing a step."""
+
     model_config = ConfigDict(from_attributes=True)
     step_id: int
     status: str = "signed_and_approved"
@@ -192,6 +217,7 @@ class SignResponse(BaseModel):
 
 class RejectionResponse(BaseModel):
     """Response after rejecting a workflow step."""
+
     model_config = ConfigDict(from_attributes=True)
     step_id: int
     status: str = "rejected"
@@ -201,6 +227,7 @@ class RejectionResponse(BaseModel):
 
 class DelegationResponse(BaseModel):
     """Response after delegating a workflow step."""
+
     model_config = ConfigDict(from_attributes=True)
     step_id: int
     status: str = "delegated"
@@ -210,8 +237,10 @@ class DelegationResponse(BaseModel):
 
 # ============== Comment Schemas ==============
 
+
 class WorkflowCommentCreate(BaseModel):
     """Create workflow comment."""
+
     text: str = Field(..., min_length=1, max_length=5000)
     page_number: Optional[int] = None
     coordinates: Optional[Dict[str, Any]] = None
@@ -225,6 +254,7 @@ def _user_name(user) -> str:
 
 class WorkflowCommentResponse(BaseModel):
     """Response for workflow comment."""
+
     id: int
     text: str
     page_number: Optional[int]
@@ -257,8 +287,10 @@ class WorkflowCommentResponse(BaseModel):
 
 # ============== Audit Log Schemas ==============
 
+
 class WorkflowAuditLogResponse(BaseModel):
     """Response for audit log entry."""
+
     id: int
     action: str
     old_status: Optional[str]
@@ -293,14 +325,17 @@ class WorkflowAuditLogResponse(BaseModel):
 
 class WorkflowAuditLogListResponse(BaseModel):
     """List of audit log entries."""
+
     logs: List[WorkflowAuditLogResponse]
     total: int
 
 
 # ============== Signature Schemas ==============
 
+
 class WorkflowSignatureResponse(BaseModel):
     """Response for a workflow signature."""
+
     id: int
     step_id: int
     user_id: int
@@ -333,6 +368,7 @@ class WorkflowSignatureResponse(BaseModel):
 
 class WorkflowSignatureListResponse(BaseModel):
     """List of signatures for a step."""
+
     signatures: List[WorkflowSignatureResponse]
     total: int
 
@@ -352,7 +388,7 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "any_of",
                 "approval_type": "approve",
                 "deadline_hours": 72,
-                "auto_transition": {"on_approve": "next", "on_reject": "author"}
+                "auto_transition": {"on_approve": "next", "on_reject": "author"},
             },
             {
                 "id": "chief_engineer",
@@ -361,7 +397,7 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "sequential",
                 "approval_type": "approve",
                 "deadline_hours": 48,
-                "auto_transition": {"on_approve": "next", "on_reject": "designer"}
+                "auto_transition": {"on_approve": "next", "on_reject": "designer"},
             },
             {
                 "id": "department_head",
@@ -370,7 +406,7 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "sequential",
                 "approval_type": "approve",
                 "deadline_hours": 24,
-                "auto_transition": {"on_approve": "next", "on_reject": "designer"}
+                "auto_transition": {"on_approve": "next", "on_reject": "designer"},
             },
             {
                 "id": "project_manager",
@@ -379,7 +415,7 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "sequential",
                 "approval_type": "approve",
                 "deadline_hours": 24,
-                "auto_transition": {"on_approve": "next", "on_reject": "designer"}
+                "auto_transition": {"on_approve": "next", "on_reject": "designer"},
             },
             {
                 "id": "customer_send",
@@ -388,9 +424,9 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "sequential",
                 "approval_type": "view_only",
                 "deadline_hours": 8,
-                "auto_transition": {"on_approve": "complete"}
-            }
-        ]
+                "auto_transition": {"on_approve": "complete"},
+            },
+        ],
     },
     {
         "name": "Ускоренный",
@@ -405,7 +441,7 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "parallel",
                 "approval_type": "approve",
                 "deadline_hours": 24,
-                "auto_transition": {"on_approve": "next", "on_reject": "author"}
+                "auto_transition": {"on_approve": "next", "on_reject": "author"},
             },
             {
                 "id": "project_manager",
@@ -414,9 +450,12 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "sequential",
                 "approval_type": "approve",
                 "deadline_hours": 12,
-                "auto_transition": {"on_approve": "complete", "on_reject": "parallel_review"}
-            }
-        ]
+                "auto_transition": {
+                    "on_approve": "complete",
+                    "on_reject": "parallel_review",
+                },
+            },
+        ],
     },
     {
         "name": "Тендерный",
@@ -430,7 +469,7 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "any_of",
                 "approval_type": "approve",
                 "deadline_hours": 48,
-                "auto_transition": {"on_approve": "next", "on_reject": "author"}
+                "auto_transition": {"on_approve": "next", "on_reject": "author"},
             },
             {
                 "id": "tender_dept",
@@ -439,7 +478,7 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "any_of",
                 "approval_type": "approve",
                 "deadline_hours": 24,
-                "auto_transition": {"on_approve": "next", "on_reject": "designer"}
+                "auto_transition": {"on_approve": "next", "on_reject": "designer"},
             },
             {
                 "id": "project_manager",
@@ -448,17 +487,19 @@ PREDEFINED_TEMPLATES = [
                 "assignment_type": "sequential",
                 "approval_type": "approve",
                 "deadline_hours": 12,
-                "auto_transition": {"on_approve": "complete", "on_reject": "designer"}
-            }
-        ]
-    }
+                "auto_transition": {"on_approve": "complete", "on_reject": "designer"},
+            },
+        ],
+    },
 ]
 
 
 # ============== Routing Rule Schemas (сценарии маршрутизации) ==============
 
+
 class RoutingRuleCreate(BaseModel):
     """Create a routing rule (сценарий: условия по документу -> маршрут)."""
+
     name: str = Field(..., min_length=1, max_length=255)
     project_id: Optional[int] = Field(None, gt=0)
     doc_type: Optional[str] = Field(None, max_length=50)
@@ -470,6 +511,7 @@ class RoutingRuleCreate(BaseModel):
 
 class RoutingRuleUpdate(BaseModel):
     """Update a routing rule (все поля необязательны)."""
+
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     project_id: Optional[int] = Field(None, gt=0)
     doc_type: Optional[str] = Field(None, max_length=50)
@@ -481,6 +523,7 @@ class RoutingRuleUpdate(BaseModel):
 
 class RoutingRuleResponse(BaseModel):
     """Response for a routing rule."""
+
     id: int
     name: str
     project_id: Optional[int]
@@ -519,6 +562,7 @@ class RoutingRuleResponse(BaseModel):
 
 class RoutingRuleMatchResponse(BaseModel):
     """Result of matching a document against routing rules."""
+
     matched: bool
     rule: Optional[RoutingRuleResponse] = None
     template_id: Optional[int] = None

@@ -13,6 +13,7 @@ GET /production/strategy, поэтому появление новых данн�
 (документы, замечания, операции). Для тендеров пока используется
 глобальная статистика (тендерная модель не содержит process_task_id).
 """
+
 from datetime import datetime, timezone
 
 from sqlalchemy import case, func, select
@@ -20,13 +21,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.models import User
 from app.modules.operations.models import Operation
-from app.modules.projects.models import Project
+from app.modules.production.models import ProdEmployee
+from app.modules.production.schemas import StrategyResponse
 from app.modules.remarks.models import Remark
 from app.modules.tenders.models import Tender
 from app.modules.time_tracking.models import TimeSession
-from app.modules.production.models import ProdEmployee
-from app.modules.production.schemas import StrategyResponse
-
 
 # ---------- Утилиты ----------
 
@@ -109,17 +108,26 @@ def _match_employee_users(
 
 async def _tender_stats(db: AsyncSession, now: datetime):
     """Воронка тендеров: выиграно/проиграно и количество за месяц."""
-    won = await db.scalar(
-        select(func.count()).select_from(Tender).where(Tender.stage == "won")
-    ) or 0
-    lost = await db.scalar(
-        select(func.count()).select_from(Tender).where(Tender.stage == "lost")
-    ) or 0
-    month_count = await db.scalar(
-        select(func.count())
-        .select_from(Tender)
-        .where(Tender.created_at >= _month_start(now))
-    ) or 0
+    won = (
+        await db.scalar(
+            select(func.count()).select_from(Tender).where(Tender.stage == "won")
+        )
+        or 0
+    )
+    lost = (
+        await db.scalar(
+            select(func.count()).select_from(Tender).where(Tender.stage == "lost")
+        )
+        or 0
+    )
+    month_count = (
+        await db.scalar(
+            select(func.count())
+            .select_from(Tender)
+            .where(Tender.created_at >= _month_start(now))
+        )
+        or 0
+    )
     return won, lost, month_count
 
 
@@ -166,8 +174,11 @@ async def _operation_deviation_by_task(
     """
     rows = (
         await db.execute(
-            select(Operation.process_task_id, Operation.planned_finish, Operation.actual_finish)
-            .where(
+            select(
+                Operation.process_task_id,
+                Operation.planned_finish,
+                Operation.actual_finish,
+            ).where(
                 Operation.process_task_id.is_not(None),
                 Operation.planned_finish.is_not(None),
                 Operation.actual_finish.is_not(None),
@@ -277,11 +288,15 @@ def _build_resolvers(
 
     # task_tender — глобальная статистика тендеров
     if won + lost > 0:
-        resolvers[("task_tender", "Выигранные тендеры")] = f"{won / (won + lost) * 100:.0f}%"
+        resolvers[("task_tender", "Выигранные тендеры")] = (
+            f"{won / (won + lost) * 100:.0f}%"
+        )
     if month_tenders > 0:
         resolvers[("task_tender", "Кол-во тендеров/мес")] = str(month_tenders)
     if tender_prep_days is not None:
-        resolvers[("task_tender", "Время подготовки КП")] = f"{tender_prep_days:.0f} дн."
+        resolvers[("task_tender", "Время подготовки КП")] = (
+            f"{tender_prep_days:.0f} дн."
+        )
 
     # task_tz — загрузка инженеров, назначенных на эту задачу
     tz_emp_ids = node_employee_tasks.get("task_tz", [])
@@ -423,7 +438,9 @@ async def enrich_strategy(
                     kpi = kpi.model_copy(update={"value": value})
                     changed = True
             new_kpis.append(kpi)
-        enriched_nodes.append(resp.model_copy(update={"kpis": new_kpis}) if changed else resp)
+        enriched_nodes.append(
+            resp.model_copy(update={"kpis": new_kpis}) if changed else resp
+        )
 
     return strategy.model_copy(
         update={"employees": enriched_employees, "nodes": enriched_nodes}

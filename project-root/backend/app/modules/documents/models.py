@@ -1,18 +1,28 @@
 """Document models - aligned with migration 6bb361a0f4ae."""
+
 from __future__ import annotations
+
 from datetime import datetime, timezone
-from typing import Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 from sqlalchemy import (
-    String, DateTime, ForeignKey, func, Index, Text, JSON, Integer, Float,
+    JSON,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
     UniqueConstraint,
+    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
 if TYPE_CHECKING:
-    from app.modules.operations.models import Operation
+    pass
 
 
 class Document(Base):
@@ -45,12 +55,8 @@ class Document(Base):
     crs_approved_date: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    crs_approved_by: Mapped[Optional[str]] = mapped_column(
-        String(255), nullable=True
-    )
-    current_revision_id: Mapped[Optional[int]] = mapped_column(
-        Integer, nullable=True
-    )
+    crs_approved_by: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    current_revision_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     operation_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("operations.id"),
         nullable=True,
@@ -172,9 +178,7 @@ class Revision(Base):
     trigger_type: Mapped[Optional[str]] = mapped_column(
         String(50), nullable=True
     )  # customer_comment, internal_review, design_change, error_fix, regulation_update, crs_response
-    trigger_source_id: Mapped[Optional[str]] = mapped_column(
-        String(100), nullable=True
-    )
+    trigger_source_id: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
 
     created_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     approved_by_id: Mapped[Optional[int]] = mapped_column(
@@ -189,9 +193,7 @@ class Revision(Base):
     superseded_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    file_path: Mapped[Optional[str]] = mapped_column(
-        String(500), nullable=True
-    )
+    file_path: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
 
     changes_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     diff_before: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
@@ -247,9 +249,7 @@ class ApprovalWorkflow(Base):
         DateTime(timezone=True), nullable=True
     )
 
-    __table_args__ = (
-        Index("idx_approval_workflows_document_id", "document_id"),
-    )
+    __table_args__ = (Index("idx_approval_workflows_document_id", "document_id"),)
 
     document: Mapped["Document"] = relationship(back_populates="approval_workflows")
     stages: Mapped[list["ApprovalStage"]] = relationship(

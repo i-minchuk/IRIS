@@ -1,8 +1,17 @@
 """SRM (procurement) models: suppliers, purchase requests, contracts, orders, invoices."""
+
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import String, Text, ForeignKey, DateTime, Integer, Numeric, Boolean, Index
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -16,9 +25,15 @@ class Supplier(Base):
     inn: Mapped[str] = mapped_column(String(20))
     kpp: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     ogrn: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
-    type: Mapped[str] = mapped_column(String(50))  # manufacturer, distributor, contractor, service_provider, customer
-    category: Mapped[str] = mapped_column(String(50))  # materials, equipment, services, subcontractors, supply
-    status: Mapped[str] = mapped_column(String(50), default="draft")  # draft, verification, approved, active, suspended, blacklisted, archived
+    type: Mapped[str] = mapped_column(
+        String(50)
+    )  # manufacturer, distributor, contractor, service_provider, customer
+    category: Mapped[str] = mapped_column(
+        String(50)
+    )  # materials, equipment, services, subcontractors, supply
+    status: Mapped[str] = mapped_column(
+        String(50), default="draft"
+    )  # draft, verification, approved, active, suspended, blacklisted, archived
     rating: Mapped[float] = mapped_column(default=0.0)
     contact_name: Mapped[str] = mapped_column(String(255))
     contact_email: Mapped[str] = mapped_column(String(255))
@@ -28,7 +43,9 @@ class Supplier(Base):
     verified_by_legal: Mapped[bool] = mapped_column(Boolean, default=False)
     verified_by_accountant: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -41,6 +58,7 @@ class Supplier(Base):
 
 class Customer(Base):
     """Заказчик (контрагент по договорам). Отдельное хранилище от поставщиков."""
+
     __tablename__ = "srm_customers"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -48,9 +66,15 @@ class Customer(Base):
     inn: Mapped[str] = mapped_column(String(20))
     kpp: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     ogrn: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
-    type: Mapped[str] = mapped_column(String(50))  # manufacturer, distributor, contractor, service_provider, customer
-    category: Mapped[str] = mapped_column(String(50))  # materials, equipment, services, subcontractors, supply
-    status: Mapped[str] = mapped_column(String(50), default="draft")  # draft, verification, approved, active, suspended, blacklisted, archived
+    type: Mapped[str] = mapped_column(
+        String(50)
+    )  # manufacturer, distributor, contractor, service_provider, customer
+    category: Mapped[str] = mapped_column(
+        String(50)
+    )  # materials, equipment, services, subcontractors, supply
+    status: Mapped[str] = mapped_column(
+        String(50), default="draft"
+    )  # draft, verification, approved, active, suspended, blacklisted, archived
     rating: Mapped[float] = mapped_column(default=0.0)
     contact_name: Mapped[str] = mapped_column(String(255))
     contact_email: Mapped[str] = mapped_column(String(255))
@@ -60,14 +84,14 @@ class Customer(Base):
     verified_by_legal: Mapped[bool] = mapped_column(Boolean, default=False)
     verified_by_accountant: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )
 
-    __table_args__ = (
-        Index("ix_srm_customers_status", "status"),
-    )
+    __table_args__ = (Index("ix_srm_customers_status", "status"),)
 
 
 class PurchaseRequest(Base):
@@ -79,14 +103,22 @@ class PurchaseRequest(Base):
     description: Mapped[str] = mapped_column(Text)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
     project_name: Mapped[str] = mapped_column(String(255))
-    status: Mapped[str] = mapped_column(String(50), default="draft")  # draft, submitted, manager_review, director_review, approved, rejected, rfq_sent, quotation_received, comparison, po_issued, completed
+    status: Mapped[str] = mapped_column(
+        String(50), default="draft"
+    )  # draft, submitted, manager_review, director_review, approved, rejected, rfq_sent, quotation_received, comparison, po_issued, completed
     requester: Mapped[str] = mapped_column(String(255))
     amount: Mapped[float] = mapped_column(Numeric(15, 2))
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
-    priority: Mapped[str] = mapped_column(String(20), default="medium")  # low, medium, high, critical
-    deadline: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    priority: Mapped[str] = mapped_column(
+        String(20), default="medium"
+    )  # low, medium, high, critical
+    deadline: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -105,19 +137,27 @@ class Contract(Base):
     title: Mapped[str] = mapped_column(String(255))
     supplier_id: Mapped[int] = mapped_column(ForeignKey("srm_customers.id"))  # заказчик
     supplier_name: Mapped[str] = mapped_column(String(255))
-    status: Mapped[str] = mapped_column(String(50), default="draft")  # draft, legal_review, negotiation, approved, signed, active, completed, terminated
+    status: Mapped[str] = mapped_column(
+        String(50), default="draft"
+    )  # draft, legal_review, negotiation, approved, signed, active, completed, terminated
     amount: Mapped[float] = mapped_column(Numeric(15, 2))
     margin_pct: Mapped[Optional[float]] = mapped_column(Numeric(5, 2), nullable=True)
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
-    start_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    end_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    start_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    end_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
     project_name: Mapped[str] = mapped_column(String(255))
     # Прикреплённый файл договора (скан/PDF)
     attachment_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     attachment_stored: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -135,15 +175,23 @@ class PurchaseOrder(Base):
     number: Mapped[str] = mapped_column(String(100))
     contract_id: Mapped[int] = mapped_column(ForeignKey("srm_contracts.id"))
     supplier_name: Mapped[str] = mapped_column(String(255))
-    status: Mapped[str] = mapped_column(String(50), default="draft")  # draft, submitted, confirmed, in_production, shipped, in_transit, customs, delivered, inspection, accepted, rejected, completed
+    status: Mapped[str] = mapped_column(
+        String(50), default="draft"
+    )  # draft, submitted, confirmed, in_production, shipped, in_transit, customs, delivered, inspection, accepted, rejected, completed
     amount: Mapped[float] = mapped_column(Numeric(15, 2))
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
-    order_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    delivery_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    order_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    delivery_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
     project_name: Mapped[str] = mapped_column(String(255))
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )
@@ -161,15 +209,27 @@ class Invoice(Base):
     number: Mapped[str] = mapped_column(String(100))
     supplier_name: Mapped[str] = mapped_column(String(255))
     contract_id: Mapped[int] = mapped_column(ForeignKey("srm_contracts.id"))
-    order_id: Mapped[Optional[int]] = mapped_column(ForeignKey("srm_orders.id"), nullable=True)
-    status: Mapped[str] = mapped_column(String(50), default="received")  # received, verified, approved, paid, overdue, cancelled
+    order_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("srm_orders.id"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(50), default="received"
+    )  # received, verified, approved, paid, overdue, cancelled
     amount: Mapped[float] = mapped_column(Numeric(15, 2))
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
-    issue_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    due_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
-    paid_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    issue_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    due_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    paid_date: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
     )

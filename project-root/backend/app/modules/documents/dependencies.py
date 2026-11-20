@@ -1,16 +1,18 @@
 from typing import List, Optional
-from sqlalchemy import select, and_
-from sqlalchemy.ext.asyncio import AsyncSession
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import and_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.session import get_db
 from app.modules.documents.models import Document, DocumentDependency
 from app.modules.documents.schemas import (
-    DocumentDependencyCreate,
-    DocumentDependencyUpdate,
-    DocumentDependencyOut,
-    DependencyGraphOut,
-    DocumentNode,
     DependencyEdge,
+    DependencyGraphOut,
+    DocumentDependencyCreate,
+    DocumentDependencyOut,
+    DocumentDependencyUpdate,
+    DocumentNode,
 )
 
 router = APIRouter()

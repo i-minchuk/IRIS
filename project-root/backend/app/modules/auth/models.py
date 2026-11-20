@@ -1,17 +1,23 @@
 # app/modules/auth/models.py
-from sqlalchemy import String, Boolean, DateTime, Date
-from sqlalchemy.orm import Mapped, mapped_column
 from datetime import date, datetime, timezone
+
+from sqlalchemy import Boolean, Date, DateTime, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.encryption import decrypt, encrypt
 from app.db.base import Base
-from app.core.encryption import encrypt, decrypt
 
 
 class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
-    username: Mapped[str | None] = mapped_column(String(255), unique=True, index=True, nullable=True)
+    email: Mapped[str] = mapped_column(
+        String(255), unique=True, index=True, nullable=False
+    )
+    username: Mapped[str | None] = mapped_column(
+        String(255), unique=True, index=True, nullable=True
+    )
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(50), default="engineer")
@@ -20,15 +26,16 @@ class User(Base):
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     email_notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     reset_token: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    reset_token_expires: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reset_token_expires: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     telegram_chat_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     birthdate: Mapped[date | None] = mapped_column(Date, nullable=True)
     totp_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     recovery_codes: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc)
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
 
     _phone: Mapped[str | None] = mapped_column("phone", String(255), nullable=True)
@@ -65,8 +72,9 @@ class ApiToken(Base):
     token_prefix: Mapped[str] = mapped_column(String(16), nullable=False)
     last4: Mapped[str] = mapped_column(String(4), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
-    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc)
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )

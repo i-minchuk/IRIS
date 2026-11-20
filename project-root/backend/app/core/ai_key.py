@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.gigachat import create_ai_client, is_gigachat_credentials
 from app.core.config import settings
+from app.modules.ai.models import AISetting
 
 logger = logging.getLogger(__name__)
 
@@ -26,9 +27,9 @@ def mask_openai_api_key(key: Optional[str]) -> str:
 
 async def _get_or_create_settings_row(db: AsyncSession) -> "AISetting":
     """Возвращает единственную строку настроек, создавая при необходимости."""
-    from app.modules.ai.models import AISetting
-
-    result = await db.execute(select(AISetting).where(AISetting.key == DEFAULT_SETTINGS_KEY))
+    result = await db.execute(
+        select(AISetting).where(AISetting.key == DEFAULT_SETTINGS_KEY)
+    )
     row = result.scalar_one_or_none()
     if row is None:
         row = AISetting(key=DEFAULT_SETTINGS_KEY)
@@ -51,7 +52,9 @@ async def get_openai_api_key(db: AsyncSession) -> Optional[str]:
 
     from app.modules.ai.models import AISetting
 
-    result = await db.execute(select(AISetting).where(AISetting.key == DEFAULT_SETTINGS_KEY))
+    result = await db.execute(
+        select(AISetting).where(AISetting.key == DEFAULT_SETTINGS_KEY)
+    )
     row = result.scalar_one_or_none()
     return row.openai_api_key if row else None
 
@@ -66,7 +69,6 @@ async def set_openai_api_key(db: AsyncSession, key: str) -> str:
 
     Возвращает маскированный ключ.
     """
-    from app.modules.ai.models import AISetting
 
     key = key.strip()
     if not key:
@@ -93,7 +95,9 @@ async def set_openai_api_key(db: AsyncSession, key: str) -> str:
         try:
             settings.EMBEDDING_MODEL = settings.GIGACHAT_DEFAULT_EMBEDDING_MODEL
         except Exception:
-            object.__setattr__(settings, "EMBEDDING_MODEL", settings.GIGACHAT_DEFAULT_MODEL)
+            object.__setattr__(
+                settings, "EMBEDDING_MODEL", settings.GIGACHAT_DEFAULT_MODEL
+            )
 
     logger.info("OpenAI API key updated in DB and runtime settings")
     return mask_openai_api_key(key)
@@ -109,7 +113,9 @@ def _configure_model_for_key(key: str) -> None:
         try:
             settings.EMBEDDING_MODEL = settings.GIGACHAT_DEFAULT_EMBEDDING_MODEL
         except Exception:
-            object.__setattr__(settings, "EMBEDDING_MODEL", settings.GIGACHAT_DEFAULT_MODEL)
+            object.__setattr__(
+                settings, "EMBEDDING_MODEL", settings.GIGACHAT_DEFAULT_MODEL
+            )
 
 
 async def get_ai_client(db: AsyncSession) -> AsyncOpenAI:
@@ -154,7 +160,9 @@ async def load_openai_api_key_into_settings(db: AsyncSession) -> None:
 
     from app.modules.ai.models import AISetting
 
-    result = await db.execute(select(AISetting).where(AISetting.key == DEFAULT_SETTINGS_KEY))
+    result = await db.execute(
+        select(AISetting).where(AISetting.key == DEFAULT_SETTINGS_KEY)
+    )
     row = result.scalar_one_or_none()
     if row and row.openai_api_key:
         try:
@@ -165,9 +173,13 @@ async def load_openai_api_key_into_settings(db: AsyncSession) -> None:
             try:
                 settings.LLM_MODEL = settings.GIGACHAT_DEFAULT_MODEL
             except Exception:
-                object.__setattr__(settings, "LLM_MODEL", settings.GIGACHAT_DEFAULT_MODEL)
+                object.__setattr__(
+                    settings, "LLM_MODEL", settings.GIGACHAT_DEFAULT_MODEL
+                )
             try:
                 settings.EMBEDDING_MODEL = settings.GIGACHAT_DEFAULT_EMBEDDING_MODEL
             except Exception:
-                object.__setattr__(settings, "EMBEDDING_MODEL", settings.GIGACHAT_DEFAULT_MODEL)
+                object.__setattr__(
+                    settings, "EMBEDDING_MODEL", settings.GIGACHAT_DEFAULT_MODEL
+                )
         logger.info("OpenAI API key loaded from DB into runtime settings")

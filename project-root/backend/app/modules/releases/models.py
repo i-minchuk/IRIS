@@ -1,8 +1,9 @@
 """Release management models."""
+
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import String, Text, DateTime, JSON
+from sqlalchemy import JSON, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -12,7 +13,9 @@ def compute_checklist_progress(checklist: Optional[list]) -> int:
     """Доля выполненных обязательных (required) пунктов чек-листа, % целым."""
     if not checklist:
         return 0
-    required = [item for item in checklist if isinstance(item, dict) and item.get("required")]
+    required = [
+        item for item in checklist if isinstance(item, dict) and item.get("required")
+    ]
     if not required:
         return 0
     completed = len([item for item in required if item.get("completed")])
@@ -31,7 +34,9 @@ class Release(Base):
     description: Mapped[Optional[str]] = mapped_column(Text, default="")
     # nullable=True — соответствует схеме БД (легаси-миграции создали колонки nullable)
     checklist: Mapped[Optional[list]] = mapped_column(JSON, nullable=True, default=list)
-    approved_by: Mapped[Optional[list]] = mapped_column(JSON, nullable=True, default=list)
+    approved_by: Mapped[Optional[list]] = mapped_column(
+        JSON, nullable=True, default=list
+    )
     deployed_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

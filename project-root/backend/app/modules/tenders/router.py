@@ -1,43 +1,44 @@
 """Tenders API router."""
+
 import os
 import uuid
+from datetime import date, datetime
 from typing import Optional
-from datetime import datetime, date
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from sqlalchemy import extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, extract
 
+from app.core.cache import invalidate_cache
 from app.core.config import settings
 from app.core.permissions import redact_finance
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
+from app.modules.projects.models import Project
+from app.modules.tasks.models import Task
+from app.modules.tenders.calculator import calculate_tender
 from app.modules.tenders.models import Tender, TenderDocumentPreview
 from app.modules.tenders.schemas import (
+    PaginatedTenderList,
+    PaginationParams,
+    PortfolioSummary,
+    TenderBulkImportItem,
+    TenderBulkImportResponse,
+    TenderCalculateResponse,
     TenderCreate,
     TenderCreateResponse,
     TenderDetail,
     TenderDocumentPreviewCreate,
     TenderDocumentPreviewResponse,
     TenderListItem,
+    TenderProjectCreateResponse,
     TenderStageResponse,
     TenderStageUpdate,
-    TenderUpdate,
-    TenderCalculateResponse,
-    TenderProjectCreateResponse,
-    PortfolioSummary,
     TenderTaskItem,
-    PaginatedTenderList,
-    PaginationParams,
-    TenderBulkImportItem,
-    TenderBulkImportResponse,
+    TenderUpdate,
 )
-from app.modules.tenders.calculator import calculate_tender
-from app.modules.projects.models import Project
-from app.modules.tasks.models import Task
-from app.core.cache import invalidate_cache
 
 router = APIRouter(tags=["tenders"])
 
@@ -117,7 +118,11 @@ async def list_tenders(
     if stage:
         query = query.where(Tender.stage == stage)
     offset = (pagination.page - 1) * pagination.page_size
-    query = query.order_by(Tender.created_at.desc()).offset(offset).limit(pagination.page_size)
+    query = (
+        query.order_by(Tender.created_at.desc())
+        .offset(offset)
+        .limit(pagination.page_size)
+    )
     result = await db.execute(query)
     tenders = result.scalars().all()
 
@@ -209,7 +214,12 @@ async def download_standard_attachment(
     current_user: User = Depends(get_current_active_user),
 ):
     """Скачать ранее загруженный файл стандарта."""
-    if not stored_name or "/" in stored_name or "\\" in stored_name or ".." in stored_name:
+    if (
+        not stored_name
+        or "/" in stored_name
+        or "\\" in stored_name
+        or ".." in stored_name
+    ):
         raise HTTPException(status_code=400, detail="Некорректное имя файла")
     file_path = os.path.join(_standard_attachments_dir(), stored_name)
     if not os.path.isfile(file_path):
@@ -226,20 +236,45 @@ async def portfolio_summary(
     result = await db.execute(select(Tender))
     tenders = result.scalars().all()
 
-    active_stages = {"new", "qualification", "preparation", "approval", "submitted", "auction", "waiting"}
+    active_stages = {
+        "new",
+        "qualification",
+        "preparation",
+        "approval",
+        "submitted",
+        "auction",
+        "waiting",
+    }
     active = [t for t in tenders if t.stage in active_stages]
     won = [t for t in tenders if t.stage == "won"]
-    lost = [t for t in tenders if t.stage == "lost"]
+    [t for t in tenders if t.stage == "lost"]
     auction_now = [t for t in tenders if t.stage == "auction"]
 
     total_nmc = sum(t.nmc or 0 for t in active)
     total_won = sum(t.our_price or t.nmc or 0 for t in won)
 
-    submitted_count = len([t for t in tenders if t.stage in ("submitted", "auction", "waiting", "won", "lost")])
+    submitted_count = len(
+        [
+            t
+            for t in tenders
+            if t.stage in ("submitted", "auction", "waiting", "won", "lost")
+        ]
+    )
     win_rate = round(len(won) / submitted_count * 100, 1) if submitted_count else 0
 
     pipeline = {}
-    for stage in ["new", "qualification", "preparation", "approval", "submitted", "auction", "waiting", "won", "lost", "contract"]:
+    for stage in [
+        "new",
+        "qualification",
+        "preparation",
+        "approval",
+        "submitted",
+        "auction",
+        "waiting",
+        "won",
+        "lost",
+        "contract",
+    ]:
         stage_tenders = [t for t in tenders if t.stage == stage]
         pipeline[stage] = {
             "count": len(stage_tenders),
@@ -256,7 +291,9 @@ async def portfolio_summary(
         won_sum=round(total_won, 2) if show_finance else 0,
         win_rate=win_rate,
         auction_now=len(auction_now),
-        pipeline=pipeline if show_finance else {
+        pipeline=pipeline
+        if show_finance
+        else {
             stage: {"count": data["count"], "sum_nmc": 0}
             for stage, data in pipeline.items()
         },
@@ -379,11 +416,13 @@ async def import_tenders(
         )
         db.add(tender)
         await db.flush()
-        created_items.append({
-            "id": tender.id,
-            "kp_number": tender.kp_number,
-            "name": tender.name,
-        })
+        created_items.append(
+            {
+                "id": tender.id,
+                "kp_number": tender.kp_number,
+                "name": tender.name,
+            }
+        )
 
     await db.commit()
     await invalidate_cache("cache:*trend*")
@@ -403,8 +442,8 @@ async def export_tenders(
     """Экспорт всех тендеров в Excel (openpyxl)."""
     import io
 
-    from openpyxl import Workbook
     from fastapi.responses import StreamingResponse
+    from openpyxl import Workbook
 
     result = await db.execute(select(Tender).order_by(Tender.id.desc()))
     tenders = result.scalars().all()
@@ -412,29 +451,45 @@ async def export_tenders(
     wb = Workbook()
     ws = wb.active
     ws.title = "Тендеры"
-    ws.append([
-        "ID", "№ КП", "Название", "Заказчик", "Тип проекта",
-        "Объём", "Ед. изм.", "Стадия", "Статус", "НМЦ", "Наша цена",
-        "Дедлайн", "Регион", "Площадка", "Дата создания",
-    ])
+    ws.append(
+        [
+            "ID",
+            "№ КП",
+            "Название",
+            "Заказчик",
+            "Тип проекта",
+            "Объём",
+            "Ед. изм.",
+            "Стадия",
+            "Статус",
+            "НМЦ",
+            "Наша цена",
+            "Дедлайн",
+            "Регион",
+            "Площадка",
+            "Дата создания",
+        ]
+    )
     for t in tenders:
-        ws.append([
-            t.id,
-            t.kp_number,
-            t.name,
-            t.customer_name,
-            t.project_type,
-            t.volume,
-            t.volume_unit,
-            t.stage,
-            t.status,
-            float(t.nmc) if t.nmc is not None else None,
-            float(t.our_price) if t.our_price is not None else None,
-            t.deadline.date().isoformat() if t.deadline else None,
-            t.region,
-            t.platform,
-            t.created_at.date().isoformat() if t.created_at else None,
-        ])
+        ws.append(
+            [
+                t.id,
+                t.kp_number,
+                t.name,
+                t.customer_name,
+                t.project_type,
+                t.volume,
+                t.volume_unit,
+                t.stage,
+                t.status,
+                float(t.nmc) if t.nmc is not None else None,
+                float(t.our_price) if t.our_price is not None else None,
+                t.deadline.date().isoformat() if t.deadline else None,
+                t.region,
+                t.platform,
+                t.created_at.date().isoformat() if t.created_at else None,
+            ]
+        )
 
     buffer = io.BytesIO()
     wb.save(buffer)
@@ -550,7 +605,9 @@ async def update_tender(
     return _tender_detail(tender)
 
 
-@router.post("/{tender_id}/generate-preview", response_model=TenderDocumentPreviewResponse)
+@router.post(
+    "/{tender_id}/generate-preview", response_model=TenderDocumentPreviewResponse
+)
 async def generate_preview(
     tender_id: int,
     data: TenderDocumentPreviewCreate,
@@ -628,9 +685,11 @@ async def create_project_from_tender(
         raise HTTPException(status_code=404, detail="Tender not found")
 
     if tender.project_id is not None:
-        raise HTTPException(status_code=409, detail="Project already created for this tender")
+        raise HTTPException(
+            status_code=409, detail="Project already created for this tender"
+        )
 
-    today = datetime.utcnow()
+    datetime.utcnow()
     project = Project(
         name=tender.name,
         code=f"PRJ-{tender.id:04d}",
@@ -656,7 +715,9 @@ async def create_project_from_tender(
         customer_name=project.customer_name,
         status=project.status,
         stage=project.stage,
-        planned_finish=project.planned_finish.isoformat() if project.planned_finish else None,
+        planned_finish=project.planned_finish.isoformat()
+        if project.planned_finish
+        else None,
         created_at=project.created_at.isoformat() if project.created_at else None,
     )
 

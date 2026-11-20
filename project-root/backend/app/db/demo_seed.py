@@ -18,6 +18,7 @@
 и что целевая БД — демо-база (имя БД содержит «demo»: demo.db, iris_demo…).
 При любом несоответствии выбрасывается RuntimeError до первого INSERT.
 """
+
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -87,9 +88,9 @@ async def seed_demo_data() -> None:
     """
     _assert_demo_environment()
 
+    import app.models  # noqa: F401 — регистрация всех моделей
     from app.db.base import Base
     from app.db.session import primary_engine
-    import app.models  # noqa: F401 — регистрация всех моделей
 
     async with primary_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
@@ -106,13 +107,49 @@ async def seed_demo_data() -> None:
         users_spec = [
             # email, username, full_name, role, is_superuser
             (DEMO_EMAIL, "demo", "Демидов Демид Демидович", "admin", True),
-            ("demo.director@iris.local", "demo_director", "Директоров Дмитрий Павлович", "director", False),
+            (
+                "demo.director@iris.local",
+                "demo_director",
+                "Директоров Дмитрий Павлович",
+                "director",
+                False,
+            ),
             ("demo.gip@iris.local", "demo_gip", "Гипова Галина Петровна", "gip", False),
-            ("demo.manager@iris.local", "demo_manager", "Менеджерова Марина Сергеевна", "manager", False),
-            ("demo.engineer@iris.local", "demo_engineer", "Инженеров Иван Иванович", "engineer", False),
-            ("demo.konstruktor@iris.local", "demo_konstruktor", "Конструкторова Ксения Олеговна", "engineer", False),
-            ("demo.norm@iris.local", "demo_norm", "Нормоконтролёва Надежда Викторовна", "norm_controller", False),
-            ("demo.site@iris.local", "demo_site", "Строителев Степан Андреевич", "site_manager", False),
+            (
+                "demo.manager@iris.local",
+                "demo_manager",
+                "Менеджерова Марина Сергеевна",
+                "manager",
+                False,
+            ),
+            (
+                "demo.engineer@iris.local",
+                "demo_engineer",
+                "Инженеров Иван Иванович",
+                "engineer",
+                False,
+            ),
+            (
+                "demo.konstruktor@iris.local",
+                "demo_konstruktor",
+                "Конструкторова Ксения Олеговна",
+                "engineer",
+                False,
+            ),
+            (
+                "demo.norm@iris.local",
+                "demo_norm",
+                "Нормоконтролёва Надежда Викторовна",
+                "norm_controller",
+                False,
+            ),
+            (
+                "demo.site@iris.local",
+                "demo_site",
+                "Строителев Степан Андреевич",
+                "site_manager",
+                False,
+            ),
         ]
         users = {}
         for email, username, full_name, role, is_superuser in users_spec:
@@ -180,11 +217,51 @@ async def seed_demo_data() -> None:
         # --- Документы (часть просрочена: старше 30 дней и не approved) ---
         documents_spec = [
             # project_idx, number, name, doc_type, status, author, created_days_ago
-            (0, "DEMO-AR-001", "Архитектурные решения (демо)", "АР", "approved", engineer, 150),
-            (0, "DEMO-KR-001", "Конструктивные решения (демо)", "КР", "in_review", engineer, 45),
-            (0, "DEMO-KM-002", "КМ. Каркас 2-й очереди (демо)", "КМ", "in_review", konstruktor, 12),
-            (0, "DEMO-OV-001", "Ведомость оборудования (демо)", "ОВ", "approved", konstruktor, 90),
-            (1, "DEMO-KR-101", "Конструкции склада (демо)", "КР", "draft", engineer, 62),
+            (
+                0,
+                "DEMO-AR-001",
+                "Архитектурные решения (демо)",
+                "АР",
+                "approved",
+                engineer,
+                150,
+            ),
+            (
+                0,
+                "DEMO-KR-001",
+                "Конструктивные решения (демо)",
+                "КР",
+                "in_review",
+                engineer,
+                45,
+            ),
+            (
+                0,
+                "DEMO-KM-002",
+                "КМ. Каркас 2-й очереди (демо)",
+                "КМ",
+                "in_review",
+                konstruktor,
+                12,
+            ),
+            (
+                0,
+                "DEMO-OV-001",
+                "Ведомость оборудования (демо)",
+                "ОВ",
+                "approved",
+                konstruktor,
+                90,
+            ),
+            (
+                1,
+                "DEMO-KR-101",
+                "Конструкции склада (демо)",
+                "КР",
+                "draft",
+                engineer,
+                62,
+            ),
             (1, "DEMO-AR-101", "Фасады склада (демо)", "АР", "approved", gip, 100),
             (2, "DEMO-PD-201", "Эскиз ЖК (демо)", "ПД", "draft", gip, 20),
         ]
@@ -206,15 +283,78 @@ async def seed_demo_data() -> None:
         # --- Замечания (открытые старше 3 дней попадают в сводку) ---
         remarks_spec = [
             # project_idx, doc_idx|None, title, status, priority, author, assignee|None, created_days_ago
-            (0, 1, "Уточнить отметки высот (демо)", "new", "critical", manager, engineer, 10),
-            (0, 1, "Ошибка в спецификации оборудования (демо)", "in_progress", "high", admin, konstruktor, 8),
-            (0, 2, "Просрочена поставка материалов (демо)", "new", "medium", site, manager, 5),
-            (0, None, "Требуется актуализация чертежей (демо)", "in_progress", "medium", norm, engineer, 4),
-            (1, 4, "Некорректная привязка к сетям (демо)", "new", "high", gip, engineer, 6),
-            (1, 5, "Отклонение от проекта планировки (демо)", "resolved", "low", manager, engineer, 15),
+            (
+                0,
+                1,
+                "Уточнить отметки высот (демо)",
+                "new",
+                "critical",
+                manager,
+                engineer,
+                10,
+            ),
+            (
+                0,
+                1,
+                "Ошибка в спецификации оборудования (демо)",
+                "in_progress",
+                "high",
+                admin,
+                konstruktor,
+                8,
+            ),
+            (
+                0,
+                2,
+                "Просрочена поставка материалов (демо)",
+                "new",
+                "medium",
+                site,
+                manager,
+                5,
+            ),
+            (
+                0,
+                None,
+                "Требуется актуализация чертежей (демо)",
+                "in_progress",
+                "medium",
+                norm,
+                engineer,
+                4,
+            ),
+            (
+                1,
+                4,
+                "Некорректная привязка к сетям (демо)",
+                "new",
+                "high",
+                gip,
+                engineer,
+                6,
+            ),
+            (
+                1,
+                5,
+                "Отклонение от проекта планировки (демо)",
+                "resolved",
+                "low",
+                manager,
+                engineer,
+                15,
+            ),
             (2, 6, "Нет привязки к осям (демо)", "closed", "medium", gip, None, 21),
         ]
-        for p_idx, d_idx, title, status, priority, author, assignee, age in remarks_spec:
+        for (
+            p_idx,
+            d_idx,
+            title,
+            status,
+            priority,
+            author,
+            assignee,
+            age,
+        ) in remarks_spec:
             remark = Remark(
                 project_id=projects[p_idx].id,
                 document_id=documents[d_idx].id if d_idx is not None else None,
@@ -234,19 +374,127 @@ async def seed_demo_data() -> None:
         # --- Задачи (просроченные и открытые — сводка + загрузка отделов) ---
         tasks_spec = [
             # title, type, status, priority, due_in_days (отриц. = просрочено), creator, assignee, project_idx
-            ("Согласовать КР с заказчиком (демо)", "approval", "in_progress", "high", 3, manager, engineer, 0),
-            ("Внести правки в ведомость (демо)", "document", "new", "normal", 7, admin, engineer, 1),
-            ("Подготовить презентацию проекта (демо)", "production", "in_progress", "normal", -1, admin, manager, 2),
-            ("Устранить замечание по отметкам высот (демо)", "document", "in_progress", "high", -4, manager, engineer, 0),
-            ("Согласование ТЗ с заказчиком (демо)", "approval", "new", "high", -12, gip, manager, 2),
-            ("Разработка чертежей КМ 2-й очереди (демо)", "production", "in_progress", "normal", -6, gip, konstruktor, 0),
-            ("Закупка материалов для склада (демо)", "production", "new", "normal", -2, manager, site, 1),
-            ("Проверка геодезической разбивки (демо)", "review", "new", "normal", 5, site, gip, 1),
-            ("Нормоконтроль раздела КР (демо)", "review", "review", "normal", 2, manager, norm, 0),
-            ("Нормоконтроль раздела АР (демо)", "review", "done", "normal", -5, manager, norm, 0),
-            ("Выпуск ведомости металла (демо)", "document", "done", "normal", -8, gip, konstruktor, 0),
+            (
+                "Согласовать КР с заказчиком (демо)",
+                "approval",
+                "in_progress",
+                "high",
+                3,
+                manager,
+                engineer,
+                0,
+            ),
+            (
+                "Внести правки в ведомость (демо)",
+                "document",
+                "new",
+                "normal",
+                7,
+                admin,
+                engineer,
+                1,
+            ),
+            (
+                "Подготовить презентацию проекта (демо)",
+                "production",
+                "in_progress",
+                "normal",
+                -1,
+                admin,
+                manager,
+                2,
+            ),
+            (
+                "Устранить замечание по отметкам высот (демо)",
+                "document",
+                "in_progress",
+                "high",
+                -4,
+                manager,
+                engineer,
+                0,
+            ),
+            (
+                "Согласование ТЗ с заказчиком (демо)",
+                "approval",
+                "new",
+                "high",
+                -12,
+                gip,
+                manager,
+                2,
+            ),
+            (
+                "Разработка чертежей КМ 2-й очереди (демо)",
+                "production",
+                "in_progress",
+                "normal",
+                -6,
+                gip,
+                konstruktor,
+                0,
+            ),
+            (
+                "Закупка материалов для склада (демо)",
+                "production",
+                "new",
+                "normal",
+                -2,
+                manager,
+                site,
+                1,
+            ),
+            (
+                "Проверка геодезической разбивки (демо)",
+                "review",
+                "new",
+                "normal",
+                5,
+                site,
+                gip,
+                1,
+            ),
+            (
+                "Нормоконтроль раздела КР (демо)",
+                "review",
+                "review",
+                "normal",
+                2,
+                manager,
+                norm,
+                0,
+            ),
+            (
+                "Нормоконтроль раздела АР (демо)",
+                "review",
+                "done",
+                "normal",
+                -5,
+                manager,
+                norm,
+                0,
+            ),
+            (
+                "Выпуск ведомости металла (демо)",
+                "document",
+                "done",
+                "normal",
+                -8,
+                gip,
+                konstruktor,
+                0,
+            ),
         ]
-        for title, t_type, status, priority, due_in, creator, assignee, p_idx in tasks_spec:
+        for (
+            title,
+            t_type,
+            status,
+            priority,
+            due_in,
+            creator,
+            assignee,
+            p_idx,
+        ) in tasks_spec:
             task = Task(
                 title=title,
                 type=t_type,
@@ -265,18 +513,150 @@ async def seed_demo_data() -> None:
         # --- Тендеры (все стадии воронки + суммы + сроки) ---
         tenders_spec = [
             # name, type, status, stage, nmc, our_price, margin, calc_cost, deadline_in_days, created_days_ago, loss_reason
-            ("КМ для БЦ «Пример» (демо)", "KM", "draft", "preparation", 45_000_000, None, None, None, 14, 5, None),
-            ("КМД для паркинга «Пример» (демо)", "KMD", "draft", "preparation", 12_000_000, None, None, None, 1.3, 2, None),
-            ("ПД для школы на 1200 мест (демо)", "PD", "review", "qualification", 20_000_000, None, None, None, 7, 3, None),
-            ("Монтаж вентиляции склада «Образец» (демо)", "montazh", "approved", "approval", 8_500_000, 7_900_000, 12.0, 7_000_000, 5, 20, None),
-            ("КМ для ТЦ «Меридиан» (демо)", "KM", "sent", "submitted", 34_000_000, 32_000_000, 11.0, 30_000_000, 3, 40, None),
-            ("КМ для ЖК «Северный» (демо)", "KM", "won", "won", 40_000_000, 38_000_000, 14.0, 33_000_000, None, 270, None),
-            ("ПД для логопарка «Образец» (демо)", "PD", "won", "won", 16_000_000, 15_000_000, 18.0, 12_500_000, None, 150, None),
-            ("Монтаж КМ завода «Пример» (демо)", "montazh", "won", "won", 24_000_000, 22_000_000, 10.0, 20_000_000, None, 60, None),
-            ("КМД для мостового перехода (демо)", "KMD", "lost", "lost", 58_000_000, 55_000_000, 8.0, 51_000_000, None, 120, "Цена выше конкурента"),
-            ("ПД для гостиницы «Тестовая» (демо)", "PD", "cancelled", "waiting", 9_000_000, None, None, None, None, 210, None),
+            (
+                "КМ для БЦ «Пример» (демо)",
+                "KM",
+                "draft",
+                "preparation",
+                45_000_000,
+                None,
+                None,
+                None,
+                14,
+                5,
+                None,
+            ),
+            (
+                "КМД для паркинга «Пример» (демо)",
+                "KMD",
+                "draft",
+                "preparation",
+                12_000_000,
+                None,
+                None,
+                None,
+                1.3,
+                2,
+                None,
+            ),
+            (
+                "ПД для школы на 1200 мест (демо)",
+                "PD",
+                "review",
+                "qualification",
+                20_000_000,
+                None,
+                None,
+                None,
+                7,
+                3,
+                None,
+            ),
+            (
+                "Монтаж вентиляции склада «Образец» (демо)",
+                "montazh",
+                "approved",
+                "approval",
+                8_500_000,
+                7_900_000,
+                12.0,
+                7_000_000,
+                5,
+                20,
+                None,
+            ),
+            (
+                "КМ для ТЦ «Меридиан» (демо)",
+                "KM",
+                "sent",
+                "submitted",
+                34_000_000,
+                32_000_000,
+                11.0,
+                30_000_000,
+                3,
+                40,
+                None,
+            ),
+            (
+                "КМ для ЖК «Северный» (демо)",
+                "KM",
+                "won",
+                "won",
+                40_000_000,
+                38_000_000,
+                14.0,
+                33_000_000,
+                None,
+                270,
+                None,
+            ),
+            (
+                "ПД для логопарка «Образец» (демо)",
+                "PD",
+                "won",
+                "won",
+                16_000_000,
+                15_000_000,
+                18.0,
+                12_500_000,
+                None,
+                150,
+                None,
+            ),
+            (
+                "Монтаж КМ завода «Пример» (демо)",
+                "montazh",
+                "won",
+                "won",
+                24_000_000,
+                22_000_000,
+                10.0,
+                20_000_000,
+                None,
+                60,
+                None,
+            ),
+            (
+                "КМД для мостового перехода (демо)",
+                "KMD",
+                "lost",
+                "lost",
+                58_000_000,
+                55_000_000,
+                8.0,
+                51_000_000,
+                None,
+                120,
+                "Цена выше конкурента",
+            ),
+            (
+                "ПД для гостиницы «Тестовая» (демо)",
+                "PD",
+                "cancelled",
+                "waiting",
+                9_000_000,
+                None,
+                None,
+                None,
+                None,
+                210,
+                None,
+            ),
         ]
-        for name, p_type, status, stage, nmc, our_price, margin, calc_cost, dl_in, age, loss in tenders_spec:
+        for (
+            name,
+            p_type,
+            status,
+            stage,
+            nmc,
+            our_price,
+            margin,
+            calc_cost,
+            dl_in,
+            age,
+            loss,
+        ) in tenders_spec:
             tender = Tender(
                 name=name,
                 customer_name=_CUSTOMER,
@@ -297,7 +677,14 @@ async def seed_demo_data() -> None:
 
         # --- Сессии учёта времени (последние 28 дней, по будням) ---
         session_users = [engineer, konstruktor, gip, manager, norm, site]
-        eff_by_user = {engineer: 0.88, konstruktor: 0.82, gip: 0.76, manager: 0.71, norm: 0.92, site: 0.68}
+        eff_by_user = {
+            engineer: 0.88,
+            konstruktor: 0.82,
+            gip: 0.76,
+            manager: 0.71,
+            norm: 0.92,
+            site: 0.68,
+        }
         for day_offset in range(27, -1, -1):
             day_start = _days_ago(now, day_offset, hour=9)
             if day_start.weekday() >= 5:
@@ -312,7 +699,8 @@ async def seed_demo_data() -> None:
                     user_id=user.id,
                     project_id=projects[day_offset % 3].id,
                     started_at=_days_ago(now, day_offset, hour=9),
-                    ended_at=_days_ago(now, day_offset, hour=9) + timedelta(seconds=total),
+                    ended_at=_days_ago(now, day_offset, hour=9)
+                    + timedelta(seconds=total),
                     total_duration=total,
                     active_time=active,
                     idle_time=total - active,
@@ -325,7 +713,14 @@ async def seed_demo_data() -> None:
                 session.add(ts)
 
         # --- Геймификация (баллы за утверждение документов + лидаборд) ---
-        points_by_user = {engineer: 45, konstruktor: 38, gip: 30, manager: 26, norm: 34, site: 18}
+        points_by_user = {
+            engineer: 45,
+            konstruktor: 38,
+            gip: 30,
+            manager: 26,
+            norm: 34,
+            site: 18,
+        }
         for i, (user, pts) in enumerate(points_by_user.items()):
             for j in range(3):
                 session.add(
@@ -386,14 +781,77 @@ async def seed_demo_data() -> None:
 
         materials_spec = [
             # project_idx, material_type, name, spec, manufacturer, qty, unit, entry_idx|None
-            (0, "concrete", "Бетон C30/37 (демо)", "ГОСТ 31108", "Завод «Пример-Бетон»", 850, "м³", 0),
-            (0, "rebar", "Арматура A500C Ø12 (демо)", "ГОСТ 34028", "Металлобаза «Образец»", 42, "т", 1),
-            (0, "panels", "Сэндвич-панели 100мм (демо)", "ТУ 5284", "ПанельСтрой", 1200, "м²", 4),
-            (0, "metal", "Двутавр 30Б1 (демо)", "ГОСТ 26020", "Металлобаза «Образец»", 18, "т", None),
-            (1, "metal", "Металлопрокат сортовой (демо)", "ГОСТ 535", "Металлобаза «Образец»", 60, "т", 10),
+            (
+                0,
+                "concrete",
+                "Бетон C30/37 (демо)",
+                "ГОСТ 31108",
+                "Завод «Пример-Бетон»",
+                850,
+                "м³",
+                0,
+            ),
+            (
+                0,
+                "rebar",
+                "Арматура A500C Ø12 (демо)",
+                "ГОСТ 34028",
+                "Металлобаза «Образец»",
+                42,
+                "т",
+                1,
+            ),
+            (
+                0,
+                "panels",
+                "Сэндвич-панели 100мм (демо)",
+                "ТУ 5284",
+                "ПанельСтрой",
+                1200,
+                "м²",
+                4,
+            ),
+            (
+                0,
+                "metal",
+                "Двутавр 30Б1 (демо)",
+                "ГОСТ 26020",
+                "Металлобаза «Образец»",
+                18,
+                "т",
+                None,
+            ),
+            (
+                1,
+                "metal",
+                "Металлопрокат сортовой (демо)",
+                "ГОСТ 535",
+                "Металлобаза «Образец»",
+                60,
+                "т",
+                10,
+            ),
             (1, "roof", "Профлист НС44 (демо)", "ТУ 1122", "КровляПро", 2400, "м²", 13),
-            (1, "vent", "Вентустановка ВЦ-4 (демо)", "Паспорт ВЦ-4", "ВентМаш", 6, "шт.", 16),
-            (2, "concrete", "Пробный бетон B25 (демо)", "ГОСТ 31108", "Завод «Пример-Бетон»", 12, "м³", 20),
+            (
+                1,
+                "vent",
+                "Вентустановка ВЦ-4 (демо)",
+                "Паспорт ВЦ-4",
+                "ВентМаш",
+                6,
+                "шт.",
+                16,
+            ),
+            (
+                2,
+                "concrete",
+                "Пробный бетон B25 (демо)",
+                "ГОСТ 31108",
+                "Завод «Пример-Бетон»",
+                12,
+                "м³",
+                20,
+            ),
         ]
         for p_idx, m_type, name, spec, manufacturer, qty, unit, e_idx in materials_spec:
             session.add(
@@ -411,14 +869,46 @@ async def seed_demo_data() -> None:
 
         constructions_spec = [
             # project_idx, name, type, designation, location, status, entry_idx|None
-            (0, "Колонны К1 (демо)", "columns", "К1-1…К1-24", "Оси 1-6/А-Г", "installed", 2),
-            (0, "Балки Б1 (демо)", "beams", "Б1-1…Б1-18", "Отм. +6.600", "installed", 5),
+            (
+                0,
+                "Колонны К1 (демо)",
+                "columns",
+                "К1-1…К1-24",
+                "Оси 1-6/А-Г",
+                "installed",
+                2,
+            ),
+            (
+                0,
+                "Балки Б1 (демо)",
+                "beams",
+                "Б1-1…Б1-18",
+                "Отм. +6.600",
+                "installed",
+                5,
+            ),
             (0, "Фермы Ф1 (демо)", "trusses", "Ф1-1…Ф1-12", "Пролёт А-Б", "tested", 9),
-            (1, "Фундаментная плита (демо)", "foundation", "ФП-1", "Вся пятно застройки", "accepted", 11),
+            (
+                1,
+                "Фундаментная плита (демо)",
+                "foundation",
+                "ФП-1",
+                "Вся пятно застройки",
+                "accepted",
+                11,
+            ),
             (1, "Каркас склада (демо)", "frame", "КС-1", "Секции 1-4", "installed", 14),
             (2, "Сваи С80.30 (демо)", "piles", "С-1…С-96", "Поле 1", "planned", None),
         ]
-        for p_idx, name, c_type, designation, location, status, e_idx in constructions_spec:
+        for (
+            p_idx,
+            name,
+            c_type,
+            designation,
+            location,
+            status,
+            e_idx,
+        ) in constructions_spec:
             session.add(
                 ArchiveConstruction(
                     project_id=projects[p_idx].id,

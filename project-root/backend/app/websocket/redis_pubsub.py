@@ -1,7 +1,9 @@
-import json
 import asyncio
-import redis.asyncio as aioredis
+import json
 from typing import Callable, Dict, Set
+
+import redis.asyncio as aioredis
+
 from app.core.config import settings
 
 

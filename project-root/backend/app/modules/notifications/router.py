@@ -2,16 +2,16 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.email import send_email
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
-from app.core.email import send_email
 from app.modules.gamification.repository import NotificationRepository
 from app.modules.notifications.schemas import (
-    NotificationResponse,
+    NotificationDeleteResponse,
     NotificationListResponse,
     NotificationReadResponse,
-    NotificationDeleteResponse,
+    NotificationResponse,
 )
 
 router = APIRouter()
@@ -83,6 +83,7 @@ async def delete_notification(
 ):
     """Удалить уведомление."""
     from sqlalchemy import select
+
     from app.modules.gamification.models import Notification
 
     result = await repo.db.execute(

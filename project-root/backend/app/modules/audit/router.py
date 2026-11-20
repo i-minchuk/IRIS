@@ -1,22 +1,20 @@
 """Audit logging module — comprehensive audit trail for all system actions."""
+
 from __future__ import annotations
 
 import logging
-import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import and_, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, desc
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import String, DateTime, JSON, Integer, Text
+
+from app.db.session import get_db
 
 # Use the canonical model from app.models.audit
 from app.models.audit import AuditLog
-from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user, is_admin
 from app.modules.auth.models import User
 
@@ -33,6 +31,7 @@ router = APIRouter(tags=["Audit"])
 # ---------------------------------------------------------------------------
 # Schemas
 # ---------------------------------------------------------------------------
+
 
 class AuditLogCreate(BaseModel):
     action: str = Field(..., min_length=1, max_length=50)
@@ -70,6 +69,7 @@ class AuditLogFilter(BaseModel):
 # ---------------------------------------------------------------------------
 # Service
 # ---------------------------------------------------------------------------
+
 
 class AuditService:
     """Service for audit log operations."""
@@ -114,11 +114,18 @@ class AuditService:
         """Remove sensitive fields from logged data."""
         if not value:
             return value
-        sensitive_keys = {'password', 'hashed_password', 'token', 'secret', 'api_key', 'refresh_token'}
+        sensitive_keys = {
+            "password",
+            "hashed_password",
+            "token",
+            "secret",
+            "api_key",
+            "refresh_token",
+        }
         sanitized = {}
         for k, v in value.items():
             if k.lower() in sensitive_keys:
-                sanitized[k] = '***REDACTED***'
+                sanitized[k] = "***REDACTED***"
             else:
                 sanitized[k] = v
         return sanitized
@@ -188,6 +195,7 @@ class AuditService:
     ) -> int:
         """Count audit logs with filters."""
         from sqlalchemy import func
+
         query = select(func.count()).select_from(AuditLog)
 
         if user_id:
@@ -208,6 +216,7 @@ class AuditService:
 # ---------------------------------------------------------------------------
 # Middleware helper
 # ---------------------------------------------------------------------------
+
 
 async def log_audit(
     db: AsyncSession,

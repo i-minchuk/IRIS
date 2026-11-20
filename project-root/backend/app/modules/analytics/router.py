@@ -1,35 +1,37 @@
 """Analytics dashboard for project managers."""
-from typing import Optional
+
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select, func, and_, or_, case, cast
+from sqlalchemy import and_, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import cache_response
 from app.db.session import get_db
-from app.modules.auth.deps import get_current_active_user
-from app.modules.auth.models import User
-from app.modules.projects.models import Project
-from app.modules.documents.models import Document
-from app.modules.remarks.models import Remark
-from app.modules.time_tracking.models import TimeSession
-from app.modules.tenders.models import Tender
-from app.modules.srm.models import Contract, Invoice
-from app.modules.gamification.models import GamificationEvent, Notification
 from app.modules.analytics.schemas import (
     DepartmentEmployee,
     DepartmentLoadData,
     DepartmentLoadItem,
     TeamTimeAnalytics,
 )
+from app.modules.auth.deps import get_current_active_user
+from app.modules.auth.models import User
+from app.modules.documents.models import Document
+from app.modules.gamification.models import GamificationEvent, Notification
+from app.modules.projects.models import Project
+from app.modules.remarks.models import Remark
+from app.modules.srm.models import Contract, Invoice
 from app.modules.tasks.models import Task
-from app.core.cache import cache_response
+from app.modules.tenders.models import Tender
+from app.modules.time_tracking.models import TimeSession
 
 
 async def _get_db():
     """Return get_db dependency for analytics endpoints."""
     async for session in get_db():
         yield session
+
 
 router = APIRouter(tags=["analytics"])
 
@@ -73,7 +75,9 @@ async def get_dashboard(
         Project.status.in_(["draft", "in_progress", "active", "planning"])
     )
     if start_date is not None:
-        active_projects_query = active_projects_query.where(Project.created_at >= start_date)
+        active_projects_query = active_projects_query.where(
+            Project.created_at >= start_date
+        )
     active_projects_result = await db.execute(active_projects_query)
     active_projects = active_projects_result.scalar() or 0
 
@@ -85,11 +89,15 @@ async def get_dashboard(
 
     approved_docs_query = select(func.count()).where(Document.status == "approved")
     if start_date is not None:
-        approved_docs_query = approved_docs_query.where(Document.created_at >= start_date)
+        approved_docs_query = approved_docs_query.where(
+            Document.created_at >= start_date
+        )
     approved_docs_result = await db.execute(approved_docs_query)
     approved_docs = approved_docs_result.scalar() or 0
 
-    open_remarks_query = select(func.count()).where(~Remark.status.in_(["closed", "resolved"]))
+    open_remarks_query = select(func.count()).where(
+        ~Remark.status.in_(["closed", "resolved"])
+    )
     if start_date is not None:
         open_remarks_query = open_remarks_query.where(Remark.created_at >= start_date)
     open_remarks_result = await db.execute(open_remarks_query)
@@ -99,7 +107,9 @@ async def get_dashboard(
         and_(Remark.priority == "critical", ~Remark.status.in_(["closed", "resolved"]))
     )
     if start_date is not None:
-        critical_remarks_query = critical_remarks_query.where(Remark.created_at >= start_date)
+        critical_remarks_query = critical_remarks_query.where(
+            Remark.created_at >= start_date
+        )
     critical_remarks_result = await db.execute(critical_remarks_query)
     critical_remarks = critical_remarks_result.scalar() or 0
 
@@ -114,20 +124,18 @@ async def get_dashboard(
 
     # --- Project Scorecard ---
     # Single query for all project document stats
-    from sqlalchemy import literal_column
 
-    doc_stats_query = (
-        select(
-            Document.project_id,
-            func.count().label("total"),
-            func.sum(case((Document.status == "approved", 1), else_=0)).label("approved"),
-        )
-        .group_by(Document.project_id)
-    )
+    doc_stats_query = select(
+        Document.project_id,
+        func.count().label("total"),
+        func.sum(case((Document.status == "approved", 1), else_=0)).label("approved"),
+    ).group_by(Document.project_id)
     if start_date is not None:
         doc_stats_query = doc_stats_query.where(Document.created_at >= start_date)
     doc_stats_result = await db.execute(doc_stats_query)
-    doc_stats_by_project = {row.project_id: row for row in doc_stats_result.mappings().all()}
+    doc_stats_by_project = {
+        row.project_id: row for row in doc_stats_result.mappings().all()
+    }
 
     # Single query for all project remark counts
     rem_stats_query = (
@@ -143,7 +151,9 @@ async def get_dashboard(
     if start_date is not None:
         rem_stats_query = rem_stats_query.where(Remark.created_at >= start_date)
     rem_stats_result = await db.execute(rem_stats_query)
-    rem_stats_by_project = {row.project_id: row.open_remarks for row in rem_stats_result.mappings().all()}
+    rem_stats_by_project = {
+        row.project_id: row.open_remarks for row in rem_stats_result.mappings().all()
+    }
 
     projects_result = await db.execute(select(Project))
     projects = projects_result.scalars().all()
@@ -163,18 +173,22 @@ async def get_dashboard(
         elif progress < 70 or proj_remarks > 2:
             health = "yellow"
 
-        scorecard.append({
-            "id": project.id,
-            "name": project.name,
-            "code": project.code,
-            "status": project.status,
-            "progress": progress,
-            "health": health,
-            "documents_total": total,
-            "documents_approved": approved,
-            "open_remarks": proj_remarks,
-            "deadline": project.planned_finish.isoformat() if project.planned_finish else None,
-        })
+        scorecard.append(
+            {
+                "id": project.id,
+                "name": project.name,
+                "code": project.code,
+                "status": project.status,
+                "progress": progress,
+                "health": health,
+                "documents_total": total,
+                "documents_approved": approved,
+                "open_remarks": proj_remarks,
+                "deadline": project.planned_finish.isoformat()
+                if project.planned_finish
+                else None,
+            }
+        )
 
     # --- Team Performance ---
     # Batch queries for team stats
@@ -198,22 +212,18 @@ async def get_dashboard(
     rem_counts_result = await db.execute(rem_counts_query)
     rem_counts = {row.author_id: row.count for row in rem_counts_result.all()}
 
-    session_stats_query = (
-        select(
-            TimeSession.user_id,
-            func.count().label("count"),
-            func.coalesce(func.avg(TimeSession.efficiency_score), 0).label("eff"),
-            func.coalesce(func.sum(TimeSession.active_time), 0).label("active"),
-        )
-        .group_by(TimeSession.user_id)
-    )
+    session_stats_query = select(
+        TimeSession.user_id,
+        func.count().label("count"),
+        func.coalesce(func.avg(TimeSession.efficiency_score), 0).label("eff"),
+        func.coalesce(func.sum(TimeSession.active_time), 0).label("active"),
+    ).group_by(TimeSession.user_id)
     if start_date is not None:
-        session_stats_query = session_stats_query.where(TimeSession.created_at >= start_date)
+        session_stats_query = session_stats_query.where(
+            TimeSession.created_at >= start_date
+        )
     session_stats_result = await db.execute(session_stats_query)
-    session_stats = {
-        row.user_id: row
-        for row in session_stats_result.mappings().all()
-    }
+    session_stats = {row.user_id: row for row in session_stats_result.mappings().all()}
 
     users_result = await db.execute(select(User))
     users = users_result.scalars().all()
@@ -221,16 +231,18 @@ async def get_dashboard(
     team = []
     for user in users:
         sess = session_stats.get(user.id)
-        team.append({
-            "id": user.id,
-            "full_name": user.full_name or user.email,
-            "role": user.role,
-            "documents_count": doc_counts.get(user.id, 0),
-            "open_remarks": rem_counts.get(user.id, 0),
-            "sessions": sess.count if sess else 0,
-            "efficiency": round((sess.eff if sess else 0) * 100, 1),
-            "active_time_hours": round((sess.active if sess else 0) / 3600, 1),
-        })
+        team.append(
+            {
+                "id": user.id,
+                "full_name": user.full_name or user.email,
+                "role": user.role,
+                "documents_count": doc_counts.get(user.id, 0),
+                "open_remarks": rem_counts.get(user.id, 0),
+                "sessions": sess.count if sess else 0,
+                "efficiency": round((sess.eff if sess else 0) * 100, 1),
+                "active_time_hours": round((sess.active if sess else 0) / 3600, 1),
+            }
+        )
 
     return {
         "kpis": {
@@ -257,7 +269,9 @@ async def get_kpi_tiles(
     # --- Tile 1: Personnel Load ---
     # Use time tracking efficiency as proxy
     efficiency_result = await db.execute(
-        select(func.avg(TimeSession.efficiency_score)).where(TimeSession.efficiency_score.isnot(None))
+        select(func.avg(TimeSession.efficiency_score)).where(
+            TimeSession.efficiency_score.isnot(None)
+        )
     )
     avg_efficiency = efficiency_result.scalar() or 0
     personnel_load = round(avg_efficiency * 100, 0)
@@ -267,7 +281,9 @@ async def get_kpi_tiles(
     )
     rated_sessions = sessions_result.scalar() or 0
 
-    personnel_status = "green" if personnel_load > 80 else "yellow" if personnel_load >= 60 else "red"
+    personnel_status = (
+        "green" if personnel_load > 80 else "yellow" if personnel_load >= 60 else "red"
+    )
 
     # --- Tile 2: Projects in Work ---
     active_result = await db.execute(
@@ -288,12 +304,16 @@ async def get_kpi_tiles(
     total_work = active_count + at_risk_count + critical_count
     on_time = max(0, total_work - at_risk_count - critical_count)
 
-    risk_pct = (at_risk_count + critical_count) / total_work * 100 if total_work > 0 else 0
+    risk_pct = (
+        (at_risk_count + critical_count) / total_work * 100 if total_work > 0 else 0
+    )
     project_status = "green" if risk_pct < 20 else "yellow" if risk_pct <= 50 else "red"
 
     # --- Tile 3: Active Tenders ---
     tender_result = await db.execute(
-        select(func.count()).where(~Tender.status.in_(["closed", "archived", "lost", "won"]))
+        select(func.count()).where(
+            ~Tender.status.in_(["closed", "archived", "lost", "won"])
+        )
     )
     active_tenders = tender_result.scalar() or 0
 
@@ -317,7 +337,9 @@ async def get_kpi_tiles(
         )
     )
     overdue_tenders = overdue_tenders_result.scalar() or 0
-    tender_status = "green" if overdue_tenders < 3 else "yellow" if overdue_tenders <= 5 else "red"
+    tender_status = (
+        "green" if overdue_tenders < 3 else "yellow" if overdue_tenders <= 5 else "red"
+    )
 
     # --- Tile 4: Overdue Documents ---
     # Documents not approved and older than 30 days
@@ -361,8 +383,10 @@ async def get_kpi_tiles(
     fpy_known = approved_total > 0
     fpy = round(approved_clean / approved_total * 100, 1) if fpy_known else 0.0
     fpy_status = (
-        "green" if fpy > 95 else "yellow" if fpy >= 90 else "red"
-    ) if fpy_known else "yellow"
+        ("green" if fpy > 95 else "yellow" if fpy >= 90 else "red")
+        if fpy_known
+        else "yellow"
+    )
 
     # --- Tile 6: Shipments Week ---
     # Выпуск документов за текущую неделю: факт (actual_ready) / план (planned_ready)
@@ -534,36 +558,66 @@ async def get_portfolio(
     }
 
 
-def _trend_intervals(period: str, now: datetime) -> list[tuple[datetime, datetime, str]]:
+def _trend_intervals(
+    period: str, now: datetime
+) -> list[tuple[datetime, datetime, str]]:
     """Return list of (start, end, label) intervals for the requested period."""
     months = [
-        "Янв", "Фев", "Мар", "Апр", "Май", "Июн",
-        "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек",
+        "Янв",
+        "Фев",
+        "Мар",
+        "Апр",
+        "Май",
+        "Июн",
+        "Июл",
+        "Авг",
+        "Сен",
+        "Окт",
+        "Ноя",
+        "Дек",
     ]
 
     if period == "today":
         start = (now - timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
         return [
-            (start + timedelta(hours=i), start + timedelta(hours=i + 1), f"{(start + timedelta(hours=i)).hour:02d}:00")
+            (
+                start + timedelta(hours=i),
+                start + timedelta(hours=i + 1),
+                f"{(start + timedelta(hours=i)).hour:02d}:00",
+            )
             for i in range(24)
         ]
 
     if period == "week":
-        start = (now - timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
+        start = (now - timedelta(days=7)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
         return [
-            (start + timedelta(days=i), start + timedelta(days=i + 1), (start + timedelta(days=i)).strftime("%d.%m"))
+            (
+                start + timedelta(days=i),
+                start + timedelta(days=i + 1),
+                (start + timedelta(days=i)).strftime("%d.%m"),
+            )
             for i in range(7)
         ]
 
     if period == "month":
-        start = (now - timedelta(days=30)).replace(hour=0, minute=0, second=0, microsecond=0)
+        start = (now - timedelta(days=30)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
         return [
-            (start + timedelta(days=i), start + timedelta(days=i + 1), (start + timedelta(days=i)).strftime("%d.%m"))
+            (
+                start + timedelta(days=i),
+                start + timedelta(days=i + 1),
+                (start + timedelta(days=i)).strftime("%d.%m"),
+            )
             for i in range(30)
         ]
 
     if period == "quarter":
-        start = (now - timedelta(days=90)).replace(hour=0, minute=0, second=0, microsecond=0)
+        start = (now - timedelta(days=90)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
         return [
             (start + timedelta(weeks=i), start + timedelta(weeks=i + 1), f"Нед{i + 1}")
             for i in range(13)
@@ -629,7 +683,10 @@ async def get_trend(
                 break
 
     points = [
-        {"label": label, "value": round(revenue_by_interval.get(idx, 0.0) / 1_000_000, 1)}
+        {
+            "label": label,
+            "value": round(revenue_by_interval.get(idx, 0.0) / 1_000_000, 1),
+        }
         for idx, (_start, _end, label) in enumerate(intervals)
     ]
 
@@ -677,7 +734,9 @@ async def get_finance_summary(
             margin_weighted_sum += margin * price
             margin_weight += price
 
-    avg_margin = round(margin_weighted_sum / margin_weight, 1) if margin_weight > 0 else 0.0
+    avg_margin = (
+        round(margin_weighted_sum / margin_weight, 1) if margin_weight > 0 else 0.0
+    )
 
     # --- Дебиторская задолженность (счета не оплачены) ---
     receivables_query = select(func.sum(Invoice.amount)).where(Invoice.status != "paid")
@@ -713,12 +772,14 @@ async def get_shipments_calendar(
     calendar = []
     for i in range(7):
         date = monday + timedelta(days=i)
-        calendar.append({
-            "day_label": days[i],
-            "date": date.isoformat(),
-            "is_weekend": i >= 5,
-            "items": [],
-        })
+        calendar.append(
+            {
+                "day_label": days[i],
+                "date": date.isoformat(),
+                "is_weekend": i >= 5,
+                "items": [],
+            }
+        )
 
     pipeline = [
         {"key": "collected", "label": "Собрано", "tons": 0, "color": "amber"},
@@ -744,7 +805,9 @@ async def get_sparklines(
     """Return 30-day sparkline data for trend charts."""
 
     now = datetime.now(timezone.utc)
-    start = (now - timedelta(days=29)).replace(hour=0, minute=0, second=0, microsecond=0)
+    start = (now - timedelta(days=29)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
 
     # Workload: real daily average efficiency from time tracking sessions
     workload_result = await db.execute(
@@ -760,9 +823,7 @@ async def get_sparklines(
         )
         .group_by(func.date(TimeSession.started_at))
     )
-    eff_by_day = {
-        str(row.day): row.avg_eff for row in workload_result.mappings().all()
-    }
+    eff_by_day = {str(row.day): row.avg_eff for row in workload_result.mappings().all()}
 
     workload = []
     for i in range(30):
@@ -864,9 +925,7 @@ async def get_sparklines(
         )
         .group_by(func.date(Document.actual_ready))
     )
-    ready_by_day = {
-        str(row.day): row.count for row in ready_result.mappings().all()
-    }
+    ready_by_day = {str(row.day): row.count for row in ready_result.mappings().all()}
     shipments = [
         ready_by_day.get((start + timedelta(days=i)).date().isoformat(), 0)
         for i in range(30)
@@ -880,7 +939,11 @@ async def get_sparklines(
                 "unit": "дн",
                 "current": schedule_dev[-1],
                 "trend": schedule_dev,
-                "status": "red" if schedule_dev[-1] > 5 else "yellow" if schedule_dev[-1] > 2 else "green",
+                "status": "red"
+                if schedule_dev[-1] > 5
+                else "yellow"
+                if schedule_dev[-1] > 2
+                else "green",
             },
             {
                 "id": "workload",
@@ -888,7 +951,11 @@ async def get_sparklines(
                 "unit": "%",
                 "current": workload[-1],
                 "trend": workload,
-                "status": "green" if workload[-1] >= 80 else "yellow" if workload[-1] >= 60 else "red",
+                "status": "green"
+                if workload[-1] >= 80
+                else "yellow"
+                if workload[-1] >= 60
+                else "red",
             },
             {
                 "id": "fpy",
@@ -896,7 +963,11 @@ async def get_sparklines(
                 "unit": "%",
                 "current": fpy[-1],
                 "trend": fpy,
-                "status": "green" if fpy[-1] >= 95 else "yellow" if fpy[-1] >= 90 else "red",
+                "status": "green"
+                if fpy[-1] >= 95
+                else "yellow"
+                if fpy[-1] >= 90
+                else "red",
             },
             {
                 "id": "shipments",
@@ -904,7 +975,11 @@ async def get_sparklines(
                 "unit": "шт/день",
                 "current": shipments[-1],
                 "trend": shipments,
-                "status": "green" if shipments[-1] >= 3 else "yellow" if shipments[-1] >= 1 else "red",
+                "status": "green"
+                if shipments[-1] >= 3
+                else "yellow"
+                if shipments[-1] >= 1
+                else "red",
             },
         ],
         "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -923,24 +998,27 @@ async def get_alerts(
 
     # Alert 1: Low personnel load — real time tracking efficiency
     efficiency_result = await db.execute(
-        select(func.avg(TimeSession.efficiency_score)).where(TimeSession.efficiency_score.isnot(None))
+        select(func.avg(TimeSession.efficiency_score)).where(
+            TimeSession.efficiency_score.isnot(None)
+        )
     )
     avg_eff_raw = efficiency_result.scalar()
     if avg_eff_raw is not None:
         avg_eff = avg_eff_raw * 100
         if avg_eff < 50:
-            alerts.append({
-                "id": "pdo_idle",
-                "severity": "critical",
-                "icon": "idle",
-                "title": "Низкая загрузка персонала",
-                "message": (
-                    f"Средняя загрузка: {avg_eff:.0f}%. "
-                    "Перераспределите задачи."
-                ),
-                "action_label": "Перераспределить",
-                "action_path": "/resources",
-            })
+            alerts.append(
+                {
+                    "id": "pdo_idle",
+                    "severity": "critical",
+                    "icon": "idle",
+                    "title": "Низкая загрузка персонала",
+                    "message": (
+                        f"Средняя загрузка: {avg_eff:.0f}%. " "Перераспределите задачи."
+                    ),
+                    "action_label": "Перераспределить",
+                    "action_path": "/resources",
+                }
+            )
 
     # Alert 2: Tender deadline <48h — real deadline data
     urgent_tenders_result = await db.execute(
@@ -955,18 +1033,20 @@ async def get_alerts(
     )
     urgent_tender_count = urgent_tenders_result.scalar() or 0
     if urgent_tender_count > 0:
-        alerts.append({
-            "id": "tender_urgent",
-            "severity": "warning",
-            "icon": "tender",
-            "title": "Тендер: дедлайн < 48 ч",
-            "message": (
-                f"Срочных тендеров: {urgent_tender_count}. "
-                "Требуется подача заявки."
-            ),
-            "action_label": "Подать заявку",
-            "action_path": "/tenders",
-        })
+        alerts.append(
+            {
+                "id": "tender_urgent",
+                "severity": "warning",
+                "icon": "tender",
+                "title": "Тендер: дедлайн < 48 ч",
+                "message": (
+                    f"Срочных тендеров: {urgent_tender_count}. "
+                    "Требуется подача заявки."
+                ),
+                "action_label": "Подать заявку",
+                "action_path": "/tenders",
+            }
+        )
 
     # Alert 3: Overdue documents
     overdue_docs = await db.execute(
@@ -979,16 +1059,18 @@ async def get_alerts(
     )
     overdue_count = overdue_docs.scalar() or 0
     if overdue_count > 0:
-        alerts.append({
-            "id": "overdue_docs",
-            "severity": "critical" if overdue_count > 5 else "warning",
-            "icon": "overdue",
-            "title": "Просроченные документы",
-            "message": f"{overdue_count} документ(ов) не согласованы более 30 дней.",
-            "count": overdue_count,
-            "action_label": "К документам",
-            "action_path": "/documents",
-        })
+        alerts.append(
+            {
+                "id": "overdue_docs",
+                "severity": "critical" if overdue_count > 5 else "warning",
+                "icon": "overdue",
+                "title": "Просроченные документы",
+                "message": f"{overdue_count} документ(ов) не согласованы более 30 дней.",
+                "count": overdue_count,
+                "action_label": "К документам",
+                "action_path": "/documents",
+            }
+        )
 
     # Sort: critical first, then warning
     severity_order = {"critical": 0, "warning": 1, "info": 2}
@@ -1038,21 +1120,33 @@ async def get_tender_pipeline(
         count = row.count or 0
         sum_cost = row.sum_cost or 0
         total_max = max(total_max, count)
-        pipeline.append({
-            "key": stage["key"],
-            "label": stage["label"],
-            "count": count,
-            "sum_cost_m": round(sum_cost / 1_000_000, 1),
-        })
+        pipeline.append(
+            {
+                "key": stage["key"],
+                "label": stage["label"],
+                "count": count,
+                "sum_cost_m": round(sum_cost / 1_000_000, 1),
+            }
+        )
 
     # Real counts for won / lost / cancelled
-    won_result = await db.execute(select(func.count()).where(Tender.status == "won", *period_filter))
-    lost_result = await db.execute(select(func.count()).where(Tender.status == "lost", *period_filter))
-    cancelled_result = await db.execute(select(func.count()).where(Tender.status == "cancelled", *period_filter))
+    won_result = await db.execute(
+        select(func.count()).where(Tender.status == "won", *period_filter)
+    )
+    lost_result = await db.execute(
+        select(func.count()).where(Tender.status == "lost", *period_filter)
+    )
+    cancelled_result = await db.execute(
+        select(func.count()).where(Tender.status == "cancelled", *period_filter)
+    )
     won_count = won_result.scalar() or 0
     lost_count = lost_result.scalar() or 0
     cancelled_count = cancelled_result.scalar() or 0
-    win_rate = round(won_count / (won_count + lost_count) * 100, 0) if (won_count + lost_count) > 0 else 0
+    win_rate = (
+        round(won_count / (won_count + lost_count) * 100, 0)
+        if (won_count + lost_count) > 0
+        else 0
+    )
 
     # Average preparation days for sent tenders — считаем в Python (кросс-БД)
     sent_result = await db.execute(
@@ -1108,34 +1202,48 @@ async def get_documents_by_project(
             Document.project_id,
             func.count().label("total"),
             func.sum(case((Document.status == "draft", 1), else_=0)).label("draft"),
-            func.sum(case((Document.status == "in_review", 1), else_=0)).label("in_review"),
-            func.sum(case((Document.status == "approved", 1), else_=0)).label("approved"),
-            func.sum(case((
-                and_(
-                    Document.status != "approved",
-                    Document.created_at < datetime.now(timezone.utc) - timedelta(days=30),
-                ),
-                1,
-            ), else_=0)).label("overdue"),
+            func.sum(case((Document.status == "in_review", 1), else_=0)).label(
+                "in_review"
+            ),
+            func.sum(case((Document.status == "approved", 1), else_=0)).label(
+                "approved"
+            ),
+            func.sum(
+                case(
+                    (
+                        and_(
+                            Document.status != "approved",
+                            Document.created_at
+                            < datetime.now(timezone.utc) - timedelta(days=30),
+                        ),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ).label("overdue"),
         ).group_by(Document.project_id)
     )
     stats_by_project = {row.project_id: row for row in stats_result.mappings().all()}
-    
-    projects_result = await db.execute(select(Project).where(~Project.status.in_(["archived"])))
+
+    projects_result = await db.execute(
+        select(Project).where(~Project.status.in_(["archived"]))
+    )
     projects = projects_result.scalars().all()
 
     data = []
     for project in projects:
         row = stats_by_project.get(project.id)
-        data.append({
-            "project_id": project.id,
-            "project_name": project.name,
-            "project_code": project.code,
-            "draft": row.draft if row else 0,
-            "in_review": row.in_review if row else 0,
-            "approved": row.approved if row else 0,
-            "overdue": row.overdue if row else 0,
-        })
+        data.append(
+            {
+                "project_id": project.id,
+                "project_name": project.name,
+                "project_code": project.code,
+                "draft": row.draft if row else 0,
+                "in_review": row.in_review if row else 0,
+                "approved": row.approved if row else 0,
+                "overdue": row.overdue if row else 0,
+            }
+        )
 
     return {
         "projects": data,
@@ -1156,13 +1264,15 @@ async def get_action_items(
     from app.modules.tasks.models import Task
 
     overdue_tasks_result = await db.execute(
-        select(Task).where(
+        select(Task)
+        .where(
             and_(
                 Task.due_date.isnot(None),
                 Task.due_date < now,
                 ~Task.status.in_(["cancelled", "done"]),
             )
-        ).limit(10)
+        )
+        .limit(10)
     )
     overdue_tasks = overdue_tasks_result.scalars().all()
     for task in overdue_tasks:
@@ -1170,29 +1280,35 @@ async def get_action_items(
         if task_due.tzinfo is None:
             task_due = task_due.replace(tzinfo=timezone.utc)
         days_overdue = max(1, (now - task_due).days)
-        items.append({
-            "id": f"task_{task.id}",
-            "text": task.title,
-            "deadline": f"Просрочено {days_overdue} дн.",
-            "color": "#DC2626",
-            "action": "Открыть",
-            "type": "task",
-            "category": "task",
-            "entity_id": task.id,
-            "link": f"/project-tasks/{task.id}" if task.project_id else f"/tasks/{task.id}",
-        })
+        items.append(
+            {
+                "id": f"task_{task.id}",
+                "text": task.title,
+                "deadline": f"Просрочено {days_overdue} дн.",
+                "color": "#DC2626",
+                "action": "Открыть",
+                "type": "task",
+                "category": "task",
+                "entity_id": task.id,
+                "link": f"/project-tasks/{task.id}"
+                if task.project_id
+                else f"/tasks/{task.id}",
+            }
+        )
 
     # 2. Remarks without response (> 3 days old, not closed/resolved)
     from app.modules.remarks.models import Remark
 
     three_days_ago = now - timedelta(days=3)
     old_remarks_result = await db.execute(
-        select(Remark).where(
+        select(Remark)
+        .where(
             and_(
                 Remark.status.notin_(["closed", "resolved"]),
                 Remark.created_at < three_days_ago,
             )
-        ).limit(10)
+        )
+        .limit(10)
     )
     old_remarks = old_remarks_result.scalars().all()
     for remark in old_remarks:
@@ -1200,27 +1316,33 @@ async def get_action_items(
         if remark_created.tzinfo is None:
             remark_created = remark_created.replace(tzinfo=timezone.utc)
         days_old = max(1, (now - remark_created).days)
-        items.append({
-            "id": f"remark_{remark.id}",
-            "text": remark.title,
-            "deadline": f"Без ответа {days_old} дн.",
-            "color": "#D4AF37",
-            "action": "Ответить",
-            "type": "remark",
-            "category": "remark",
-            "entity_id": remark.id,
-            "link": f"/documents/{remark.document_id}?tab=remarks" if remark.document_id else "/remarks",
-        })
+        items.append(
+            {
+                "id": f"remark_{remark.id}",
+                "text": remark.title,
+                "deadline": f"Без ответа {days_old} дн.",
+                "color": "#D4AF37",
+                "action": "Ответить",
+                "type": "remark",
+                "category": "remark",
+                "entity_id": remark.id,
+                "link": f"/documents/{remark.document_id}?tab=remarks"
+                if remark.document_id
+                else "/remarks",
+            }
+        )
 
     # 3. Documents in review > 5 days
     five_days_ago = now - timedelta(days=5)
     review_docs_result = await db.execute(
-        select(Document).where(
+        select(Document)
+        .where(
             and_(
                 Document.status.in_(["in_review", "review", "pending"]),
                 Document.created_at < five_days_ago,
             )
-        ).limit(10)
+        )
+        .limit(10)
     )
     review_docs = review_docs_result.scalars().all()
     for doc in review_docs:
@@ -1228,29 +1350,33 @@ async def get_action_items(
         if doc_created.tzinfo is None:
             doc_created = doc_created.replace(tzinfo=timezone.utc)
         days_old = max(1, (now - doc_created).days)
-        items.append({
-            "id": f"doc_{doc.id}",
-            "text": f"Согласование: {doc.name}",
-            "deadline": f"{days_old} дн. на согласовании",
-            "color": "#2563EB",
-            "action": "Ответить",
-            "type": "document",
-            "category": "approval",
-            "entity_id": doc.id,
-            "link": f"/documents/{doc.id}?tab=approval",
-        })
+        items.append(
+            {
+                "id": f"doc_{doc.id}",
+                "text": f"Согласование: {doc.name}",
+                "deadline": f"{days_old} дн. на согласовании",
+                "color": "#2563EB",
+                "action": "Ответить",
+                "type": "document",
+                "category": "approval",
+                "entity_id": doc.id,
+                "link": f"/documents/{doc.id}?tab=approval",
+            }
+        )
 
     # 4. Tenders with deadline < 7 days (and not finalized)
     seven_days_future = now + timedelta(days=7)
     urgent_tenders_result = await db.execute(
-        select(Tender).where(
+        select(Tender)
+        .where(
             and_(
                 Tender.deadline.isnot(None),
                 Tender.deadline < seven_days_future,
                 Tender.deadline >= now,
                 ~Tender.status.in_(["won", "lost", "archived", "closed"]),
             )
-        ).limit(10)
+        )
+        .limit(10)
     )
     urgent_tenders = urgent_tenders_result.scalars().all()
     for tender in urgent_tenders:
@@ -1258,42 +1384,48 @@ async def get_action_items(
         if tender_deadline.tzinfo is None:
             tender_deadline = tender_deadline.replace(tzinfo=timezone.utc)
         days_left = max(1, (tender_deadline - now).days)
-        items.append({
-            "id": f"tender_{tender.id}",
-            "text": tender.name,
-            "deadline": f"Дедлайн через {days_left} дн.",
-            "color": "#8B5CF6",
-            "action": "Подать",
-            "type": "tender",
-            "category": "tender",
-            "entity_id": tender.id,
-            "link": f"/portfolio?tender={tender.id}",
-        })
+        items.append(
+            {
+                "id": f"tender_{tender.id}",
+                "text": tender.name,
+                "deadline": f"Дедлайн через {days_left} дн.",
+                "color": "#8B5CF6",
+                "action": "Подать",
+                "type": "tender",
+                "category": "tender",
+                "entity_id": tender.id,
+                "link": f"/portfolio?tender={tender.id}",
+            }
+        )
 
     # 5. Unread notifications for current user
     unread_notifications_result = await db.execute(
-        select(Notification).where(
+        select(Notification)
+        .where(
             and_(
                 Notification.user_id == current_user.id,
                 Notification.is_read.is_(False),
             )
-        ).limit(10)
+        )
+        .limit(10)
     )
     unread_notifications = unread_notifications_result.scalars().all()
     for n in unread_notifications:
         meta = n.meta or {}
         link = meta.get("link", "/notifications")
-        items.append({
-            "id": f"notification_{n.id}",
-            "text": n.title,
-            "deadline": "Требуется ознакомление",
-            "color": "#14B8A6",
-            "action": "Ответить",
-            "type": "notification",
-            "category": "notification",
-            "entity_id": n.id,
-            "link": link,
-        })
+        items.append(
+            {
+                "id": f"notification_{n.id}",
+                "text": n.title,
+                "deadline": "Требуется ознакомление",
+                "color": "#14B8A6",
+                "action": "Ответить",
+                "type": "notification",
+                "category": "notification",
+                "entity_id": n.id,
+                "link": link,
+            }
+        )
 
     return {
         "items": items[:10],
@@ -1385,7 +1517,6 @@ async def get_production_sqcdp(
     }
 
 
-
 @router.get("/time-tracking/team", response_model=list[TeamTimeAnalytics])
 async def get_team_time_tracking(
     period: Optional[str] = Query(
@@ -1408,10 +1539,18 @@ async def get_team_time_tracking(
         func.count(TimeSession.id).label("total_sessions"),
         func.coalesce(func.sum(TimeSession.active_time), 0).label("total_active_time"),
         func.coalesce(func.sum(TimeSession.total_duration), 0).label("total_duration"),
-        func.coalesce(func.avg(TimeSession.efficiency_score), 0).label("avg_efficiency"),
-        func.coalesce(func.sum(TimeSession.revisions_created), 0).label("total_revisions"),
-        func.coalesce(func.sum(TimeSession.remarks_resolved), 0).label("total_remarks_resolved"),
-        func.coalesce(func.sum(TimeSession.remarks_created), 0).label("total_remarks_created"),
+        func.coalesce(func.avg(TimeSession.efficiency_score), 0).label(
+            "avg_efficiency"
+        ),
+        func.coalesce(func.sum(TimeSession.revisions_created), 0).label(
+            "total_revisions"
+        ),
+        func.coalesce(func.sum(TimeSession.remarks_resolved), 0).label(
+            "total_remarks_resolved"
+        ),
+        func.coalesce(func.sum(TimeSession.remarks_created), 0).label(
+            "total_remarks_created"
+        ),
     ).group_by(TimeSession.user_id)
 
     if start_date is not None:
@@ -1431,13 +1570,17 @@ async def get_team_time_tracking(
     # Bonus points actually awarded for document approvals in the same period
     bonus_query = select(
         GamificationEvent.user_id,
-        func.coalesce(func.sum(GamificationEvent.points_delta), 0).label("bonus_points"),
+        func.coalesce(func.sum(GamificationEvent.points_delta), 0).label(
+            "bonus_points"
+        ),
     ).where(GamificationEvent.event_type == "document_approved")
     if start_date is not None:
         bonus_query = bonus_query.where(GamificationEvent.created_at >= start_date)
     bonus_query = bonus_query.group_by(GamificationEvent.user_id)
     bonus_result = await db.execute(bonus_query)
-    bonuses = {b["user_id"]: int(b["bonus_points"]) for b in bonus_result.mappings().all()}
+    bonuses = {
+        b["user_id"]: int(b["bonus_points"]) for b in bonus_result.mappings().all()
+    }
 
     output: list[TeamTimeAnalytics] = []
     for r in rows:
@@ -1452,21 +1595,15 @@ async def get_team_time_tracking(
         remarks_created = int(r["total_remarks_created"] or 0)
 
         # Quality score: efficiency + remark resolution ratio + low revision count
-        resolution_ratio = (
-            min((remarks_resolved / max(remarks_created, 1)) * 100, 100)
-        )
+        resolution_ratio = min((remarks_resolved / max(remarks_created, 1)) * 100, 100)
         revision_penalty = max(0, 100 - total_revisions * 10)
         quality_score = (
-            0.5 * avg_efficiency
-            + 0.3 * resolution_ratio
-            + 0.2 * revision_penalty
+            0.5 * avg_efficiency + 0.3 * resolution_ratio + 0.2 * revision_penalty
         )
         quality_score = max(0.0, min(100.0, quality_score))
 
         # Speed score: higher active/total ratio means less idle time
-        speed_score = (
-            (total_active_time / max(total_duration, 1)) * 100
-        )
+        speed_score = (total_active_time / max(total_duration, 1)) * 100
         speed_score = max(0.0, min(100.0, speed_score))
 
         output.append(
@@ -1574,6 +1711,7 @@ async def escalations_report(
     документов на согласовании по каждому проекту.
     """
     from sqlalchemy import Integer
+
     from app.modules.gamification.models import Notification
 
     doc_id_expr = cast(Notification.meta["document_id"].as_string(), Integer)
@@ -1611,9 +1749,7 @@ async def escalations_report(
         .group_by(Document.project_id)
     )
     overdue_result = await db.execute(overdue_stmt)
-    overdue_by_project = {
-        row.project_id: row.cnt for row in overdue_result.all()
-    }
+    overdue_by_project = {row.project_id: row.cnt for row in overdue_result.all()}
 
     items = [
         {

@@ -1,4 +1,5 @@
 """AI router — v0.3.0 endpoints: semantic search, document analysis, RAG chat, requirements extraction."""
+
 from __future__ import annotations
 
 import json
@@ -8,21 +9,23 @@ from io import BytesIO
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.ai.service import AIService
+from app.core.ai_key import (
+    get_ai_client,
+    is_openai_configured,
+    supports_json_response_format,
+)
+from app.core.config import settings
+from app.core.mode import require_integrations
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
-from app.ai.service import AIService
-from app.ai.classification import classify_document
-from app.ai.autofill import suggest_document_fields
 from app.parser.factory import ParserFactory
 from app.parser.indexer import DocumentIndexer
-from app.core.ai_key import get_ai_client, get_openai_api_key, is_openai_configured, supports_json_response_format
-from app.core.config import settings
-from app.core.mode import require_integrations
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -31,6 +34,7 @@ router = APIRouter()
 # ---------------------------------------------------------------------------
 # Schemas
 # ---------------------------------------------------------------------------
+
 
 class SemanticSearchRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=1000)
@@ -106,6 +110,7 @@ class ComplianceCheckResponse(BaseModel):
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _ai_disabled_response() -> Dict[str, Any]:
     return {"detail": "AI недоступен: OPENAI_API_KEY не настроен"}
 
@@ -113,6 +118,7 @@ def _ai_disabled_response() -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 # 3.3 Semantic Search
 # ---------------------------------------------------------------------------
+
 
 @router.post("/search", response_model=SemanticSearchResponse)
 async def semantic_search(
@@ -123,7 +129,9 @@ async def semantic_search(
 ):
     """Семантический поиск по документам через Qdrant + embeddings."""
     if not await is_openai_configured(db):
-        raise HTTPException(status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен")
+        raise HTTPException(
+            status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен"
+        )
 
     try:
         indexer = DocumentIndexer()
@@ -161,6 +169,7 @@ async def semantic_search(
 # 3.1 Document Analysis
 # ---------------------------------------------------------------------------
 
+
 @router.post("/analyze/{document_id}", response_model=DocumentAnalysisResponse)
 async def analyze_document_endpoint(
     document_id: str,
@@ -170,7 +179,9 @@ async def analyze_document_endpoint(
 ):
     """AI-анализ документа на ошибки, структуру, ГОСТ."""
     if not await is_openai_configured(db):
-        raise HTTPException(status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен")
+        raise HTTPException(
+            status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен"
+        )
 
     try:
         numeric_id = int(document_id)
@@ -179,6 +190,7 @@ async def analyze_document_endpoint(
 
     try:
         from sqlalchemy import select
+
         from app.modules.documents.models import Document
 
         db_result = await db.execute(select(Document).where(Document.id == numeric_id))
@@ -230,6 +242,7 @@ async def analyze_document_endpoint(
 # 3.4 RAG Chat
 # ---------------------------------------------------------------------------
 
+
 @router.post("/chat", response_model=ChatResponse)
 async def chat_endpoint(
     request: ChatRequest,
@@ -239,14 +252,20 @@ async def chat_endpoint(
 ):
     """RAG-чат с AI — ответы на основе документов из Qdrant."""
     if not await is_openai_configured(db):
-        raise HTTPException(status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен")
+        raise HTTPException(
+            status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен"
+        )
 
     try:
         ai = AIService(db)
         from app.ai.models import ChatRequest as AIChatRequest
 
         doc_id = UUID(request.document_id) if request.document_id else None
-        session_uuid = UUID(request.session_id) if request.session_id else UUID("00000000-0000-0000-0000-000000000000")
+        session_uuid = (
+            UUID(request.session_id)
+            if request.session_id
+            else UUID("00000000-0000-0000-0000-000000000000")
+        )
 
         chat_req = AIChatRequest(
             message=request.message,
@@ -273,7 +292,10 @@ async def chat_endpoint(
 # 3.2 Extract Requirements
 # ---------------------------------------------------------------------------
 
-@router.post("/extract-requirements/{document_id}", response_model=ExtractRequirementsResponse)
+
+@router.post(
+    "/extract-requirements/{document_id}", response_model=ExtractRequirementsResponse
+)
 async def extract_requirements_endpoint(
     document_id: str,
     db: AsyncSession = Depends(get_db),
@@ -282,7 +304,9 @@ async def extract_requirements_endpoint(
 ):
     """Извлечь технические требования из документа (ГОСТ, материалы, размеры)."""
     if not await is_openai_configured(db):
-        raise HTTPException(status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен")
+        raise HTTPException(
+            status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен"
+        )
 
     try:
         doc_uuid = UUID(document_id)
@@ -317,8 +341,8 @@ async def extract_requirements_endpoint(
                     "role": "system",
                     "content": (
                         "Извлеки технические требования из документа. "
-                        "Ответь строго JSON: {\"requirements\": [{\"type\": \"gost|material|dimension|pressure|temperature|other\", "
-                        "\"value\": \"...\", \"description\": \"...\", \"section\": \"...\"}]}"
+                        'Ответь строго JSON: {"requirements": [{"type": "gost|material|dimension|pressure|temperature|other", '
+                        '"value": "...", "description": "...", "section": "..."}]}'
                     ),
                 },
                 {"role": "user", "content": full_text[:12000]},
@@ -335,8 +359,12 @@ async def extract_requirements_endpoint(
 
         # 3. Persist to document.content
         from sqlalchemy import select
+
         from app.modules.documents.models import Document
-        db_result = await db.execute(select(Document).where(Document.id == int(document_id)))
+
+        db_result = await db.execute(
+            select(Document).where(Document.id == int(document_id))
+        )
         doc = db_result.scalar_one_or_none()
         if doc and doc.content is not None and isinstance(doc.content, dict):
             doc.content["ai_requirements"] = {
@@ -359,12 +387,15 @@ async def extract_requirements_endpoint(
 # 3.5 Extract requirements text from uploaded DOCX/PDF file
 # ---------------------------------------------------------------------------
 
+
 class ExtractRequirementsFileResponse(BaseModel):
     text: str
     file_name: str
 
 
-@router.post("/extract-requirements-file", response_model=ExtractRequirementsFileResponse)
+@router.post(
+    "/extract-requirements-file", response_model=ExtractRequirementsFileResponse
+)
 async def extract_requirements_file(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_active_user),
@@ -393,6 +424,7 @@ async def extract_requirements_file(
 # 3.6 Compliance check against manually uploaded requirements
 # ---------------------------------------------------------------------------
 
+
 @router.post("/check-compliance", response_model=ComplianceCheckResponse)
 async def check_compliance_endpoint(
     request: ComplianceCheckRequest,
@@ -402,7 +434,9 @@ async def check_compliance_endpoint(
 ):
     """Проверить соответствие документа вручную загруженным требованиям."""
     if not await is_openai_configured(db):
-        raise HTTPException(status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен")
+        raise HTTPException(
+            status_code=503, detail="AI недоступен: OPENAI_API_KEY не настроен"
+        )
 
     try:
         numeric_id = int(request.document_id)
@@ -410,6 +444,7 @@ async def check_compliance_endpoint(
         raise HTTPException(status_code=400, detail="Invalid document_id")
 
     from sqlalchemy import select
+
     from app.modules.documents.models import Document
 
     db_result = await db.execute(select(Document).where(Document.id == numeric_id))
@@ -440,7 +475,7 @@ async def check_compliance_endpoint(
                     "content": (
                         "Ты проверяешь соответствие документа списку требований. "
                         "Для каждого пункта требований укажи, соблюдено ли оно в документе. "
-                        "Ответь строго JSON: {\"compliant\": true/false, \"findings\": [{\"requirement\": \"текст требования\", \"status\": \"ok|fail\", \"comment\": \"пояснение\"}]}. "
+                        'Ответь строго JSON: {"compliant": true/false, "findings": [{"requirement": "текст требования", "status": "ok|fail", "comment": "пояснение"}]}. '
                         "Если требование соблюдено — status ok, иначе — fail и пояснение, чего не хватает."
                     ),
                 },
@@ -458,7 +493,9 @@ async def check_compliance_endpoint(
 
         result = json.loads(response.choices[0].message.content)
         findings = result.get("findings", [])
-        compliant = result.get("compliant", all(f.get("status") == "ok" for f in findings))
+        compliant = result.get(
+            "compliant", all(f.get("status") == "ok" for f in findings)
+        )
 
         return ComplianceCheckResponse(
             document_id=request.document_id,
@@ -474,6 +511,7 @@ async def check_compliance_endpoint(
 # Legacy / existing endpoints (keep compatibility)
 # ---------------------------------------------------------------------------
 
+
 @router.post("/inline-suggest")
 async def inline_suggest_endpoint(
     request: dict,
@@ -487,6 +525,7 @@ async def inline_suggest_endpoint(
     try:
         ai = AIService(db)
         from app.ai.models import InlineSuggestionRequest
+
         req = InlineSuggestionRequest(**request)
         result = await ai.get_inline_suggestions(req)
         return {

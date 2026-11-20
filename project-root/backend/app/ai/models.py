@@ -1,15 +1,19 @@
-from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
-from uuid import UUID
 from enum import Enum
+from typing import Any, Dict, List, Optional
+from uuid import UUID
+
+from pydantic import BaseModel, Field
+
 
 class TaskType(str, Enum):
     CHAT = "chat"
     ANALYZE = "analyze"
 
+
 class DocumentType(str, Enum):
     PDF = "pdf"
     DOCX = "docx"
+
 
 class ChatRequest(BaseModel):
     message: str = Field(..., max_length=10000)
@@ -18,6 +22,7 @@ class ChatRequest(BaseModel):
     project_id: Optional[UUID] = None
     stream: bool = False
 
+
 class ChatResponse(BaseModel):
     response_id: UUID
     content: str
@@ -25,9 +30,11 @@ class ChatResponse(BaseModel):
     sources: List[Dict[str, Any]] = []  # Откуда взята информация
     requires_human_review: bool = False
 
+
 class DocumentUploadRequest(BaseModel):
     project_id: Optional[UUID] = None
     document_type: DocumentType
+
 
 class DocumentAnalysisResult(BaseModel):
     document_id: str
@@ -36,6 +43,7 @@ class DocumentAnalysisResult(BaseModel):
     critical_count: int
     warning_count: int
     info_count: int
+
 
 class ChunkMetadata(BaseModel):
     document_id: UUID

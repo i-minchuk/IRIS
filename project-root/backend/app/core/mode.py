@@ -5,6 +5,7 @@
 config/config.<mode>.yaml и валидируются при первом обращении.
 Невалидный MODE или битый YAML → понятная ошибка при старте.
 """
+
 from __future__ import annotations
 
 import os

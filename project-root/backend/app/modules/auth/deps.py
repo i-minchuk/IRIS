@@ -1,10 +1,11 @@
 # app/modules/auth/deps.py
-from fastapi import Depends, HTTPException, status, Request
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import jwt, JWTError
+from jose import JWTError, jwt
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.config import settings
-from app.core.security import JWT_ISSUER, JWT_AUDIENCE
+from app.core.security import JWT_AUDIENCE, JWT_ISSUER
 from app.core.session import SessionStore
 from app.db.session import get_db
 from app.modules.auth.models import User
@@ -61,10 +62,12 @@ async def get_current_user(
 
 
 async def get_current_active_user(
-    current_user = Depends(get_current_user),
+    current_user=Depends(get_current_user),
 ):
     if not current_user.is_active:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user"
+        )
     return current_user
 
 
@@ -75,25 +78,29 @@ def is_admin(user: User) -> bool:
 
 def require_role(*roles: str):
     """Dependency factory that checks user role."""
+
     async def checker(current_user: User = Depends(get_current_active_user)) -> User:
         if current_user.is_superuser:
             return current_user
         if current_user.role not in roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Required role: one of {roles}, got {current_user.role}"
+                detail=f"Required role: one of {roles}, got {current_user.role}",
             )
         return current_user
+
     return checker
 
 
 def require_manager_or_above():
     """Dependency factory for manager-level access."""
-    from app.core.enums import UserRole, UserRoleGroup
+    from app.core.enums import UserRoleGroup
+
     return require_role(*[r.value for r in UserRoleGroup.MANAGERS])
 
 
 def require_executive():
     """Dependency factory for executive-level access (director, deputy, admin)."""
-    from app.core.enums import UserRole, UserRoleGroup
+    from app.core.enums import UserRoleGroup
+
     return require_role(*[r.value for r in UserRoleGroup.EXECUTIVES])

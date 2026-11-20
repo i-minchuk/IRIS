@@ -1,7 +1,9 @@
 """AI recommendations for tasks."""
+
+import json
+
 from app.core.ai_key import get_ai_client_from_settings, supports_json_response_format
 from app.core.config import settings
-import json
 
 
 async def get_task_recommendations(user_id: int, db) -> list:
@@ -9,8 +11,9 @@ async def get_task_recommendations(user_id: int, db) -> list:
         return []
 
     # Получить задачи из БД
-    from app.modules.tasks.models import Task
     from sqlalchemy import select
+
+    from app.modules.tasks.models import Task
 
     result = await db.execute(select(Task).where(Task.assignee_id == user_id).limit(10))
     tasks = result.scalars().all()

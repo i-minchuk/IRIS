@@ -1,51 +1,49 @@
 """Documents repository."""
 
 from datetime import datetime, timezone
-from typing import Optional, List, Dict, Any
-from sqlalchemy import select, and_
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.modules.documents.models import (
-    Document, Revision, ApprovalWorkflow, ApprovalStage, ActionTaskStatus,
+    ActionTaskStatus,
+    ApprovalStage,
+    ApprovalWorkflow,
+    Document,
     DocumentDelegation,
+    Revision,
 )
-from app.modules.projects.models import Project
 
 
 class DocumentRepository:
     """Repository for document operations."""
-    
+
     def __init__(self, db: AsyncSession):
         self.db = db
-    
+
     async def get_by_id(self, id: int) -> Optional[Document]:
         """Get document by ID with relations."""
         result = await self.db.execute(
             select(Document)
-            .options(
-                selectinload(Document.revisions),
-
-                selectinload(Document.locked_by)
-            )
+            .options(selectinload(Document.revisions), selectinload(Document.locked_by))
             .where(Document.id == id)
         )
         return result.unique().scalar_one_or_none()
-    
+
     async def get_by_project(
-        self, 
-        project_id: int,
-        section_id: Optional[int] = None
+        self, project_id: int, section_id: Optional[int] = None
     ) -> List[Document]:
         """Get documents by project and optional section."""
         query = select(Document).where(Document.project_id == project_id)
         if section_id:
             query = query.where(Document.section_id == section_id)
         query = query.order_by(Document.created_at.desc())
-        
+
         result = await self.db.execute(query)
         return result.scalars().all()
-    
+
     async def create(self, data: Dict[str, Any]) -> Document:
         """Create new document."""
         doc = Document(**data)
@@ -53,23 +51,32 @@ class DocumentRepository:
         await self.db.commit()
         await self.db.refresh(doc)
         return doc
-    
+
     async def update(self, doc: Document, data: Dict[str, Any]) -> Document:
         """Update document."""
         allowed = {
-            "name", "number", "status", "crs_code", "content",
-            "variables_snapshot", "section_id", "kit_id", "stage_id",
-            "project_id", "discipline",
-            "standard_ids", "assignee_ids",
+            "name",
+            "number",
+            "status",
+            "crs_code",
+            "content",
+            "variables_snapshot",
+            "section_id",
+            "kit_id",
+            "stage_id",
+            "project_id",
+            "discipline",
+            "standard_ids",
+            "assignee_ids",
         }
         for key, value in data.items():
             if key in allowed:
                 setattr(doc, key, value)
-        
+
         await self.db.commit()
         await self.db.refresh(doc)
         return doc
-    
+
     async def delete(self, doc: Document) -> bool:
         """Delete document."""
         await self.db.delete(doc)
@@ -100,7 +107,7 @@ class DocumentRepository:
         await self.db.commit()
         await self.db.refresh(doc)
         return doc
-    
+
     async def lock(self, doc: Document, user_id: int) -> Document:
         """Lock document."""
         doc.locked_by_id = user_id
@@ -108,7 +115,7 @@ class DocumentRepository:
         await self.db.commit()
         await self.db.refresh(doc)
         return doc
-    
+
     async def unlock(self, doc: Document) -> Document:
         """Unlock document."""
         doc.locked_by_id = None
@@ -116,13 +123,14 @@ class DocumentRepository:
         await self.db.commit()
         await self.db.refresh(doc)
         return doc
-    
+
+
 class RevisionRepository:
     """Repository for revision operations."""
-    
+
     def __init__(self, db: AsyncSession):
         self.db = db
-    
+
     async def create(self, data: Dict[str, Any]) -> Revision:
         """Create new revision."""
         revision = Revision(**data)
@@ -130,11 +138,9 @@ class RevisionRepository:
         await self.db.commit()
         await self.db.refresh(revision)
         return revision
-    
+
     async def update_document_revision(
-        self, 
-        document_id: int, 
-        revision_id: int
+        self, document_id: int, revision_id: int
     ) -> None:
         """Update document current revision."""
         result = await self.db.execute(
@@ -148,14 +154,12 @@ class RevisionRepository:
 
 class ApprovalWorkflowRepository:
     """Repository for approval workflow operations."""
-    
+
     def __init__(self, db: AsyncSession):
         self.db = db
-    
+
     async def create(
-        self, 
-        data: Dict[str, Any],
-        stages: List[Dict[str, Any]]
+        self, data: Dict[str, Any], stages: List[Dict[str, Any]]
     ) -> ApprovalWorkflow:
         """Create new approval workflow with stages."""
         workflow = ApprovalWorkflow(
@@ -166,7 +170,7 @@ class ApprovalWorkflowRepository:
         )
         self.db.add(workflow)
         await self.db.flush()  # Get workflow ID
-        
+
         # Create stages
         for idx, stage_data in enumerate(stages):
             stage = ApprovalStage(
@@ -180,7 +184,7 @@ class ApprovalWorkflowRepository:
                 sort_order=idx,
             )
             self.db.add(stage)
-        
+
         await self.db.commit()
         await self.db.refresh(workflow)
         return workflow
@@ -261,7 +265,9 @@ class DelegationRepository:
         )
         return result.scalars().all()
 
-    async def list_for_user(self, user_id: int, now: datetime) -> List[DocumentDelegation]:
+    async def list_for_user(
+        self, user_id: int, now: datetime
+    ) -> List[DocumentDelegation]:
         """Активные делегирования пользователя: свои (user_id) и чужие (delegate_id)."""
         result = await self.db.execute(
             select(DocumentDelegation).where(
@@ -275,4 +281,3 @@ class DelegationRepository:
     async def delete(self, delegation: DocumentDelegation) -> None:
         await self.db.delete(delegation)
         await self.db.commit()
-

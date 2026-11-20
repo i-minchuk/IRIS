@@ -1,10 +1,10 @@
-from fastapi import WebSocket, WebSocketDisconnect
 from typing import Dict
-import json
 from uuid import UUID
 
-from app.ai.service import AIService
+from fastapi import WebSocket, WebSocketDisconnect
+
 from app.ai.models import InlineSuggestionRequest
+from app.ai.service import AIService
 
 
 class AIConnectionManager:
@@ -28,6 +28,7 @@ manager = AIConnectionManager()
 
 def _get_ai_service() -> AIService:
     from app.ai.service import AIService
+
     return AIService()
 
 
@@ -50,27 +51,30 @@ async def inline_ai_endpoint(websocket: WebSocket, client_id: str):
                     current_section=context.get("current_section"),
                     preceding_text=context.get("preceding_text", ""),
                     current_line=context.get("current_line", ""),
-                    cursor_position=context.get("cursor_position", 0)
+                    cursor_position=context.get("cursor_position", 0),
                 )
 
                 # Получаем подсказки от AI
                 try:
                     response = await ai_service.get_inline_suggestions(request)
                     if response.suggestions:
-                        await manager.send_suggestion(client_id, {
-                            "type": "suggestions",
-                            "items": [
-                                {
-                                    "type": s.type,
-                                    "text": s.text,
-                                    "display": s.display,
-                                    "confidence": s.confidence,
-                                    "description": s.description
-                                }
-                                for s in response.suggestions
-                            ],
-                            "request_id": str(response.request_id)
-                        })
+                        await manager.send_suggestion(
+                            client_id,
+                            {
+                                "type": "suggestions",
+                                "items": [
+                                    {
+                                        "type": s.type,
+                                        "text": s.text,
+                                        "display": s.display,
+                                        "confidence": s.confidence,
+                                        "description": s.description,
+                                    }
+                                    for s in response.suggestions
+                                ],
+                                "request_id": str(response.request_id),
+                            },
+                        )
                 except Exception:
                     # Молча игнорируем ошибки AI — не мешаем пользователю
                     pass

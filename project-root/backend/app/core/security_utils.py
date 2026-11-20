@@ -1,13 +1,10 @@
 """Security utilities: rate limiting and security headers."""
+
 import secrets
-from functools import wraps
-from typing import Callable, Optional
 
 import redis
-from fastapi import Request, Response
-from slowapi.errors import RateLimitExceeded
+from fastapi import Request
 from slowapi.extension import Limiter
-from slowapi.util import get_remote_address
 
 from app.core.config import settings
 
@@ -87,4 +84,3 @@ def rate_limit_refresh_route():
 def rate_limit_standard():
     """Декоратор для стандартного rate limiting на API endpoints."""
     return limiter.limit(settings.RATE_LIMIT_STANDARD)
-

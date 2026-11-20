@@ -1,6 +1,7 @@
+import json
+
 from app.core.ai_key import get_ai_client_from_settings, supports_json_response_format
 from app.core.config import settings
-import json
 
 
 async def suggest_document_fields(template_type: str, project_name: str) -> dict:

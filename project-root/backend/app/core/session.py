@@ -1,7 +1,7 @@
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
 
 import redis
 
@@ -46,7 +46,8 @@ class SessionStore:
             )
         else:
             _memory_sessions[session_id] = {
-                "expires_at": datetime.now(timezone.utc) + timedelta(days=cls.EXPIRE_DAYS),
+                "expires_at": datetime.now(timezone.utc)
+                + timedelta(days=cls.EXPIRE_DAYS),
                 **payload,
             }
         return session_id
@@ -81,7 +82,9 @@ class SessionStore:
         else:
             mem = _memory_sessions.get(session_id)
             if mem:
-                mem["expires_at"] = datetime.now(timezone.utc) + timedelta(days=cls.EXPIRE_DAYS)
+                mem["expires_at"] = datetime.now(timezone.utc) + timedelta(
+                    days=cls.EXPIRE_DAYS
+                )
 
 
 # Fallback for dev: in-memory store

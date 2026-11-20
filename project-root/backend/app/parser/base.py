@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import BinaryIO, List, Dict, Any, Optional
+from typing import Any, BinaryIO, Dict, List
 from uuid import UUID
+
 
 @dataclass
 class ParsedDocument:
@@ -13,11 +14,12 @@ class ParsedDocument:
     metadata: Dict[str, Any]
     entities: List[Dict[str, Any]]  # Технические сущности
 
+
 class BaseParser(ABC):
     @abstractmethod
     def parse(self, file_stream: BinaryIO, file_name: str) -> ParsedDocument:
         pass
-    
+
     @abstractmethod
     def supports(self, file_type: str) -> bool:
         pass

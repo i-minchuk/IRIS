@@ -1,22 +1,23 @@
 """Variables API router."""
+
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
 
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
 from app.modules.variables.models import Variable, VariableRevision
 from app.modules.variables.schemas import (
+    PaginatedVariableList,
     VariableCreate,
-    VariableUpdate,
-    VariableSubstitute,
     VariableListItem,
     VariableResponse,
+    VariableSubstitute,
     VariableSubstituteResponse,
-    PaginatedVariableList,
+    VariableUpdate,
 )
 
 router = APIRouter(tags=["variables"])

@@ -1,8 +1,8 @@
 """Document CRUD operations."""
-from typing import List, Optional
-from uuid import UUID
 
-from sqlalchemy import select, and_, or_, cast, String
+from typing import List, Optional
+
+from sqlalchemy import String, and_, cast, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.documents.models import Document
@@ -17,12 +17,12 @@ def user_document_access_clause(user_id: int):
     """
     text = cast(Document.assignee_ids, String)
     patterns = [
-        f"%[{user_id},%",   # первый элемент: [5, ...] или [5,...]
-        f"%,{user_id},%",    # середина: [...,5,...]
-        f"%, {user_id},%",   # середина с пробелом: [..., 5, ...]
-        f"%,{user_id}]%",    # последний: [...,5]
-        f"%, {user_id}]%",   # последний с пробелом: [..., 5]
-        f"%[{user_id}]%",    # единственный элемент: [5]
+        f"%[{user_id},%",  # первый элемент: [5, ...] или [5,...]
+        f"%,{user_id},%",  # середина: [...,5,...]
+        f"%, {user_id},%",  # середина с пробелом: [..., 5, ...]
+        f"%,{user_id}]%",  # последний: [...,5]
+        f"%, {user_id}]%",  # последний с пробелом: [..., 5]
+        f"%[{user_id}]%",  # единственный элемент: [5]
     ]
     return or_(
         Document.author_id == user_id,
@@ -91,16 +91,18 @@ async def create_document(db: AsyncSession, **kwargs) -> Document:
     return document
 
 
-async def update_document(db: AsyncSession, document_id: int, **kwargs) -> Optional[Document]:
+async def update_document(
+    db: AsyncSession, document_id: int, **kwargs
+) -> Optional[Document]:
     """Update a document."""
     document = await get_document(db, document_id)
     if not document:
         return None
-    
+
     for key, value in kwargs.items():
         if hasattr(document, key):
             setattr(document, key, value)
-    
+
     await db.commit()
     await db.refresh(document)
     return document
@@ -111,7 +113,7 @@ async def delete_document(db: AsyncSession, document_id: int) -> bool:
     document = await get_document(db, document_id)
     if not document:
         return False
-    
+
     await db.delete(document)
     await db.commit()
     return True

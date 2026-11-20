@@ -1,12 +1,13 @@
 """Project Pydantic schemas."""
-from datetime import datetime
+
 from typing import Optional
 
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ProjectCreate(BaseModel):
     """Schema for creating a project."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: str = Field(..., min_length=1, max_length=255)
@@ -22,6 +23,7 @@ class ProjectCreate(BaseModel):
 
 class ProjectCreateResponse(BaseModel):
     """Response after creating a project."""
+
     model_config = ConfigDict(from_attributes=True)
 
     id: int
@@ -32,6 +34,7 @@ class ProjectCreateResponse(BaseModel):
 
 class ProjectUpdate(BaseModel):
     """Partial project update (все поля опциональны)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: Optional[str] = Field(None, min_length=1, max_length=255)
@@ -45,6 +48,7 @@ class ProjectUpdate(BaseModel):
 
 class ProjectArchiveRequest(BaseModel):
     """Перемещение проекта в архив (не доведён до конца, исключён из работы)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     reason: Optional[str] = Field(None, max_length=500)
@@ -52,6 +56,7 @@ class ProjectArchiveRequest(BaseModel):
 
 class StageCreate(BaseModel):
     """Schema for creating a stage."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: str = Field(..., min_length=1, max_length=255)
@@ -61,6 +66,7 @@ class StageCreate(BaseModel):
 
 class KitCreate(BaseModel):
     """Schema for creating a kit."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: str = Field(..., min_length=1, max_length=255)
@@ -70,6 +76,7 @@ class KitCreate(BaseModel):
 
 class SectionCreate(BaseModel):
     """Schema for creating a section."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: str = Field(..., min_length=1, max_length=255)
@@ -79,6 +86,7 @@ class SectionCreate(BaseModel):
 
 class ProjectDetailResponse(BaseModel):
     """Full project response with stages tree."""
+
     model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
@@ -96,6 +104,7 @@ class ProjectDetailResponse(BaseModel):
 
 class StageResponse(BaseModel):
     """Stage response."""
+
     model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
@@ -104,6 +113,7 @@ class StageResponse(BaseModel):
 
 class KitResponse(BaseModel):
     """Kit response."""
+
     model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
@@ -112,6 +122,7 @@ class KitResponse(BaseModel):
 
 class SectionResponse(BaseModel):
     """Section response."""
+
     model_config = ConfigDict(from_attributes=True)
     id: int
     name: str

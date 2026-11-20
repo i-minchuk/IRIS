@@ -1,5 +1,6 @@
 from datetime import datetime
-from typing import Optional, List
+from typing import List, Optional
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -64,6 +65,7 @@ class DocumentResponse(DocumentBase):
 
 
 # Document Dependency schemas
+
 
 class DocumentDependencyBase(BaseModel):
     source_document_id: int
@@ -136,7 +138,7 @@ class RevisionResponse(RevisionBase):
     document_id: int
     created_by_id: int
     created_at: Optional[datetime] = None
-    
+
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -161,7 +163,7 @@ class ApprovalStageResponse(ApprovalStageBase):
     status: Optional[str] = None
     signed_by_id: Optional[int] = None
     signed_at: Optional[datetime] = None
-    
+
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -180,7 +182,7 @@ class ApprovalWorkflowResponse(ApprovalWorkflowBase):
     document_id: int
     status: str
     created_at: Optional[datetime] = None
-    
+
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -217,8 +219,10 @@ class CascadeUpdateResponse(BaseModel):
 # Router input schemas (replacing raw dict for security)
 # ---------------------------------------------------------------------------
 
+
 class DocumentCreateInput(BaseModel):
     """Schema for router create_document endpoint (maps to service dict)."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: str = Field(..., min_length=1, max_length=255)
@@ -238,6 +242,7 @@ class DocumentCreateInput(BaseModel):
 
 class DocumentUpdateInput(BaseModel):
     """Schema for router update_document endpoint."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: Optional[str] = Field(None, min_length=1, max_length=255)
@@ -258,6 +263,7 @@ class DocumentUpdateInput(BaseModel):
 
 class RevisionCreateInput(BaseModel):
     """Schema for router create_revision endpoint."""
+
     model_config = ConfigDict(from_attributes=True)
 
     revision_number: Optional[str] = Field(None, max_length=20)
@@ -269,6 +275,7 @@ class RevisionCreateInput(BaseModel):
 
 class DocumentBulkImportItem(BaseModel):
     """Single document for bulk import."""
+
     model_config = ConfigDict(from_attributes=True)
 
     name: str = Field(..., min_length=1, max_length=255)
@@ -283,6 +290,7 @@ class DocumentBulkImportItem(BaseModel):
 
 class DocumentBulkImportResponse(BaseModel):
     """Result of bulk import."""
+
     model_config = ConfigDict(from_attributes=True)
 
     created: int
@@ -291,6 +299,7 @@ class DocumentBulkImportResponse(BaseModel):
 
 class ApprovalWorkflowCreateInput(BaseModel):
     """Schema for router start_approval_workflow endpoint."""
+
     model_config = ConfigDict(from_attributes=True)
 
     approver_id: int
@@ -301,6 +310,7 @@ class ApprovalWorkflowCreateInput(BaseModel):
 
 class LockRequestInput(BaseModel):
     """Schema for document lock endpoint."""
+
     model_config = ConfigDict(from_attributes=True)
 
     force: bool = False

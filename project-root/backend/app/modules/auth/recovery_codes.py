@@ -1,9 +1,10 @@
 """2FA recovery codes — generate and verify backup codes for account recovery."""
+
 from __future__ import annotations
 
-import secrets
 import hashlib
-from typing import List, Set
+import secrets
+from typing import List
 
 
 def generate_recovery_codes(count: int = 10) -> List[str]:

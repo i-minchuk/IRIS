@@ -1,4 +1,5 @@
 """Audit logging middleware — automatically log all mutating requests."""
+
 from __future__ import annotations
 
 import logging
@@ -6,9 +7,6 @@ from typing import Callable
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.types import ASGIApp
-
-from app.modules.audit.router import log_audit
 
 logger = logging.getLogger(__name__)
 
@@ -18,7 +16,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
 
     # Actions that should be logged
     MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
-    
+
     # Endpoints to skip (health checks, metrics, etc.)
     SKIP_PATHS = {
         "/health",
@@ -42,14 +40,13 @@ class AuditMiddleware(BaseHTTPMiddleware):
 
         # Get user info from request state (set by auth middleware)
         user_id = getattr(request.state, "user_id", None)
-        user_email = getattr(request.state, "user_email", None)
+        getattr(request.state, "user_email", None)
 
         # Process request
         response = await call_next(request)
 
         # Log the action
         try:
-            from app.db.session import get_db
             # We can't easily get DB session here, so log basic info
             entity_type = self._extract_entity_type(path)
             entity_id = self._extract_entity_id(path)
@@ -57,7 +54,12 @@ class AuditMiddleware(BaseHTTPMiddleware):
 
             logger.info(
                 "Audit: %s %s by user=%s entity=%s id=%s status=%s",
-                action, path, user_id, entity_type, entity_id, response.status_code
+                action,
+                path,
+                user_id,
+                entity_type,
+                entity_id,
+                response.status_code,
             )
         except Exception:
             pass

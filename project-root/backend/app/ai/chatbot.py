@@ -10,13 +10,13 @@ async def chat_with_ai(query: str) -> dict:
     response = await client.chat.completions.create(
         model=settings.LLM_MODEL,
         messages=[
-            {"role": "system", "content": "Ты ассистент системы ДокПоток IRIS. Отвечай на вопросы пользователя."},
-            {"role": "user", "content": query}
+            {
+                "role": "system",
+                "content": "Ты ассистент системы ДокПоток IRIS. Отвечай на вопросы пользователя.",
+            },
+            {"role": "user", "content": query},
         ],
         max_tokens=500,
     )
 
-    return {
-        "answer": response.choices[0].message.content,
-        "sources": []
-    }
+    return {"answer": response.choices[0].message.content, "sources": []}

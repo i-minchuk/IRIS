@@ -1,16 +1,18 @@
 """Workflow notifications — email + in-app triggers for workflow events."""
-from typing import Optional, List
-from datetime import datetime, timezone, timedelta
+
 import logging
+from datetime import datetime, timedelta, timezone
+from typing import List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.email import send_notification_email
-from app.modules.workflow.models import (
-    WorkflowInstance, WorkflowStep, WorkflowStepStatus, WorkflowStatus
-)
 from app.modules.auth.models import User
+from app.modules.workflow.models import (
+    WorkflowInstance,
+    WorkflowStep,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +32,9 @@ async def _get_step_assignee_ids(step: WorkflowStep) -> List[int]:
     return [u.id for u in step.assignees]
 
 
-async def _get_instance_starter(db: AsyncSession, instance: WorkflowInstance) -> Optional[User]:
+async def _get_instance_starter(
+    db: AsyncSession, instance: WorkflowInstance
+) -> Optional[User]:
     """Get user who started the workflow instance."""
     if instance.started_by:
         return await db.get(User, instance.started_by)
@@ -115,7 +119,9 @@ async def notify_workflow_started(
         f"Документ «{doc_name}» ожидает вашего согласования.{deadline_text}",
         document_id=instance.document_id,
     )
-    logger.info(f"Workflow {instance.id} started: notified {len(first_step.assignees)} assignees")
+    logger.info(
+        f"Workflow {instance.id} started: notified {len(first_step.assignees)} assignees"
+    )
 
 
 async def notify_step_approved(
@@ -243,7 +249,9 @@ async def notify_step_delegated(
             "reason": reason or "—",
         }
         try:
-            await send_notification_email(delegate_to_user.email, "step_delegated", data)
+            await send_notification_email(
+                delegate_to_user.email, "step_delegated", data
+            )
         except Exception as e:
             logger.warning(f"Failed to send delegation email: {e}")
     doc_name = instance.document_name or "—"
@@ -332,5 +340,3 @@ async def notify_step_deadline_soon(
         f"(лимит {step.deadline_hours} ч) осталось около {hours_left} ч.",
         document_id=instance.document_id,
     )
-
-

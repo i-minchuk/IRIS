@@ -5,6 +5,7 @@
 (роль `admin` или флаг `is_superuser`) имеет полный доступ ко всему
 функционалу системы без ограничений.
 """
+
 from typing import FrozenSet
 
 from fastapi import Depends, HTTPException, status
@@ -15,140 +16,236 @@ from app.modules.auth.models import User
 FULL_ACCESS = "*"
 
 # Минимальный набор для неизвестной/устаревшей роли
-MINIMAL_PERMISSIONS: FrozenSet[str] = frozenset({
-    "dashboard.read",
-    "documents.read",
-    "tasks.read",
-    "remarks.read",
-    "time_tracking.read",
-    "time_tracking.write",
-    "achievements.read",
-    "calendar.read",
-})
+MINIMAL_PERMISSIONS: FrozenSet[str] = frozenset(
+    {
+        "dashboard.read",
+        "documents.read",
+        "tasks.read",
+        "remarks.read",
+        "time_tracking.read",
+        "time_tracking.write",
+        "achievements.read",
+        "calendar.read",
+    }
+)
 
 ROLE_PERMISSIONS: dict[str, FrozenSet[str]] = {
     "admin": frozenset({FULL_ACCESS}),
-    "director": frozenset({
-        "dashboard.read", "analytics.read",
-        "tenders.read", "finance.read",
-        "srm.read", "logistics.read",
-        "projects.read", "projects.write",
-        "documents.read",
-        "workflow.read",
-        "remarks.read", "tasks.read",
-        "production.read",
-        "time_tracking.read",
-        "reports.read", "reports.write",
-        "references.read", "archive.read",
-        "achievements.read", "calendar.read", "ai.read",
-    }),
-    "gip": frozenset({
-        "dashboard.read", "analytics.read",
-        "tenders.read",
-        "srm.read",
-        "projects.read", "projects.write",
-        "documents.read", "documents.write",
-        "workflow.read", "workflow.run", "workflow.approve",
-        "remarks.read", "remarks.write",
-        "tasks.read", "tasks.write",
-        "production.read",
-        "time_tracking.read",
-        "reports.read",
-        "references.read", "references.write", "archive.read",
-        "achievements.read", "calendar.read", "ai.read",
-    }),
-    "doc_controller": frozenset({
-        "dashboard.read", "analytics.read",
-        "projects.read",
-        "documents.read", "documents.write",
-        "workflow.read", "workflow.run",
-        "remarks.read", "remarks.write",
-        "tasks.read",
-        "time_tracking.read",
-        "reports.read",
-        "references.read", "references.write",
-        "archive.read", "archive.write",
-        "achievements.read", "calendar.read", "ai.read",
-    }),
-    "engineer": frozenset({
-        "dashboard.read", "analytics.read",
-        "projects.read",
-        "documents.read", "documents.write",
-        "workflow.read", "workflow.approve",
-        "remarks.read", "remarks.write",
-        "tasks.read", "tasks.write",
-        "time_tracking.read", "time_tracking.write",
-        "references.read", "archive.read",
-        "achievements.read", "calendar.read", "ai.read",
-    }),
-    "designer": frozenset({
-        "dashboard.read",
-        "projects.read",
-        "documents.read", "documents.write",
-        "workflow.read", "workflow.approve",
-        "remarks.read", "remarks.write",
-        "tasks.read", "tasks.write",
-        "time_tracking.read", "time_tracking.write",
-        "references.read", "archive.read",
-        "achievements.read", "calendar.read", "ai.read",
-    }),
-    "pto": frozenset({
-        "dashboard.read", "analytics.read",
-        "srm.read",
-        "projects.read",
-        "documents.read", "documents.write",
-        "workflow.read",
-        "remarks.read", "remarks.write",
-        "tasks.read", "tasks.write",
-        "production.read", "production.write",
-        "time_tracking.read", "time_tracking.write",
-        "reports.read",
-        "references.read", "archive.read",
-        "achievements.read", "calendar.read", "ai.read",
-    }),
-    "mto": frozenset({
-        "dashboard.read", "analytics.read",
-        "tenders.read", "finance.read",
-        "srm.read", "srm.write",
-        "srm.directories.write", "srm.requests.write",
-        "srm.contracts.write", "srm.orders.write", "srm.invoices.write",
-        "logistics.read",
-        "projects.read",
-        "documents.read",
-        "ai.read",
-        "time_tracking.read", "time_tracking.write",
-        "reports.read",
-        "references.read",
-        "achievements.read", "calendar.read",
-    }),
-    "logistics": frozenset({
-        "dashboard.read", "analytics.read",
-        "srm.read",
-        "srm.orders.write",
-        "logistics.read", "logistics.write",
-        "tasks.read",
-        "time_tracking.read", "time_tracking.write",
-        "reports.read",
-        "achievements.read", "calendar.read",
-    }),
-    "storekeeper": frozenset({
-        "dashboard.read",
-        "srm.read", "srm.write",
-        "srm.receipt.write",
-        "documents.read",
-        "tasks.read",
-        "time_tracking.read", "time_tracking.write",
-        "achievements.read", "calendar.read",
-    }),
-    "installer": frozenset({
-        "dashboard.read",
-        "documents.read", "documents.scoped",
-        "workflow.read",
-        "remarks.read", "remarks.write",
-        "tasks.read", "tasks.write",
-        "time_tracking.read", "time_tracking.write",
-        "achievements.read", "calendar.read",
-    }),
+    "director": frozenset(
+        {
+            "dashboard.read",
+            "analytics.read",
+            "tenders.read",
+            "finance.read",
+            "srm.read",
+            "logistics.read",
+            "projects.read",
+            "projects.write",
+            "documents.read",
+            "workflow.read",
+            "remarks.read",
+            "tasks.read",
+            "production.read",
+            "time_tracking.read",
+            "reports.read",
+            "reports.write",
+            "references.read",
+            "archive.read",
+            "achievements.read",
+            "calendar.read",
+            "ai.read",
+        }
+    ),
+    "gip": frozenset(
+        {
+            "dashboard.read",
+            "analytics.read",
+            "tenders.read",
+            "srm.read",
+            "projects.read",
+            "projects.write",
+            "documents.read",
+            "documents.write",
+            "workflow.read",
+            "workflow.run",
+            "workflow.approve",
+            "remarks.read",
+            "remarks.write",
+            "tasks.read",
+            "tasks.write",
+            "production.read",
+            "time_tracking.read",
+            "reports.read",
+            "references.read",
+            "references.write",
+            "archive.read",
+            "achievements.read",
+            "calendar.read",
+            "ai.read",
+        }
+    ),
+    "doc_controller": frozenset(
+        {
+            "dashboard.read",
+            "analytics.read",
+            "projects.read",
+            "documents.read",
+            "documents.write",
+            "workflow.read",
+            "workflow.run",
+            "remarks.read",
+            "remarks.write",
+            "tasks.read",
+            "time_tracking.read",
+            "reports.read",
+            "references.read",
+            "references.write",
+            "archive.read",
+            "archive.write",
+            "achievements.read",
+            "calendar.read",
+            "ai.read",
+        }
+    ),
+    "engineer": frozenset(
+        {
+            "dashboard.read",
+            "analytics.read",
+            "projects.read",
+            "documents.read",
+            "documents.write",
+            "workflow.read",
+            "workflow.approve",
+            "remarks.read",
+            "remarks.write",
+            "tasks.read",
+            "tasks.write",
+            "time_tracking.read",
+            "time_tracking.write",
+            "references.read",
+            "archive.read",
+            "achievements.read",
+            "calendar.read",
+            "ai.read",
+        }
+    ),
+    "designer": frozenset(
+        {
+            "dashboard.read",
+            "projects.read",
+            "documents.read",
+            "documents.write",
+            "workflow.read",
+            "workflow.approve",
+            "remarks.read",
+            "remarks.write",
+            "tasks.read",
+            "tasks.write",
+            "time_tracking.read",
+            "time_tracking.write",
+            "references.read",
+            "archive.read",
+            "achievements.read",
+            "calendar.read",
+            "ai.read",
+        }
+    ),
+    "pto": frozenset(
+        {
+            "dashboard.read",
+            "analytics.read",
+            "srm.read",
+            "projects.read",
+            "documents.read",
+            "documents.write",
+            "workflow.read",
+            "remarks.read",
+            "remarks.write",
+            "tasks.read",
+            "tasks.write",
+            "production.read",
+            "production.write",
+            "time_tracking.read",
+            "time_tracking.write",
+            "reports.read",
+            "references.read",
+            "archive.read",
+            "achievements.read",
+            "calendar.read",
+            "ai.read",
+        }
+    ),
+    "mto": frozenset(
+        {
+            "dashboard.read",
+            "analytics.read",
+            "tenders.read",
+            "finance.read",
+            "srm.read",
+            "srm.write",
+            "srm.directories.write",
+            "srm.requests.write",
+            "srm.contracts.write",
+            "srm.orders.write",
+            "srm.invoices.write",
+            "logistics.read",
+            "projects.read",
+            "documents.read",
+            "ai.read",
+            "time_tracking.read",
+            "time_tracking.write",
+            "reports.read",
+            "references.read",
+            "achievements.read",
+            "calendar.read",
+        }
+    ),
+    "logistics": frozenset(
+        {
+            "dashboard.read",
+            "analytics.read",
+            "srm.read",
+            "srm.orders.write",
+            "logistics.read",
+            "logistics.write",
+            "tasks.read",
+            "time_tracking.read",
+            "time_tracking.write",
+            "reports.read",
+            "achievements.read",
+            "calendar.read",
+        }
+    ),
+    "storekeeper": frozenset(
+        {
+            "dashboard.read",
+            "srm.read",
+            "srm.write",
+            "srm.receipt.write",
+            "documents.read",
+            "tasks.read",
+            "time_tracking.read",
+            "time_tracking.write",
+            "achievements.read",
+            "calendar.read",
+        }
+    ),
+    "installer": frozenset(
+        {
+            "dashboard.read",
+            "documents.read",
+            "documents.scoped",
+            "workflow.read",
+            "remarks.read",
+            "remarks.write",
+            "tasks.read",
+            "tasks.write",
+            "time_tracking.read",
+            "time_tracking.write",
+            "achievements.read",
+            "calendar.read",
+        }
+    ),
 }
 
 # Обратная совместимость: устаревшие роли, которым раньше был открыт
@@ -180,6 +277,7 @@ def require_permission(permission: str):
 
     Администратор (admin/superuser) проходит всегда.
     """
+
     async def checker(
         current_user: User = Depends(get_current_active_user),
     ) -> User:
@@ -195,16 +293,18 @@ def require_permission(permission: str):
 
 # ---------- Финансовые поля (скрытие для ролей без finance.read) ----------
 
-FINANCE_FIELD_NAMES: FrozenSet[str] = frozenset({
-    "nmc",            # тендеры: НМЦ
-    "our_price",      # тендеры: наша цена
-    "margin_pct",     # тендеры: маржа
-    "calculated_cost",# тендеры: расчётная стоимость
-    "active_sum",     # сводка портфеля
-    "won_sum",        # сводка портфеля
-    "sum_nmc",        # воронка по стадиям
-    "amount",         # SRM: суммы заявок/заказов/контрактов/счетов
-})
+FINANCE_FIELD_NAMES: FrozenSet[str] = frozenset(
+    {
+        "nmc",  # тендеры: НМЦ
+        "our_price",  # тендеры: наша цена
+        "margin_pct",  # тендеры: маржа
+        "calculated_cost",  # тендеры: расчётная стоимость
+        "active_sum",  # сводка портфеля
+        "won_sum",  # сводка портфеля
+        "sum_nmc",  # воронка по стадиям
+        "amount",  # SRM: суммы заявок/заказов/контрактов/счетов
+    }
+)
 
 
 def strip_finance_fields(payload):
@@ -230,13 +330,16 @@ def redact_finance(payload, response_model, user: User):
     single = not isinstance(payload, list)
     items = [payload] if single else list(payload)
     redacted = [
-        response_model(**strip_finance_fields(response_model.model_validate(item).model_dump()))
+        response_model(
+            **strip_finance_fields(response_model.model_validate(item).model_dump())
+        )
         for item in items
     ]
     return redacted[0] if single else redacted
 
 
 # ---------- Объектный уровень (этап 3) ----------
+
 
 def needs_document_scope(user: User) -> bool:
     """Роли с объектным ограничением: видят документы только своей привязки.
@@ -252,9 +355,14 @@ def needs_document_scope(user: User) -> bool:
 # Статусы заказа, которые относятся к приёмке на складе/объекте.
 # Кладовщик (srm.receipt.write) может переводить заказ только в эти статусы,
 # не изменяя остальных полей.
-RECEIPT_STATUSES: FrozenSet[str] = frozenset({
-    "delivered", "inspection", "accepted", "rejected",
-})
+RECEIPT_STATUSES: FrozenSet[str] = frozenset(
+    {
+        "delivered",
+        "inspection",
+        "accepted",
+        "rejected",
+    }
+)
 
 
 def can_write_receipt(user: User, update_fields: set) -> bool:

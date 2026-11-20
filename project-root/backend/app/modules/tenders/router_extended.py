@@ -8,21 +8,22 @@ Provides:
 - Document checklist and status
 - Procurement / delivery status
 """
-from typing import Optional, List, Dict, Any
+
 from datetime import datetime, timedelta
+from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, or_
 
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
-from app.modules.tenders.models import Tender
+from app.modules.documents.models import Document
+from app.modules.operations.models import Operation, WorkCenter
 from app.modules.projects.models import Project
 from app.modules.tasks.models import Task
-from app.modules.documents.models import Document
-from app.modules.operations.models import WorkCenter, Operation
+from app.modules.tenders.models import Tender
 from app.modules.workflow.models import WorkflowInstance, WorkflowStep
 
 router = APIRouter(tags=["tenders-extended"])
@@ -31,6 +32,7 @@ router = APIRouter(tags=["tenders-extended"])
 # ───────────────────────────────────────────────
 # Helpers
 # ───────────────────────────────────────────────
+
 
 async def _get_tender_or_404(db: AsyncSession, tender_id: int) -> Tender:
     result = await db.execute(select(Tender).where(Tender.id == tender_id))
@@ -44,6 +46,7 @@ async def _get_tender_or_404(db: AsyncSession, tender_id: int) -> Tender:
 # 1. Tender Detail — full context
 # ───────────────────────────────────────────────
 
+
 @router.get("/{tender_id}/detail", response_model=dict)
 async def get_tender_detail(
     tender_id: int,
@@ -56,7 +59,9 @@ async def get_tender_detail(
     # Linked project
     project = None
     if tender.project_id:
-        proj_result = await db.execute(select(Project).where(Project.id == tender.project_id))
+        proj_result = await db.execute(
+            select(Project).where(Project.id == tender.project_id)
+        )
         p = proj_result.scalar_one_or_none()
         if p:
             project = {
@@ -73,7 +78,9 @@ async def get_tender_detail(
     tasks = []
     if tender.project_id:
         tasks_result = await db.execute(
-            select(Task).where(Task.project_id == tender.project_id).order_by(Task.due_date)
+            select(Task)
+            .where(Task.project_id == tender.project_id)
+            .order_by(Task.due_date)
         )
         tasks = tasks_result.scalars().all()
     # Also search for tasks with tender_id in task_data (JSON)
@@ -82,7 +89,11 @@ async def get_tender_detail(
         all_tasks_result = await db.execute(select(Task))
         all_tasks = all_tasks_result.scalars().all()
         for t in all_tasks:
-            if t.task_data and isinstance(t.task_data, dict) and t.task_data.get("tender_id") == tender_id:
+            if (
+                t.task_data
+                and isinstance(t.task_data, dict)
+                and t.task_data.get("tender_id") == tender_id
+            ):
                 if t not in tasks:
                     tasks.append(t)
     except Exception:
@@ -92,7 +103,8 @@ async def get_tender_detail(
     documents = []
     if tender.project_id:
         doc_result = await db.execute(
-            select(Document).where(Document.project_id == tender.project_id)
+            select(Document)
+            .where(Document.project_id == tender.project_id)
             .order_by(Document.created_at.desc())
         )
         docs = doc_result.scalars().all()
@@ -113,30 +125,35 @@ async def get_tender_detail(
     workflows = []
     if tender.project_id:
         wf_result = await db.execute(
-            select(WorkflowInstance).where(WorkflowInstance.project_id == tender.project_id)
+            select(WorkflowInstance).where(
+                WorkflowInstance.project_id == tender.project_id
+            )
         )
         wf_list = wf_result.scalars().all()
         for wf in wf_list:
             steps_result = await db.execute(
-                select(WorkflowStep).where(WorkflowStep.instance_id == wf.id)
+                select(WorkflowStep)
+                .where(WorkflowStep.instance_id == wf.id)
                 .order_by(WorkflowStep.order_index)
             )
             steps = steps_result.scalars().all()
-            workflows.append({
-                "id": wf.id,
-                "status": wf.status.value,
-                "document_name": wf.document_name,
-                "steps": [
-                    {
-                        "id": s.id,
-                        "name": s.step_name,
-                        "status": s.status.value,
-                        "role": s.role,
-                        "order": s.order_index,
-                    }
-                    for s in steps
-                ],
-            })
+            workflows.append(
+                {
+                    "id": wf.id,
+                    "status": wf.status.value,
+                    "document_name": wf.document_name,
+                    "steps": [
+                        {
+                            "id": s.id,
+                            "name": s.step_name,
+                            "status": s.status.value,
+                            "role": s.role,
+                            "order": s.order_index,
+                        }
+                        for s in steps
+                    ],
+                }
+            )
 
     return {
         "tender": {
@@ -157,7 +174,9 @@ async def get_tender_detail(
             "platform": tender.platform,
             "region": tender.region,
             "deadline": tender.deadline.isoformat() if tender.deadline else None,
-            "auction_end_time": tender.auction_end_time.isoformat() if tender.auction_end_time else None,
+            "auction_end_time": tender.auction_end_time.isoformat()
+            if tender.auction_end_time
+            else None,
             "calculated_hours": tender.calculated_hours,
             "calculated_cost": tender.calculated_cost,
             "team_size": tender.team_size,
@@ -195,6 +214,7 @@ def _estimate_project_progress(db: AsyncSession, project_id: int) -> int:
 # 2. Team Availability — who is free and when
 # ───────────────────────────────────────────────
 
+
 @router.get("/{tender_id}/team-availability", response_model=dict)
 async def get_team_availability(
     tender_id: int,
@@ -202,7 +222,7 @@ async def get_team_availability(
     current_user: User = Depends(get_current_active_user),
 ):
     """Analyze team availability for tender workload.
-    
+
     Returns: all users with their current load, availability window,
     and recommendation for tender team assignment.
     """
@@ -210,7 +230,7 @@ async def get_team_availability(
 
     # Get all active users
     users_result = await db.execute(
-        select(User).where(User.is_active == True).order_by(User.role, User.full_name)
+        select(User).where(User.is_active is True).order_by(User.role, User.full_name)
     )
     all_users = users_result.scalars().all()
 
@@ -218,12 +238,14 @@ async def get_team_availability(
     user_loads = []
     for user in all_users:
         tasks_result = await db.execute(
-            select(Task).where(
+            select(Task)
+            .where(
                 and_(
                     Task.assignee_id == user.id,
-                    Task.status.in_(["in_progress", "pending", "on_hold"])
+                    Task.status.in_(["in_progress", "pending", "on_hold"]),
                 )
-            ).order_by(Task.due_date)
+            )
+            .order_by(Task.due_date)
         )
         user_tasks = tasks_result.scalars().all()
 
@@ -232,28 +254,31 @@ async def get_team_availability(
 
         # Find earliest availability date
         latest_due = max(
-            (t.due_date for t in user_tasks if t.due_date),
-            default=datetime.utcnow()
+            (t.due_date for t in user_tasks if t.due_date), default=datetime.utcnow()
         )
         available_from = latest_due + timedelta(days=1)
 
         # Load classification
         capacity = 160  # hours per month
         load_pct = min(100, round(total_hours / capacity * 100))
-        availability = "free" if load_pct < 30 else "partial" if load_pct < 80 else "busy"
+        availability = (
+            "free" if load_pct < 30 else "partial" if load_pct < 80 else "busy"
+        )
 
-        user_loads.append({
-            "id": user.id,
-            "full_name": user.full_name or user.username,
-            "role": user.role,
-            "department": _role_to_dept(user.role),
-            "load_pct": load_pct,
-            "availability": availability,
-            "active_tasks": active_count,
-            "total_hours_assigned": total_hours,
-            "available_from": available_from.isoformat(),
-            "skills": user.skills if hasattr(user, "skills") else [],
-        })
+        user_loads.append(
+            {
+                "id": user.id,
+                "full_name": user.full_name or user.username,
+                "role": user.role,
+                "department": _role_to_dept(user.role),
+                "load_pct": load_pct,
+                "availability": availability,
+                "active_tasks": active_count,
+                "total_hours_assigned": total_hours,
+                "available_from": available_from.isoformat(),
+                "skills": user.skills if hasattr(user, "skills") else [],
+            }
+        )
 
     # Recommended team based on tender requirements
     recommended = []
@@ -261,11 +286,13 @@ async def get_team_availability(
         for role, count in tender.team_composition.items():
             candidates = [u for u in user_loads if _match_role(u["role"], role)]
             candidates.sort(key=lambda x: x["load_pct"])
-            recommended.append({
-                "role": role,
-                "needed": count,
-                "candidates": candidates[:3],  # top 3 by load
-            })
+            recommended.append(
+                {
+                    "role": role,
+                    "needed": count,
+                    "candidates": candidates[:3],  # top 3 by load
+                }
+            )
 
     return {
         "tender_id": tender_id,
@@ -308,6 +335,7 @@ def _match_role(user_role: str, needed_role: str) -> bool:
 # 3. Production Capacity — work centers load
 # ───────────────────────────────────────────────
 
+
 @router.get("/{tender_id}/production-capacity", response_model=dict)
 async def get_production_capacity(
     tender_id: int,
@@ -318,7 +346,7 @@ async def get_production_capacity(
     tender = await _get_tender_or_404(db, tender_id)
 
     # Get all work centers
-    wc_result = await db.execute(select(WorkCenter).where(WorkCenter.is_active == True))
+    wc_result = await db.execute(select(WorkCenter).where(WorkCenter.is_active is True))
     work_centers = wc_result.scalars().all()
 
     wc_data = []
@@ -328,7 +356,7 @@ async def get_production_capacity(
             select(Operation).where(
                 and_(
                     Operation.work_center_id == wc.id,
-                    Operation.status.in_(["not_started", "in_progress", "on_hold"])
+                    Operation.status.in_(["not_started", "in_progress", "on_hold"]),
                 )
             )
         )
@@ -340,20 +368,24 @@ async def get_production_capacity(
 
         # Capacity: assume 160h per month per work center (1 unit)
         capacity = 160
-        utilization = min(100, round((total_planned / capacity) * 100)) if capacity > 0 else 0
+        utilization = (
+            min(100, round((total_planned / capacity) * 100)) if capacity > 0 else 0
+        )
 
-        wc_data.append({
-            "id": wc.id,
-            "code": wc.code,
-            "name": wc.name,
-            "type": wc.type,
-            "utilization_pct": utilization,
-            "active_operations": active_count,
-            "planned_hours": total_planned,
-            "actual_hours": total_actual,
-            "capacity_hours": capacity,
-            "manager": wc.manager.full_name if wc.manager else None,
-        })
+        wc_data.append(
+            {
+                "id": wc.id,
+                "code": wc.code,
+                "name": wc.name,
+                "type": wc.type,
+                "utilization_pct": utilization,
+                "active_operations": active_count,
+                "planned_hours": total_planned,
+                "actual_hours": total_actual,
+                "capacity_hours": capacity,
+                "manager": wc.manager.full_name if wc.manager else None,
+            }
+        )
 
     # Estimate tender impact
     tender_hours = tender.calculated_hours or 0
@@ -371,7 +403,11 @@ async def get_production_capacity(
             "total_utilized_hours": total_utilized,
             "remaining_hours": remaining,
             "tender_impact_pct": impact_pct,
-            "risk": "high" if impact_pct > 80 else "medium" if impact_pct > 50 else "low",
+            "risk": "high"
+            if impact_pct > 80
+            else "medium"
+            if impact_pct > 50
+            else "low",
         },
     }
 
@@ -382,33 +418,118 @@ async def get_production_capacity(
 
 DOCUMENT_CHECKLIST: Dict[str, List[Dict[str, Any]]] = {
     "KM": [
-        {"code": "KM-01", "name": "Сборочный чертёж", "required": True, "category": "drawing"},
-        {"code": "KM-02", "name": "Деталировка", "required": True, "category": "drawing"},
+        {
+            "code": "KM-01",
+            "name": "Сборочный чертёж",
+            "required": True,
+            "category": "drawing",
+        },
+        {
+            "code": "KM-02",
+            "name": "Деталировка",
+            "required": True,
+            "category": "drawing",
+        },
         {"code": "KM-03", "name": "Спецификация", "required": True, "category": "spec"},
-        {"code": "KM-04", "name": "Ведомость расхода стали", "required": True, "category": "calc"},
-        {"code": "KM-05", "name": "Расчётная записка", "required": True, "category": "calc"},
-        {"code": "KM-06", "name": "Эскизный проект", "required": False, "category": "drawing"},
+        {
+            "code": "KM-04",
+            "name": "Ведомость расхода стали",
+            "required": True,
+            "category": "calc",
+        },
+        {
+            "code": "KM-05",
+            "name": "Расчётная записка",
+            "required": True,
+            "category": "calc",
+        },
+        {
+            "code": "KM-06",
+            "name": "Эскизный проект",
+            "required": False,
+            "category": "drawing",
+        },
     ],
     "PD": [
-        {"code": "PD-01", "name": "Пояснительная записка", "required": True, "category": "text"},
-        {"code": "PD-02", "name": "Схема планировочная", "required": True, "category": "drawing"},
-        {"code": "PD-03", "name": "Чертежи архитектурных решений", "required": True, "category": "drawing"},
-        {"code": "PD-04", "name": "Спецификация оборудования", "required": True, "category": "spec"},
+        {
+            "code": "PD-01",
+            "name": "Пояснительная записка",
+            "required": True,
+            "category": "text",
+        },
+        {
+            "code": "PD-02",
+            "name": "Схема планировочная",
+            "required": True,
+            "category": "drawing",
+        },
+        {
+            "code": "PD-03",
+            "name": "Чертежи архитектурных решений",
+            "required": True,
+            "category": "drawing",
+        },
+        {
+            "code": "PD-04",
+            "name": "Спецификация оборудования",
+            "required": True,
+            "category": "spec",
+        },
         {"code": "PD-05", "name": "Смета", "required": False, "category": "calc"},
     ],
     "AK": [
-        {"code": "AK-01", "name": "Чертежи армирования", "required": True, "category": "drawing"},
-        {"code": "AK-02", "name": "Ведомость арматуры", "required": True, "category": "spec"},
-        {"code": "AK-03", "name": "Карта гибки", "required": True, "category": "drawing"},
+        {
+            "code": "AK-01",
+            "name": "Чертежи армирования",
+            "required": True,
+            "category": "drawing",
+        },
+        {
+            "code": "AK-02",
+            "name": "Ведомость арматуры",
+            "required": True,
+            "category": "spec",
+        },
+        {
+            "code": "AK-03",
+            "name": "Карта гибки",
+            "required": True,
+            "category": "drawing",
+        },
     ],
     "montazh": [
-        {"code": "MO-01", "name": "Монтажный чертёж", "required": True, "category": "drawing"},
-        {"code": "MO-02", "name": "Технологическая карта", "required": True, "category": "text"},
-        {"code": "MO-03", "name": "Схема строповки", "required": True, "category": "drawing"},
+        {
+            "code": "MO-01",
+            "name": "Монтажный чертёж",
+            "required": True,
+            "category": "drawing",
+        },
+        {
+            "code": "MO-02",
+            "name": "Технологическая карта",
+            "required": True,
+            "category": "text",
+        },
+        {
+            "code": "MO-03",
+            "name": "Схема строповки",
+            "required": True,
+            "category": "drawing",
+        },
     ],
     "smety": [
-        {"code": "SM-01", "name": "Смета на проектные работы", "required": True, "category": "calc"},
-        {"code": "SM-02", "name": "Смета на изыскания", "required": False, "category": "calc"},
+        {
+            "code": "SM-01",
+            "name": "Смета на проектные работы",
+            "required": True,
+            "category": "calc",
+        },
+        {
+            "code": "SM-02",
+            "name": "Смета на изыскания",
+            "required": False,
+            "category": "calc",
+        },
     ],
 }
 
@@ -445,13 +566,16 @@ async def get_document_checklist(
                 "crs_code": d.crs_code,
             }
             for d in existing_docs
-            if item["category"] in (d.doc_type or "") or item["code"] in (d.crs_code or "")
+            if item["category"] in (d.doc_type or "")
+            or item["code"] in (d.crs_code or "")
         ]
-        items.append({
-            **item,
-            "status": "done" if matched else "pending",
-            "documents": matched,
-        })
+        items.append(
+            {
+                **item,
+                "status": "done" if matched else "pending",
+                "documents": matched,
+            }
+        )
 
     completed = sum(1 for i in items if i["status"] == "done" and i["required"])
     required = sum(1 for i in items if i["required"])
@@ -474,6 +598,7 @@ async def get_document_checklist(
 # 5. Procurement Status — deliveries and inventory
 # ───────────────────────────────────────────────
 
+
 @router.get("/{tender_id}/procurement-status", response_model=dict)
 async def get_procurement_status(
     tender_id: int,
@@ -495,19 +620,27 @@ async def get_procurement_status(
         from app.modules.srm.models import PurchaseOrder, PurchaseRequest
 
         orders = (
-            await db.execute(
-                select(PurchaseOrder).where(
-                    PurchaseOrder.project_id == tender.project_id
+            (
+                await db.execute(
+                    select(PurchaseOrder).where(
+                        PurchaseOrder.project_id == tender.project_id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         requests = (
-            await db.execute(
-                select(PurchaseRequest).where(
-                    PurchaseRequest.project_id == tender.project_id
+            (
+                await db.execute(
+                    select(PurchaseRequest).where(
+                        PurchaseRequest.project_id == tender.project_id
+                    )
                 )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
 
         if orders or requests:
             source = "srm"
@@ -528,17 +661,22 @@ async def get_procurement_status(
                 "completed": "delivered",
             }
             for po in orders:
-                materials.append({
-                    "id": f"po-{po.id}",
-                    "name": f"Заказ {po.number}" + (f" — {po.supplier_name}" if po.supplier_name else ""),
-                    "unit": "заказ",
-                    "quantity": 1,
-                    "status": po_status_map.get(po.status, "pending"),
-                    "estimated_cost": float(po.amount or 0),
-                    "supplier": po.supplier_name,
-                    "delivery_date": po.delivery_date.date().isoformat() if po.delivery_date else None,
-                    "warehouse_location": None,
-                })
+                materials.append(
+                    {
+                        "id": f"po-{po.id}",
+                        "name": f"Заказ {po.number}"
+                        + (f" — {po.supplier_name}" if po.supplier_name else ""),
+                        "unit": "заказ",
+                        "quantity": 1,
+                        "status": po_status_map.get(po.status, "pending"),
+                        "estimated_cost": float(po.amount or 0),
+                        "supplier": po.supplier_name,
+                        "delivery_date": po.delivery_date.date().isoformat()
+                        if po.delivery_date
+                        else None,
+                        "warehouse_location": None,
+                    }
+                )
 
             # Заявки на закупку, по которым ещё нет заказа
             pr_status_map = {
@@ -555,17 +693,21 @@ async def get_procurement_status(
                 "completed": "delivered",
             }
             for pr in requests:
-                materials.append({
-                    "id": f"pr-{pr.id}",
-                    "name": f"Заявка {pr.number or pr.id}: {pr.title}",
-                    "unit": "заявка",
-                    "quantity": 1,
-                    "status": pr_status_map.get(pr.status, "pending"),
-                    "estimated_cost": float(pr.amount or 0),
-                    "supplier": None,
-                    "delivery_date": pr.deadline.date().isoformat() if pr.deadline else None,
-                    "warehouse_location": None,
-                })
+                materials.append(
+                    {
+                        "id": f"pr-{pr.id}",
+                        "name": f"Заявка {pr.number or pr.id}: {pr.title}",
+                        "unit": "заявка",
+                        "quantity": 1,
+                        "status": pr_status_map.get(pr.status, "pending"),
+                        "estimated_cost": float(pr.amount or 0),
+                        "supplier": None,
+                        "delivery_date": pr.deadline.date().isoformat()
+                        if pr.deadline
+                        else None,
+                        "warehouse_location": None,
+                    }
+                )
 
     if not materials:
         materials = _estimate_materials(tender.project_type or "KM", tender.volume or 0)
@@ -577,7 +719,9 @@ async def get_procurement_status(
         "materials": materials,
         "summary": {
             "total_items": len(materials),
-            "ordered": sum(1 for m in materials if m["status"] in ["ordered", "delivered"]),
+            "ordered": sum(
+                1 for m in materials if m["status"] in ["ordered", "delivered"]
+            ),
             "delivered": sum(1 for m in materials if m["status"] == "delivered"),
             "total_cost": sum(m["estimated_cost"] for m in materials),
         },
@@ -692,6 +836,7 @@ def _estimate_materials(project_type: str, volume: float) -> List[Dict[str, Any]
 # 6. Reference Library — similar past tenders
 # ───────────────────────────────────────────────
 
+
 @router.get("/{tender_id}/references", response_model=dict)
 async def get_reference_tenders(
     tender_id: int,
@@ -703,45 +848,52 @@ async def get_reference_tenders(
 
     # Find tenders with same project type and similar volume
     result = await db.execute(
-        select(Tender).where(
+        select(Tender)
+        .where(
             and_(
                 Tender.id != tender_id,
                 Tender.project_type == tender.project_type,
                 Tender.stage.in_(["won", "contract"]),
             )
-        ).order_by(Tender.created_at.desc())
+        )
+        .order_by(Tender.created_at.desc())
     )
     similar = result.scalars().all()
 
     # Filter by volume similarity (±50%)
     if tender.volume:
-        similar = [t for t in similar if t.volume and 0.5 <= t.volume / tender.volume <= 1.5]
+        similar = [
+            t for t in similar if t.volume and 0.5 <= t.volume / tender.volume <= 1.5
+        ]
 
     references = []
     for t in similar[:10]:  # top 10
-        references.append({
-            "id": t.id,
-            "name": t.name,
-            "customer_name": t.customer_name,
-            "volume": t.volume,
-            "volume_unit": t.volume_unit,
-            "nmc": t.nmc,
-            "our_price": t.our_price,
-            "margin_pct": t.margin_pct,
-            "calculated_hours": t.calculated_hours,
-            "team_size": t.team_size,
-            "team_composition": t.team_composition,
-            "duration_months": t.duration_months,
-            "stage": t.stage,
-            "created_at": t.created_at.isoformat() if t.created_at else None,
-            "similarity_score": _calc_similarity(tender, t),
-        })
+        references.append(
+            {
+                "id": t.id,
+                "name": t.name,
+                "customer_name": t.customer_name,
+                "volume": t.volume,
+                "volume_unit": t.volume_unit,
+                "nmc": t.nmc,
+                "our_price": t.our_price,
+                "margin_pct": t.margin_pct,
+                "calculated_hours": t.calculated_hours,
+                "team_size": t.team_size,
+                "team_composition": t.team_composition,
+                "duration_months": t.duration_months,
+                "stage": t.stage,
+                "created_at": t.created_at.isoformat() if t.created_at else None,
+                "similarity_score": _calc_similarity(tender, t),
+            }
+        )
 
     # Sort by similarity score
     references.sort(key=lambda x: x["similarity_score"], reverse=True)
 
     # Финансовые поля аналогов — только для ролей с finance.read (этап 4 P2)
     from app.core.permissions import has_permission as _has_perm
+
     show_finance = _has_perm(current_user, "finance.read")
     if not show_finance:
         for ref in references:
@@ -750,7 +902,11 @@ async def get_reference_tenders(
             ref["margin_pct"] = None
         avg_margin = 0
     else:
-        avg_margin = round(sum(r["margin_pct"] or 0 for r in references) / len(references), 1) if references else 0
+        avg_margin = (
+            round(sum(r["margin_pct"] or 0 for r in references) / len(references), 1)
+            if references
+            else 0
+        )
 
     return {
         "tender_id": tender_id,
@@ -758,8 +914,16 @@ async def get_reference_tenders(
         "references": references,
         "stats": {
             "avg_margin": avg_margin,
-            "avg_hours": round(sum(r["calculated_hours"] or 0 for r in references) / len(references), 0) if references else 0,
-            "avg_duration": round(sum(r["duration_months"] or 0 for r in references) / len(references), 1) if references else 0,
+            "avg_hours": round(
+                sum(r["calculated_hours"] or 0 for r in references) / len(references), 0
+            )
+            if references
+            else 0,
+            "avg_duration": round(
+                sum(r["duration_months"] or 0 for r in references) / len(references), 1
+            )
+            if references
+            else 0,
         },
     }
 

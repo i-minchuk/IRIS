@@ -1,4 +1,5 @@
 """Схемы карточек сотрудников (совместимы с фронтенд-типом EmployeeProfile)."""
+
 from datetime import date
 from typing import Optional
 

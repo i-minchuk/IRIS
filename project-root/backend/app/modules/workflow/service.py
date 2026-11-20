@@ -1,26 +1,42 @@
 """Workflow service - business logic for approval routing."""
-from typing import Optional, List, Dict, Any, Tuple
-from datetime import datetime, timedelta, timezone
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
-from sqlalchemy.exc import SQLAlchemyError
-import logging
 
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.modules.auth.models import User
 from app.modules.workflow.models import (
-    WorkflowTemplate, WorkflowInstance, WorkflowStep,
-    WorkflowStatus, WorkflowStepStatus, ApprovalType, AssignmentType,
-    WorkflowComment, WorkflowAuditLog
+    ApprovalType,
+    AssignmentType,
+    WorkflowAuditLog,
+    WorkflowComment,
+    WorkflowInstance,
+    WorkflowRoutingRule,
+    WorkflowSignature,
+    WorkflowStatus,
+    WorkflowStep,
+    WorkflowStepStatus,
+    WorkflowTemplate,
+    workflow_step_assignees,
+)
+from app.modules.workflow.notifications import (
+    notify_step_approved,
+    notify_step_delegated,
+    notify_step_rejected,
+    notify_workflow_started,
 )
 from app.modules.workflow.schemas import (
-    WorkflowTemplateCreate, WorkflowTemplateUpdate,
-    WorkflowInstanceCreate, ApprovalAction, RejectionAction, DelegationAction
-)
-from app.modules.auth.models import User
-from app.modules.workflow.notifications import (
-    notify_workflow_started,
-    notify_step_approved,
-    notify_step_rejected,
-    notify_step_delegated,
+    ApprovalAction,
+    DelegationAction,
+    RejectionAction,
+    SignAction,
+    WorkflowInstanceCreate,
+    WorkflowTemplateCreate,
+    WorkflowTemplateUpdate,
 )
 
 logger = logging.getLogger(__name__)
@@ -28,21 +44,25 @@ logger = logging.getLogger(__name__)
 
 class WorkflowServiceError(Exception):
     """Base exception for workflow service."""
+
     pass
 
 
 class WorkflowNotFoundError(WorkflowServiceError):
     """Workflow template not found."""
+
     pass
 
 
 class InstanceNotFoundError(WorkflowServiceError):
     """Workflow instance not found."""
+
     pass
 
 
 class StepNotFoundError(WorkflowServiceError):
     """Workflow step not found."""
+
     pass
 
 
@@ -55,9 +75,7 @@ class WorkflowService:
     # ==================== Template Methods ====================
 
     async def create_template(
-        self,
-        template_data: WorkflowTemplateCreate,
-        created_by: Optional[int] = None
+        self, template_data: WorkflowTemplateCreate, created_by: Optional[int] = None
     ) -> WorkflowTemplate:
         """Create a new workflow template."""
         try:
@@ -67,16 +85,16 @@ class WorkflowService:
                 description=template_data.description,
                 steps_schema=[s.model_dump() for s in template_data.steps_schema],
                 is_default=template_data.is_default,
-                created_by=created_by
+                created_by=created_by,
             )
-            
+
             self.db.add(template)
             await self.db.commit()
             await self.db.refresh(template)
-            
+
             logger.info(f"Workflow template created: {template.id} ({template.code})")
             return template
-            
+
         except SQLAlchemyError as e:
             await self.db.rollback()
             logger.error(f"Error creating workflow template: {e}")
@@ -97,44 +115,41 @@ class WorkflowService:
         return result.scalar_one_or_none()
 
     async def get_templates(
-        self,
-        active_only: bool = True,
-        page: int = 1,
-        page_size: int = 20
+        self, active_only: bool = True, page: int = 1, page_size: int = 20
     ) -> Tuple[List[WorkflowTemplate], int]:
         """Get all workflow templates with pagination."""
         query = select(WorkflowTemplate)
-        
+
         if active_only:
-            query = query.where(WorkflowTemplate.is_active == True)
-        
+            query = query.where(WorkflowTemplate.is_active is True)
+
         query = query.order_by(WorkflowTemplate.created_at.desc())
-        
-        total_result = await self.db.execute(select(func.count()).select_from(query.subquery()))
+
+        total_result = await self.db.execute(
+            select(func.count()).select_from(query.subquery())
+        )
         total = total_result.scalar() or 0
-        
+
         query = query.offset((page - 1) * page_size).limit(page_size)
         result = await self.db.execute(query)
         templates = result.scalars().all()
-        
+
         return list(templates), total
 
     async def update_template(
-        self,
-        template_id: int,
-        update_data: WorkflowTemplateUpdate
+        self, template_id: int, update_data: WorkflowTemplateUpdate
     ) -> Optional[WorkflowTemplate]:
         """Update workflow template."""
         template = await self.get_template(template_id)
         if not template:
             return None
-        
+
         update_dict = update_data.model_dump(exclude_unset=True)
         for key, value in update_dict.items():
             setattr(template, key, value)
-        
+
         template.updated_at = datetime.now(timezone.utc)
-        
+
         try:
             await self.db.commit()
             await self.db.refresh(template)
@@ -149,7 +164,7 @@ class WorkflowService:
         template = await self.get_template(template_id)
         if not template:
             return False
-        
+
         template.is_active = False
         try:
             await self.db.commit()
@@ -161,14 +176,14 @@ class WorkflowService:
     # ==================== Instance Methods ====================
 
     async def create_instance(
-        self,
-        instance_data: WorkflowInstanceCreate,
-        started_by: Optional[int] = None
+        self, instance_data: WorkflowInstanceCreate, started_by: Optional[int] = None
     ) -> WorkflowInstance:
         """Create and start a new workflow instance from template."""
         template = await self.get_template(instance_data.template_id)
         if not template:
-            raise WorkflowNotFoundError(f"Template {instance_data.template_id} not found")
+            raise WorkflowNotFoundError(
+                f"Template {instance_data.template_id} not found"
+            )
 
         # Защита от двух одновременно запущенных маршрутов на один документ
         if instance_data.document_id is not None:
@@ -195,12 +210,12 @@ class WorkflowService:
             launch_comment=instance_data.launch_comment,
             started_by=started_by,
             status=WorkflowStatus.RUNNING,
-            started_at=datetime.now(timezone.utc)
+            started_at=datetime.now(timezone.utc),
         )
-        
+
         self.db.add(instance)
         await self.db.flush()  # Get instance ID
-        
+
         # Create steps from template schema
         steps_data = template.steps_schema or []
         first_step = None
@@ -208,25 +223,29 @@ class WorkflowService:
         for idx, step_schema in enumerate(steps_data):
             step = WorkflowStep(
                 instance_id=instance.id,
-                step_key=step_schema.get('id', f'step_{idx}'),
-                step_name=step_schema.get('name', f'Шаг {idx + 1}'),
-                role=step_schema.get('role'),
-                assignment_type=AssignmentType(step_schema.get('assignment_type', 'sequential')),
-                approval_type=ApprovalType(step_schema.get('approval_type', 'approve')),
-                deadline_hours=step_schema.get('deadline_hours'),
+                step_key=step_schema.get("id", f"step_{idx}"),
+                step_name=step_schema.get("name", f"Шаг {idx + 1}"),
+                role=step_schema.get("role"),
+                assignment_type=AssignmentType(
+                    step_schema.get("assignment_type", "sequential")
+                ),
+                approval_type=ApprovalType(step_schema.get("approval_type", "approve")),
+                deadline_hours=step_schema.get("deadline_hours"),
                 order_index=idx,
-                auto_transition=step_schema.get('auto_transition'),
+                auto_transition=step_schema.get("auto_transition"),
                 # Первый шаг активен сразу — иначе согласование встанет (approve требует in_progress)
-                status=WorkflowStepStatus.IN_PROGRESS if idx == 0 else WorkflowStepStatus.PENDING,
+                status=WorkflowStepStatus.IN_PROGRESS
+                if idx == 0
+                else WorkflowStepStatus.PENDING,
                 assigned_at=datetime.now(timezone.utc) if idx == 0 else None,
             )
 
             # Исполнители: явный список user_ids, иначе — все активные пользователи с ролью шага
-            user_ids = step_schema.get('user_ids') or []
-            if not user_ids and step_schema.get('role'):
+            user_ids = step_schema.get("user_ids") or []
+            if not user_ids and step_schema.get("role"):
                 role_result = await self.db.execute(
                     select(User).where(
-                        User.role == step_schema['role'],
+                        User.role == step_schema["role"],
                         User.is_active.is_(True),
                     )
                 )
@@ -245,27 +264,28 @@ class WorkflowService:
 
         if first_step:
             instance.current_step_id = first_step.id
-        
+
         try:
             await self.db.commit()
             await self.db.refresh(instance)
-            await self.db.refresh(instance, ['steps'])
-            
+            await self.db.refresh(instance, ["steps"])
+
             # Create audit log
             audit = WorkflowAuditLog(
                 instance_id=instance.id,
                 user_id=started_by,
-                action='started',
+                action="started",
                 old_status=None,
                 new_status=WorkflowStatus.RUNNING.value,
                 comment=instance_data.launch_comment,
-                timestamp=datetime.now(timezone.utc)
+                timestamp=datetime.now(timezone.utc),
             )
             self.db.add(audit)
             await self.db.commit()
-            
+
             # Notify assignees of first step
             from sqlalchemy import select as _select
+
             steps_result = await self.db.execute(
                 _select(WorkflowStep)
                 .where(WorkflowStep.instance_id == instance.id)
@@ -278,10 +298,10 @@ class WorkflowService:
                     await notify_workflow_started(self.db, instance, first_step)
                 except Exception as e:
                     logger.warning(f"Failed to send workflow start notification: {e}")
-            
+
             logger.info(f"Workflow instance created: {instance.id}")
             return instance
-            
+
         except SQLAlchemyError as e:
             await self.db.rollback()
             logger.error(f"Error creating instance: {e}")
@@ -297,7 +317,7 @@ class WorkflowService:
             )
         )
         instance = result.scalar_one_or_none()
-        
+
         if instance:
             # Load steps
             steps_result = await self.db.execute(
@@ -306,7 +326,7 @@ class WorkflowService:
                 .order_by(WorkflowStep.order_index)
             )
             instance.steps_list = steps_result.scalars().all()
-        
+
         return instance
 
     async def get_instances(
@@ -316,7 +336,7 @@ class WorkflowService:
         project_id: Optional[int] = None,
         assigned_to: Optional[int] = None,
         page: int = 1,
-        page_size: int = 20
+        page_size: int = 20,
     ) -> Tuple[List[WorkflowInstance], int]:
         """Get workflow instances with filters."""
         query = select(WorkflowInstance)
@@ -329,16 +349,25 @@ class WorkflowService:
             query = query.where(WorkflowInstance.project_id == project_id)
         if assigned_to:
             query = (
-                query.join(WorkflowStep, WorkflowInstance.id == WorkflowStep.instance_id)
-                .join(workflow_step_assignees, WorkflowStep.id == workflow_step_assignees.c.step_id)
+                query.join(
+                    WorkflowStep, WorkflowInstance.id == WorkflowStep.instance_id
+                )
+                .join(
+                    workflow_step_assignees,
+                    WorkflowStep.id == workflow_step_assignees.c.step_id,
+                )
                 .where(
-                    WorkflowStep.status.in_([WorkflowStepStatus.PENDING, WorkflowStepStatus.IN_PROGRESS]),
-                    workflow_step_assignees.c.user_id == assigned_to
+                    WorkflowStep.status.in_(
+                        [WorkflowStepStatus.PENDING, WorkflowStepStatus.IN_PROGRESS]
+                    ),
+                    workflow_step_assignees.c.user_id == assigned_to,
                 )
                 .distinct()
             )
 
-        total_result = await self.db.execute(select(func.count()).select_from(query.subquery()))
+        total_result = await self.db.execute(
+            select(func.count()).select_from(query.subquery())
+        )
         total = total_result.scalar() or 0
 
         query = query.order_by(WorkflowInstance.created_at.desc())
@@ -360,9 +389,7 @@ class WorkflowService:
         if not instance:
             return False
         if instance.status not in (WorkflowStatus.RUNNING, WorkflowStatus.PAUSED):
-            raise WorkflowServiceError(
-                "Маршрут уже завершён — отменить его нельзя"
-            )
+            raise WorkflowServiceError("Маршрут уже завершён — отменить его нельзя")
         if instance.started_by != user_id and not is_admin:
             raise WorkflowServiceError(
                 "Отменить маршрут может только его инициатор или администратор"
@@ -377,66 +404,67 @@ class WorkflowService:
             raise WorkflowServiceError(f"Failed to cancel instance: {e}")
 
     async def get_instances_by_document(
-        self,
-        document_id: int,
-        active_only: bool = True
+        self, document_id: int, active_only: bool = True
     ) -> List[WorkflowInstance]:
         """Get workflow instances for a document."""
-        query = select(WorkflowInstance).where(WorkflowInstance.document_id == document_id)
-        
+        query = select(WorkflowInstance).where(
+            WorkflowInstance.document_id == document_id
+        )
+
         if active_only:
             query = query.where(
-                WorkflowInstance.status.in_([WorkflowStatus.RUNNING, WorkflowStatus.PAUSED])
+                WorkflowInstance.status.in_(
+                    [WorkflowStatus.RUNNING, WorkflowStatus.PAUSED]
+                )
             )
-        
-        result = await self.db.execute(query.order_by(WorkflowInstance.created_at.desc()))
+
+        result = await self.db.execute(
+            query.order_by(WorkflowInstance.created_at.desc())
+        )
         return result.scalars().all()
 
     # ==================== Step Action Methods ====================
 
     async def approve_step(
-        self,
-        step_id: int,
-        user_id: int,
-        action: ApprovalAction
+        self, step_id: int, user_id: int, action: ApprovalAction
     ) -> Tuple[WorkflowStep, Optional[WorkflowStep]]:
         """Approve current step and return next step if any."""
         step = await self.db.get(WorkflowStep, step_id)
         if not step:
             raise StepNotFoundError(f"Step {step_id} not found")
-        
+
         if step.status != WorkflowStepStatus.IN_PROGRESS:
             raise WorkflowServiceError("Step is not in progress")
-        
+
         # Update step
         step.status = WorkflowStepStatus.APPROVED
         step.completed_by = user_id
         step.completed_at = datetime.now(timezone.utc)
-        
+
         instance = await self.db.get(WorkflowInstance, step.instance_id)
-        
+
         # Create audit log
         audit = WorkflowAuditLog(
             step_id=step_id,
             instance_id=step.instance_id,
             user_id=user_id,
-            action='approved',
+            action="approved",
             old_status=WorkflowStepStatus.IN_PROGRESS.value,
             new_status=WorkflowStepStatus.APPROVED.value,
             comment=action.comment,
-            timestamp=datetime.now(timezone.utc)
+            timestamp=datetime.now(timezone.utc),
         )
         self.db.add(audit)
-        
+
         # Determine next step
         next_step = await self._determine_next_step(step, instance, user_id)
-        
+
         try:
             await self.db.commit()
             await self.db.refresh(step)
             if next_step:
                 await self.db.refresh(next_step)
-            
+
             # Notify next step assignees or completer
             try:
                 await notify_step_approved(self.db, step, next_step, instance)
@@ -462,37 +490,34 @@ class WorkflowService:
             raise WorkflowServiceError(f"Failed to approve step: {e}")
 
     async def reject_step(
-        self,
-        step_id: int,
-        user_id: int,
-        action: RejectionAction
+        self, step_id: int, user_id: int, action: RejectionAction
     ) -> Optional[WorkflowStep]:
         """Reject step and return step to return to."""
         step = await self.db.get(WorkflowStep, step_id)
         if not step:
             raise StepNotFoundError(f"Step {step_id} not found")
-        
+
         instance = await self.db.get(WorkflowInstance, step.instance_id)
-        
+
         # Update step
         step.status = WorkflowStepStatus.REJECTED
         step.completed_by = user_id
         step.completed_at = datetime.now(timezone.utc)
-        
+
         # Create audit log
         audit = WorkflowAuditLog(
             step_id=step_id,
             instance_id=step.instance_id,
             user_id=user_id,
-            action='rejected',
+            action="rejected",
             old_status=WorkflowStepStatus.IN_PROGRESS.value,
             new_status=WorkflowStepStatus.REJECTED.value,
             comment=action.reason,
             audit_metadata={"return_to_author": action.return_to_author},
-            timestamp=datetime.now(timezone.utc)
+            timestamp=datetime.now(timezone.utc),
         )
         self.db.add(audit)
-        
+
         # Determine where to return
         return_step = None
         if action.return_to_author:
@@ -520,77 +545,80 @@ class WorkflowService:
                 step.completed_at = None
 
         # Update instance status
-        instance.status = WorkflowStatus.RUNNING if return_step else WorkflowStatus.PAUSED
+        instance.status = (
+            WorkflowStatus.RUNNING if return_step else WorkflowStatus.PAUSED
+        )
         instance.current_step_id = return_step.id if return_step else None
-        
+
         try:
             await self.db.commit()
             if return_step:
                 await self.db.refresh(return_step)
-            
+
             # Notify starter and return step assignees
             try:
-                await notify_step_rejected(self.db, step, return_step, instance, action.reason)
+                await notify_step_rejected(
+                    self.db, step, return_step, instance, action.reason
+                )
             except Exception as e:
                 logger.warning(f"Failed to send rejection notification: {e}")
-            
+
             return return_step
         except SQLAlchemyError as e:
             await self.db.rollback()
             raise WorkflowServiceError(f"Failed to reject step: {e}")
 
     async def delegate_step(
-        self,
-        step_id: int,
-        user_id: int,
-        action: DelegationAction
+        self, step_id: int, user_id: int, action: DelegationAction
     ) -> WorkflowStep:
         """Delegate step to another user."""
         step = await self.db.get(WorkflowStep, step_id)
         if not step:
             raise StepNotFoundError(f"Step {step_id} not found")
-        
+
         delegatee = await self.db.get(User, action.delegate_to)
         if not delegatee:
             raise WorkflowServiceError(f"User {action.delegate_to} not found")
-        
+
         old_status = step.status
 
         # Update step: делегат добавляется к исполнителям, шаг остаётся активным —
         # иначе делегат не сможет его согласовать (approve требует in_progress)
         step.is_delegated = True
-        
+
         # Create audit log
         audit = WorkflowAuditLog(
             step_id=step_id,
             instance_id=step.instance_id,
             user_id=user_id,
-            action='delegated',
+            action="delegated",
             old_status=old_status.value,
             new_status=old_status.value,
             comment=action.reason,
             audit_metadata={"delegated_to": action.delegate_to},
-            timestamp=datetime.now(timezone.utc)
+            timestamp=datetime.now(timezone.utc),
         )
         self.db.add(audit)
-        
+
         # Add delegatee to assignees (явная async-загрузка связи)
         await self.db.refresh(step, ["assignees"])
         if delegatee not in step.assignees:
             step.assignees.append(delegatee)
 
         instance = await self.db.get(WorkflowInstance, step.instance_id)
-        
+
         try:
             await self.db.commit()
             await self.db.refresh(step)
-            
+
             # Notify delegatee
             try:
-                await notify_step_delegated(self.db, step, delegatee, instance, action.reason)
+                await notify_step_delegated(
+                    self.db, step, delegatee, instance, action.reason
+                )
             except Exception as e:
                 logger.warning(f"Failed to send delegation notification: {e}")
-            
+
             return step
         except SQLAlchemyError as e:
             await self.db.rollback()
@@ -599,10 +627,7 @@ class WorkflowService:
     # ==================== Signature Methods ====================
 
     async def sign_and_approve_step(
-        self,
-        step_id: int,
-        user_id: int,
-        action: 'SignAction'
+        self, step_id: int, user_id: int, action: "SignAction"
     ) -> Tuple[WorkflowStep, Optional[WorkflowStep], str]:
         """Create a signature record and approve the step."""
         import hashlib
@@ -611,66 +636,67 @@ class WorkflowService:
         step = await self.db.get(WorkflowStep, step_id)
         if not step:
             raise StepNotFoundError(f"Step {step_id} not found")
-        
+
         if step.status != WorkflowStepStatus.IN_PROGRESS:
             raise WorkflowServiceError("Step is not in progress")
-        
+
         user = await self.db.get(User, user_id)
         if not user:
             raise WorkflowServiceError(f"User {user_id} not found")
-        
+
         # Generate signature hash
-        secret_salt = os.environ.get('SIGNATURE_SALT', 'iris-workflow-salt-v1')
+        secret_salt = os.environ.get("SIGNATURE_SALT", "iris-workflow-salt-v1")
         timestamp = datetime.now(timezone.utc).isoformat()
         hash_input = f"{step_id}:{user_id}:{timestamp}:{secret_salt}"
         signature_hash = hashlib.sha256(hash_input.encode()).hexdigest()
-        
+
         # Create signature record
         from app.modules.workflow.models import WorkflowSignature
+
         signature = WorkflowSignature(
             step_id=step_id,
             user_id=user_id,
             signature_hash=signature_hash,
             ip_address=action.ip_address,
             user_agent=action.user_agent,
-            signed_at=datetime.now(timezone.utc)
+            signed_at=datetime.now(timezone.utc),
         )
         self.db.add(signature)
-        
+
         # Update step with signature info
         step.signed_by = user_id
         step.signed_at = datetime.now(timezone.utc)
-        
+
         # Now approve the step (reuse existing logic)
         step.status = WorkflowStepStatus.APPROVED
         step.completed_by = user_id
         step.completed_at = datetime.now(timezone.utc)
-        
+
         instance = await self.db.get(WorkflowInstance, step.instance_id)
-        
+
         # Create audit log
         audit = WorkflowAuditLog(
             step_id=step_id,
             instance_id=step.instance_id,
             user_id=user_id,
-            action='signed_and_approved',
+            action="signed_and_approved",
             old_status=WorkflowStepStatus.IN_PROGRESS.value,
             new_status=WorkflowStepStatus.APPROVED.value,
             comment=action.comment,
             audit_metadata={"signature_hash": signature_hash},
-            timestamp=datetime.now(timezone.utc)
+            timestamp=datetime.now(timezone.utc),
         )
         self.db.add(audit)
-        
+
         # Determine next step
         next_step = await self._determine_next_step(step, instance, user_id)
-        
+
         try:
             await self.db.commit()
             await self.db.refresh(step)
             if next_step:
                 await self.db.refresh(next_step)
-            
+
             # Notify next step assignees or completer
             try:
                 await notify_step_approved(self.db, step, next_step, instance)
@@ -695,9 +721,10 @@ class WorkflowService:
             await self.db.rollback()
             raise WorkflowServiceError(f"Failed to sign and approve step: {e}")
 
-    async def get_step_signatures(self, step_id: int) -> List['WorkflowSignature']:
+    async def get_step_signatures(self, step_id: int) -> List["WorkflowSignature"]:
         """Get all signatures for a step."""
         from app.modules.workflow.models import WorkflowSignature
+
         result = await self.db.execute(
             select(WorkflowSignature)
             .where(WorkflowSignature.step_id == step_id)
@@ -726,8 +753,8 @@ class WorkflowService:
         completed_at = _aware(step.completed_at)
         assigned_at = _aware(step.assigned_at)
 
-        from app.modules.gamification.service import GamificationService
         from app.modules.gamification.models import GamificationEvent
+        from app.modules.gamification.service import GamificationService
 
         gam = GamificationService(self.db)
 
@@ -769,7 +796,9 @@ class WorkflowService:
         )
         on_time_count = result.scalar_one() or 0
         if on_time_count >= 10:
-            existing = {b.badge_id for b in await gam.badge_repo.get_user_badges(user_id)}
+            existing = {
+                b.badge_id for b in await gam.badge_repo.get_user_badges(user_id)
+            }
             badge_id = "on_time_approver"
             if badge_id not in existing:
                 await gam.badge_repo.award_badge(
@@ -854,11 +883,12 @@ class WorkflowService:
 
     async def serialize_instance(self, instance: WorkflowInstance):
         """Собрать WorkflowInstanceResponse: шаги, исполнители, дедлайны, комментарии."""
+        from sqlalchemy.orm import selectinload
+
         from app.modules.workflow.schemas import (
             WorkflowInstanceResponse,
             WorkflowStepInstanceResponse,
         )
-        from sqlalchemy.orm import selectinload
 
         template = await self.db.get(WorkflowTemplate, instance.template_id)
 
@@ -900,7 +930,10 @@ class WorkflowService:
                     assigned_users=[
                         {
                             "id": u.id,
-                            "full_name": u.full_name or u.username or u.email or f"#{u.id}",
+                            "full_name": u.full_name
+                            or u.username
+                            or u.email
+                            or f"#{u.id}",
                         }
                         for u in s.assignees
                     ],
@@ -936,50 +969,49 @@ class WorkflowService:
         self,
         current_step: WorkflowStep,
         instance: WorkflowInstance,
-        user_id: Optional[int] = None
+        user_id: Optional[int] = None,
     ) -> Optional[WorkflowStep]:
         """Determine the next step based on auto_transition rules."""
         auto_transition = current_step.auto_transition or {}
-        
-        if auto_transition.get('on_approve') == 'complete':
+
+        if auto_transition.get("on_approve") == "complete":
             # Complete the workflow
             instance.status = WorkflowStatus.COMPLETED
             instance.completed_at = datetime.now(timezone.utc)
             return None
-        
+
         # Find next step
         next_order = current_step.order_index + 1
         result = await self.db.execute(
-            select(WorkflowStep)
-            .where(
+            select(WorkflowStep).where(
                 WorkflowStep.instance_id == instance.id,
-                WorkflowStep.order_index == next_order
+                WorkflowStep.order_index == next_order,
             )
         )
         next_step = result.scalar_one_or_none()
-        
+
         if next_step:
             # Start next step
             next_step.status = WorkflowStepStatus.IN_PROGRESS
             next_step.assigned_at = datetime.now(timezone.utc)
             instance.current_step_id = next_step.id
-            
+
             # Create audit log for next step
             audit = WorkflowAuditLog(
                 step_id=next_step.id,
                 instance_id=instance.id,
                 user_id=user_id if user_id is not None else (instance.started_by or 0),
-                action='auto_assigned',
+                action="auto_assigned",
                 old_status=None,
                 new_status=WorkflowStepStatus.IN_PROGRESS.value,
-                timestamp=datetime.now(timezone.utc)
+                timestamp=datetime.now(timezone.utc),
             )
             self.db.add(audit)
         else:
             # No more steps - complete workflow
             instance.status = WorkflowStatus.COMPLETED
             instance.completed_at = datetime.now(timezone.utc)
-        
+
         return next_step
 
     async def create_comment(
@@ -988,7 +1020,7 @@ class WorkflowService:
         user_id: int,
         text: str,
         page_number: Optional[int] = None,
-        coordinates: Optional[Dict[str, Any]] = None
+        coordinates: Optional[Dict[str, Any]] = None,
     ) -> WorkflowComment:
         """Create a comment on a workflow step."""
         comment = WorkflowComment(
@@ -996,9 +1028,9 @@ class WorkflowService:
             user_id=user_id,
             text=text,
             page_number=page_number,
-            coordinates=coordinates
+            coordinates=coordinates,
         )
-        
+
         self.db.add(comment)
         await self.db.commit()
         await self.db.refresh(comment)
@@ -1024,10 +1056,13 @@ class WorkflowService:
 
     # ==================== Routing Rule Methods ====================
 
-    async def list_routing_rules(self, active_only: bool = False) -> List["WorkflowRoutingRule"]:
+    async def list_routing_rules(
+        self, active_only: bool = False
+    ) -> List["WorkflowRoutingRule"]:
         """List routing rules ordered by specificity (priority desc)."""
-        from app.modules.workflow.models import WorkflowRoutingRule
         from sqlalchemy.orm import selectinload
+
+        from app.modules.workflow.models import WorkflowRoutingRule
 
         query = select(WorkflowRoutingRule).options(
             selectinload(WorkflowRoutingRule.template),
@@ -1036,7 +1071,9 @@ class WorkflowService:
         if active_only:
             query = query.where(WorkflowRoutingRule.is_active.is_(True))
         result = await self.db.execute(
-            query.order_by(WorkflowRoutingRule.priority.desc(), WorkflowRoutingRule.id.asc())
+            query.order_by(
+                WorkflowRoutingRule.priority.desc(), WorkflowRoutingRule.id.asc()
+            )
         )
         return result.scalars().all()
 
@@ -1067,7 +1104,9 @@ class WorkflowService:
             await self.db.rollback()
             raise WorkflowServiceError(f"Failed to create routing rule: {e}")
 
-    async def update_routing_rule(self, rule_id: int, data) -> Optional["WorkflowRoutingRule"]:
+    async def update_routing_rule(
+        self, rule_id: int, data
+    ) -> Optional["WorkflowRoutingRule"]:
         """Update a routing rule."""
         from app.modules.workflow.models import WorkflowRoutingRule
 
@@ -1093,10 +1132,13 @@ class WorkflowService:
             await self.db.rollback()
             raise WorkflowServiceError(f"Failed to update routing rule: {e}")
 
-    async def _get_routing_rule_eager(self, rule_id: int) -> Optional["WorkflowRoutingRule"]:
+    async def _get_routing_rule_eager(
+        self, rule_id: int
+    ) -> Optional["WorkflowRoutingRule"]:
         """Загрузить правило маршрутизации с подгруженными template/project."""
-        from app.modules.workflow.models import WorkflowRoutingRule
         from sqlalchemy.orm import selectinload
+
+        from app.modules.workflow.models import WorkflowRoutingRule
 
         result = await self.db.execute(
             select(WorkflowRoutingRule)
@@ -1150,9 +1192,10 @@ class WorkflowService:
                 + int(rule.doc_type is not None)
                 + int(rule.discipline is not None)
             )
-            if (
-                score > best_score
-                or (best is not None and score == best_score and rule.priority > best.priority)
+            if score > best_score or (
+                best is not None
+                and score == best_score
+                and rule.priority > best.priority
             ):
                 best = rule
                 best_score = score
@@ -1168,9 +1211,10 @@ class WorkflowService:
         руководители (админы + инициатор маршрута) — эскалацию.
         """
         from sqlalchemy.orm import selectinload
+
         from app.modules.workflow.notifications import (
-            notify_step_overdue,
             notify_step_escalated,
+            notify_step_overdue,
         )
 
         now = datetime.now(timezone.utc)
@@ -1236,10 +1280,13 @@ class WorkflowService:
 
         return {"checked": len(steps), "escalated": escalated}
 
-    async def check_upcoming_deadlines(self, threshold_hours: int = 24) -> Dict[str, int]:
+    async def check_upcoming_deadlines(
+        self, threshold_hours: int = 24
+    ) -> Dict[str, int]:
         """Напомнить исполнителям о шагах, у которых до дедлайна осталось
         меньше threshold_hours (один раз на шаг, пока дедлайн не наступил)."""
         from sqlalchemy.orm import selectinload
+
         from app.modules.workflow.notifications import notify_step_deadline_soon
 
         now = datetime.now(timezone.utc)
@@ -1281,7 +1328,9 @@ class WorkflowService:
                     self.db, step, step.instance, max(1, int(remaining))
                 )
             except Exception as e:
-                logger.warning("Deadline-soon notify failed for step %s: %s", step.id, e)
+                logger.warning(
+                    "Deadline-soon notify failed for step %s: %s", step.id, e
+                )
 
             reminded += 1
 
@@ -1302,7 +1351,9 @@ class WorkflowService:
             )
             .options(
                 selectinload(WorkflowStep.assignees),
-                selectinload(WorkflowStep.instance).selectinload(WorkflowInstance.template),
+                selectinload(WorkflowStep.instance).selectinload(
+                    WorkflowInstance.template
+                ),
             )
             .order_by(WorkflowStep.assigned_at.asc())
         )
@@ -1321,15 +1372,23 @@ class WorkflowService:
                 {
                     "step_id": step.id,
                     "instance_id": instance.id,
-                    "template_name": instance.template.name if instance.template else None,
+                    "template_name": instance.template.name
+                    if instance.template
+                    else None,
                     "document_id": instance.document_id,
                     "document_name": instance.document_name,
                     "step_name": step.step_name,
-                    "approval_type": step.approval_type.value if hasattr(step.approval_type, "value") else str(step.approval_type),
-                    "assignment_type": step.assignment_type.value if hasattr(step.assignment_type, "value") else str(step.assignment_type),
+                    "approval_type": step.approval_type.value
+                    if hasattr(step.approval_type, "value")
+                    else str(step.approval_type),
+                    "assignment_type": step.assignment_type.value
+                    if hasattr(step.assignment_type, "value")
+                    else str(step.assignment_type),
                     "deadline": deadline,
                     "overdue_hours": overdue_hours,
-                    "assigned_at": step.assigned_at.isoformat() if step.assigned_at else None,
+                    "assigned_at": step.assigned_at.isoformat()
+                    if step.assigned_at
+                    else None,
                     "is_delegated": step.is_delegated,
                 }
             )
@@ -1351,7 +1410,9 @@ class WorkflowService:
             )
             .options(
                 selectinload(WorkflowStep.assignees),
-                selectinload(WorkflowStep.instance).selectinload(WorkflowInstance.template),
+                selectinload(WorkflowStep.instance).selectinload(
+                    WorkflowInstance.template
+                ),
             )
         )
         now = datetime.now(timezone.utc)
@@ -1369,7 +1430,9 @@ class WorkflowService:
                 {
                     "step_id": step.id,
                     "instance_id": instance.id,
-                    "template_name": instance.template.name if instance.template else None,
+                    "template_name": instance.template.name
+                    if instance.template
+                    else None,
                     "document_id": instance.document_id,
                     "document_name": instance.document_name,
                     "step_name": step.step_name,
@@ -1404,7 +1467,8 @@ class WorkflowService:
                     GamificationEvent.user_id,
                     GamificationEvent.event_type,
                     func.count(GamificationEvent.id),
-                ).where(
+                )
+                .where(
                     GamificationEvent.user_id.in_(assignee_ids),
                     GamificationEvent.event_type.in_(
                         [
@@ -1414,9 +1478,8 @@ class WorkflowService:
                             "document_sent_late",
                         ]
                     ),
-                ).group_by(
-                    GamificationEvent.user_id, GamificationEvent.event_type
                 )
+                .group_by(GamificationEvent.user_id, GamificationEvent.event_type)
             )
             by_user: Dict[int, Dict[str, int]] = {}
             for uid, event_type, cnt in agg.all():
@@ -1434,4 +1497,3 @@ class WorkflowService:
             "rows": rows,
             "punctuality": punctuality,
         }
-

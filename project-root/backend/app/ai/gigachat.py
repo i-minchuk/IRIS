@@ -3,6 +3,7 @@
 Ключ в формате base64(client_id:client_secret). Получает access_token через
 OAuth2 client credentials, после чего использует OpenAI-compatible API.
 """
+
 from __future__ import annotations
 
 import base64
@@ -39,7 +40,9 @@ class GigaChatClient:
         try:
             decoded = base64.b64decode(self._credentials).decode("utf-8")
         except Exception as exc:
-            raise GigaChatAuthError(f"Некорректный формат GigaChat credentials: {exc}") from exc
+            raise GigaChatAuthError(
+                f"Некорректный формат GigaChat credentials: {exc}"
+            ) from exc
 
         if ":" not in decoded:
             # Может быть уже client_id:client_secret без base64
@@ -47,7 +50,9 @@ class GigaChatClient:
 
         parts = decoded.split(":", 1)
         if len(parts) != 2:
-            raise GigaChatAuthError("GigaChat credentials должны быть в формате client_id:client_secret")
+            raise GigaChatAuthError(
+                "GigaChat credentials должны быть в формате client_id:client_secret"
+            )
         return parts[0], parts[1]
 
     async def _ensure_token(self) -> str:
@@ -72,15 +77,23 @@ class GigaChatClient:
             response.raise_for_status()
             data = response.json()
         except httpx.HTTPStatusError as exc:
-            logger.error("GigaChat auth failed: %s - %s", exc.response.status_code, exc.response.text)
-            raise GigaChatAuthError(f"GigaChat auth error {exc.response.status_code}: {exc.response.text}") from exc
+            logger.error(
+                "GigaChat auth failed: %s - %s",
+                exc.response.status_code,
+                exc.response.text,
+            )
+            raise GigaChatAuthError(
+                f"GigaChat auth error {exc.response.status_code}: {exc.response.text}"
+            ) from exc
         except Exception as exc:
             logger.error("GigaChat auth request failed: %s", exc)
             raise GigaChatAuthError(f"GigaChat auth request failed: {exc}") from exc
 
         self._access_token = data.get("access_token")
         if not self._access_token:
-            raise GigaChatAuthError(f"GigaChat auth response missing access_token: {data}")
+            raise GigaChatAuthError(
+                f"GigaChat auth response missing access_token: {data}"
+            )
 
         expires_in = data.get("expires_in", 1800)
         self._token_expires_at = time.time() + int(expires_in)

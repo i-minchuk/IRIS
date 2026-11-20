@@ -1,12 +1,21 @@
 """SRM (procurement) API router: suppliers, purchase requests, contracts, orders, invoices."""
+
 import os
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, File, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Response,
+    UploadFile,
+    status,
+)
 from fastapi.responses import FileResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.permissions import (
@@ -20,32 +29,32 @@ from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
 from app.modules.srm.models import (
-    Supplier,
-    Customer,
-    PurchaseRequest,
     Contract,
-    PurchaseOrder,
+    Customer,
     Invoice,
+    PurchaseOrder,
+    PurchaseRequest,
+    Supplier,
 )
 from app.modules.srm.schemas import (
-    SupplierCreate,
-    SupplierUpdate,
-    SupplierResponse,
-    CustomerCreate,
-    CustomerUpdate,
-    CustomerResponse,
-    PurchaseRequestCreate,
-    PurchaseRequestUpdate,
-    PurchaseRequestResponse,
     ContractCreate,
-    ContractUpdate,
     ContractResponse,
-    PurchaseOrderCreate,
-    PurchaseOrderUpdate,
-    PurchaseOrderResponse,
+    ContractUpdate,
+    CustomerCreate,
+    CustomerResponse,
+    CustomerUpdate,
     InvoiceCreate,
-    InvoiceUpdate,
     InvoiceResponse,
+    InvoiceUpdate,
+    PurchaseOrderCreate,
+    PurchaseOrderResponse,
+    PurchaseOrderUpdate,
+    PurchaseRequestCreate,
+    PurchaseRequestResponse,
+    PurchaseRequestUpdate,
+    SupplierCreate,
+    SupplierResponse,
+    SupplierUpdate,
 )
 
 router = APIRouter(tags=["srm"])
@@ -65,6 +74,7 @@ def _apply_update(obj, data) -> None:
 
 
 # ---------- Suppliers ----------
+
 
 @router.get("/suppliers", response_model=list[SupplierResponse])
 async def list_suppliers(
@@ -91,7 +101,9 @@ async def get_supplier(
     return await _get_or_404(db, Supplier, supplier_id, "Supplier not found")
 
 
-@router.post("/suppliers", response_model=SupplierResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/suppliers", response_model=SupplierResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_supplier(
     data: SupplierCreate,
     db: AsyncSession = Depends(get_db),
@@ -132,6 +144,7 @@ async def delete_supplier(
 
 # ---------- Customers ----------
 
+
 @router.get("/customers", response_model=list[CustomerResponse])
 async def list_customers(
     status: Optional[str] = None,
@@ -154,7 +167,9 @@ async def get_customer(
     return await _get_or_404(db, Customer, customer_id, "Customer not found")
 
 
-@router.post("/customers", response_model=CustomerResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/customers", response_model=CustomerResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_customer(
     data: CustomerCreate,
     db: AsyncSession = Depends(get_db),
@@ -195,6 +210,7 @@ async def delete_customer(
 
 # ---------- Purchase requests ----------
 
+
 @router.get("/purchase-requests", response_model=list[PurchaseRequestResponse])
 async def list_purchase_requests(
     status: Optional[str] = None,
@@ -217,7 +233,9 @@ async def get_purchase_request(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    item = await _get_or_404(db, PurchaseRequest, request_id, "Purchase request not found")
+    item = await _get_or_404(
+        db, PurchaseRequest, request_id, "Purchase request not found"
+    )
     return redact_finance(item, PurchaseRequestResponse, current_user)
 
 
@@ -254,7 +272,9 @@ async def update_purchase_request(
     return purchase_request
 
 
-@router.delete("/purchase-requests/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/purchase-requests/{request_id}", status_code=status.HTTP_204_NO_CONTENT
+)
 async def delete_purchase_request(
     request_id: int,
     db: AsyncSession = Depends(get_db),
@@ -310,7 +330,12 @@ async def download_contract_attachment(
     current_user: User = Depends(get_current_active_user),
 ):
     """Скачать прикреплённый файл договора."""
-    if not stored_name or "/" in stored_name or "\\" in stored_name or ".." in stored_name:
+    if (
+        not stored_name
+        or "/" in stored_name
+        or "\\" in stored_name
+        or ".." in stored_name
+    ):
         raise HTTPException(status_code=400, detail="Некорректное имя файла")
     file_path = os.path.join(_contract_attachments_dir(), stored_name)
     if not os.path.isfile(file_path):
@@ -344,7 +369,9 @@ async def get_contract(
     return redact_finance(item, ContractResponse, current_user)
 
 
-@router.post("/contracts", response_model=ContractResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/contracts", response_model=ContractResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_contract(
     data: ContractCreate,
     db: AsyncSession = Depends(get_db),
@@ -385,6 +412,7 @@ async def delete_contract(
 
 # ---------- Purchase orders ----------
 
+
 @router.get("/orders", response_model=list[PurchaseOrderResponse])
 async def list_orders(
     status: Optional[str] = None,
@@ -411,7 +439,9 @@ async def get_order(
     return redact_finance(item, PurchaseOrderResponse, current_user)
 
 
-@router.post("/orders", response_model=PurchaseOrderResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/orders", response_model=PurchaseOrderResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_order(
     data: PurchaseOrderCreate,
     db: AsyncSession = Depends(get_db),
@@ -434,7 +464,8 @@ async def update_order(
     # Write-guard (этап 3): МТО/Логистика правят заказ целиком (srm.orders.write);
     # кладовщик (srm.receipt.write) — только статусы приёмки, остальные поля нельзя.
     update_fields = {
-        key for key, value in data.model_dump(exclude_unset=True).items()
+        key
+        for key, value in data.model_dump(exclude_unset=True).items()
         if value is not None
     }
     if not can_write_receipt(current_user, update_fields):
@@ -470,6 +501,7 @@ async def delete_order(
 
 # ---------- Invoices ----------
 
+
 @router.get("/invoices", response_model=list[InvoiceResponse])
 async def list_invoices(
     status: Optional[str] = None,
@@ -496,7 +528,9 @@ async def get_invoice(
     return redact_finance(item, InvoiceResponse, current_user)
 
 
-@router.post("/invoices", response_model=InvoiceResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/invoices", response_model=InvoiceResponse, status_code=status.HTTP_201_CREATED
+)
 async def create_invoice(
     data: InvoiceCreate,
     db: AsyncSession = Depends(get_db),

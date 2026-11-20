@@ -1,28 +1,39 @@
 # app/modules/gamification/router.py
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from typing import Optional
 
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
-from app.modules.gamification.service import GamificationService
 from app.modules.gamification.schemas import (
-    GamificationProfile,
     LeaderboardEntry,
-    QuestResponse,
     NotificationResponse,
+    QuestResponse,
 )
+from app.modules.gamification.service import GamificationService
 
 router = APIRouter()
 
 BADGE_DEFINITIONS = [
-    {"id": "first_project", "name": "Первый проект", "description": "Создание первого проекта"},
-    {"id": "reliable", "name": "Надёжный", "description": "5 задач подряд без просрочки"},
+    {
+        "id": "first_project",
+        "name": "Первый проект",
+        "description": "Создание первого проекта",
+    },
+    {
+        "id": "reliable",
+        "name": "Надёжный",
+        "description": "5 задач подряд без просрочки",
+    },
     {"id": "speedster", "name": "Скоростной", "description": "3 документа за день"},
     {"id": "quality", "name": "Качество", "description": "10 документов без замечаний"},
     {"id": "marathon", "name": "Марафонец", "description": "50 дней активной работы"},
-    {"id": "on_time_approver", "name": "Точный в срок", "description": "10 согласований документооборота в пределах дедлайна"},
+    {
+        "id": "on_time_approver",
+        "name": "Точный в срок",
+        "description": "10 согласований документооборота в пределах дедлайна",
+    },
 ]
 
 

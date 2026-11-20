@@ -1,5 +1,7 @@
 """WebSocket message schemas for real-time collaboration."""
+
 from typing import Literal, Optional
+
 from pydantic import BaseModel
 
 
