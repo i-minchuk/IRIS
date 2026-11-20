@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
@@ -268,8 +269,6 @@ async def refresh_token(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        from jose import JWTError, jwt
-
         payload = jwt.decode(
             token_data.refresh_token,
             settings.SECRET_KEY,
@@ -281,7 +280,7 @@ async def refresh_token(
         token_type: str | None = payload.get("type")
         if user_id is None or token_type != "refresh":
             raise credentials_exception
-    except JWTError:
+    except jwt.InvalidTokenError:
         raise credentials_exception
 
     repo = UserRepository(db)

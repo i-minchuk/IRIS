@@ -62,7 +62,7 @@ class TestWebSocketConnect:
 
     def test_ws_valid_token(self, client_with_auth, mock_user):
         with client_with_auth as client:
-            with patch("jose.jwt.decode", return_value={"sub": "1", "type": "access"}), \
+            with patch("jwt.decode", return_value={"sub": "1", "type": "access"}), \
                  patch.object(UserRepository, "get_by_id", return_value=mock_user):
                 with client.websocket_connect("/ws?token=valid_token") as ws:
                     ws.send_json({"type": "ping"})
@@ -71,7 +71,7 @@ class TestWebSocketConnect:
 
     def test_ws_presence_update(self, client_with_auth, mock_user):
         with client_with_auth as client:
-            with patch("jose.jwt.decode", return_value={"sub": "1", "type": "access"}), \
+            with patch("jwt.decode", return_value={"sub": "1", "type": "access"}), \
                  patch.object(UserRepository, "get_by_id", return_value=mock_user):
                 with client.websocket_connect("/ws?token=valid_token") as ws:
                     ws.send_json({"type": "presence_update", "payload": {"page": "/documents", "document_id": None}})
@@ -81,7 +81,7 @@ class TestWebSocketConnect:
 
     def test_ws_subscribe_document(self, client_with_auth, mock_user):
         with client_with_auth as client:
-            with patch("jose.jwt.decode", return_value={"sub": "1", "type": "access"}), \
+            with patch("jwt.decode", return_value={"sub": "1", "type": "access"}), \
                  patch.object(UserRepository, "get_by_id", return_value=mock_user):
                 with client.websocket_connect("/ws?token=valid_token") as ws:
                     ws.send_json({"type": "subscribe_document", "payload": {"document_id": 1}})

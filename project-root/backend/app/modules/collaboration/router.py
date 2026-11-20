@@ -5,6 +5,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Optional
 
+import jwt
 from fastapi import (
     APIRouter,
     Depends,
@@ -13,7 +14,6 @@ from fastapi import (
     WebSocketDisconnect,
     status,
 )
-from jose import JWTError, jwt
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,7 +44,7 @@ def _decode_ws_token(token: str) -> Optional[int]:
         if user_id is None or token_type != "access":
             return None
         return int(user_id)
-    except JWTError:
+    except jwt.InvalidTokenError:
         return None
 
 

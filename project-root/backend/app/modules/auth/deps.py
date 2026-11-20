@@ -1,7 +1,7 @@
 # app/modules/auth/deps.py
+import jwt
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -51,7 +51,7 @@ async def get_current_user(
         if user_id is None or token_type != "access":
             raise credentials_exception
         token_data = TokenPayload(sub=user_id)
-    except JWTError:
+    except jwt.InvalidTokenError:
         raise credentials_exception
 
     repo = UserRepository(db)

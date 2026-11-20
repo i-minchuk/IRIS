@@ -169,7 +169,7 @@ class TestAuthRefresh:
 
     def test_refresh_success(self, client_with_auth, mock_user):
         with client_with_auth as client:
-            with patch("jose.jwt.decode", return_value={"sub": "1", "type": "refresh"}), \
+            with patch("jwt.decode", return_value={"sub": "1", "type": "refresh"}), \
                  patch.object(UserRepository, "get_by_id", return_value=mock_user), \
                  patch("app.modules.auth.router.security.create_access_token", return_value="new_access"), \
                  patch("app.modules.auth.router.security.create_refresh_token", return_value="new_refresh"):
@@ -184,8 +184,8 @@ class TestAuthRefresh:
 
     def test_refresh_invalid_token(self, client_with_auth):
         with client_with_auth as client:
-            from jose.exceptions import JWTError
-            with patch("jose.jwt.decode", side_effect=JWTError("bad token")):
+            import jwt
+            with patch("jwt.decode", side_effect=jwt.InvalidTokenError("bad token")):
                 response = client.post(
                     "/api/v1/auth/refresh",
                     json={"refresh_token": "bad.token"},

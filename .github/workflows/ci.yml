@@ -31,12 +31,11 @@ jobs:
         run: |
           ruff check app
           ruff format --check app
-      - name: Security scan with safety
-        continue-on-error: true # TODO: устранить 10 уязвимостей (python-jose<3.4.0, python-dotenv<1.2.2, ...), см. лог прогона
+      - name: Security scan with pip-audit
         run: |
-          python -m venv /tmp/safety-env
-          /tmp/safety-env/bin/pip install --quiet safety
-          /tmp/safety-env/bin/safety check -r project-root/backend/requirements.txt
+          python -m venv /tmp/pip-audit-env
+          /tmp/pip-audit-env/bin/pip install --quiet pip-audit
+          /tmp/pip-audit-env/bin/pip-audit -r project-root/backend/requirements.txt
 
   test:
     name: Run unit tests
