@@ -56,8 +56,8 @@ services:
 
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: Dockerfile.frontend
       args:
         - VITE_API_URL=${VITE_API_URL:-"http://localhost:5173/api","http://localhost:3000/api","http://127.0.0.1:5173/api"}
     container_name: iris_frontend

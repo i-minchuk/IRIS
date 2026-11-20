@@ -75,8 +75,8 @@ services:
 
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: Dockerfile.frontend
     image: iris-frontend:latest
     container_name: iris_frontend
     restart: unless-stopped
