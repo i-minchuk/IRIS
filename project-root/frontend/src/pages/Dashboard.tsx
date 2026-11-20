@@ -29,7 +29,7 @@ import {
   Award, DollarSign, Briefcase, Users, Clock,
   ChevronRight, Zap, ArrowDown, Loader2,
   Gavel, BarChart3, Calendar as CalendarIcon,
-  RefreshCw, Timer, Check,
+  RefreshCw, Timer, Check, X,
 } from 'lucide-react';
 import { DepartmentLoad } from '@/components/DepartmentLoad';
 import {
@@ -140,7 +140,7 @@ export default function Dashboard() {
   const canTime = can('time_tracking.read');
   const canRemarks = can('remarks.read');
   const canAchievements = can('achievements.read');
-  const [period, setPeriod] = useState<AnalyticsPeriod>('today');
+  const [period, setPeriod] = useState<AnalyticsPeriod>('year');
 
   // API states
   const [loading, setLoading] = useState(true);
@@ -153,6 +153,14 @@ export default function Dashboard() {
   const [trendDataRaw, setTrendDataRaw] = useState<TrendData | null>(null);
   const [portfolioDataRaw, setPortfolioDataRaw] = useState<PortfolioChartData | null>(null);
   const [actionItemsRaw, setActionItemsRaw] = useState<ActionItem[]>([]);
+  const [dismissedActionIds, setDismissedActionIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('dashboard:dismissedActions');
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set<string>();
+    }
+  });
   const [teamTimeData, setTeamTimeData] = useState<TeamTimeAnalytics[]>([]);
   const [teamTimeLoading, setTeamTimeLoading] = useState(true);
   const [financeSummary, setFinanceSummary] = useState<FinanceSummary | null>(null);
@@ -199,6 +207,15 @@ export default function Dashboard() {
       // ignore
     }
   }, [autoRefreshEnabled, refreshIntervalMs]);
+
+  // Persist dismissed action item IDs
+  useEffect(() => {
+    try {
+      localStorage.setItem('dashboard:dismissedActions', JSON.stringify(Array.from(dismissedActionIds)));
+    } catch {
+      // ignore
+    }
+  }, [dismissedActionIds]);
 
   // Close refresh interval menu on click outside
   useEffect(() => {
@@ -345,10 +362,40 @@ export default function Dashboard() {
 
   const actionItems = useMemo(() => {
     if (hasData && actionItemsRaw.length > 0) {
-      return actionItemsRaw;
+      return actionItemsRaw.filter((item) => !dismissedActionIds.has(item.id));
     }
     return [];
-  }, [hasData, actionItemsRaw]);
+  }, [hasData, actionItemsRaw, dismissedActionIds]);
+
+  const handleActionClick = (item: ActionItem, dismiss = false) => {
+    if (item.link) {
+      navigate(item.link);
+    } else {
+      switch (item.category || item.type) {
+        case 'task':
+          navigate(item.entity_id ? `/project-tasks/${item.entity_id}` : '/tasks');
+          break;
+        case 'remark':
+          navigate(item.entity_id ? `/documents/${item.entity_id}?tab=remarks` : '/remarks');
+          break;
+        case 'document':
+        case 'approval':
+          navigate(item.entity_id ? `/documents/${item.entity_id}?tab=approval` : '/documents');
+          break;
+        case 'tender':
+          navigate(item.entity_id ? `/portfolio?tender=${item.entity_id}` : '/portfolio');
+          break;
+        case 'notification':
+          navigate('/notifications');
+          break;
+        default:
+          navigate('/workflow');
+      }
+    }
+    if (dismiss) {
+      setDismissedActionIds((prev) => new Set([...prev, item.id]));
+    }
+  };
 
   const criticalAlerts = useMemo(() => {
     if (hasData && alerts.length > 0) {
@@ -357,6 +404,7 @@ export default function Dashboard() {
         level: (a.severity === 'critical' ? 'high' : 'medium') as 'high' | 'medium',
         title: a.title,
         action: a.action_label,
+        action_path: a.action_path,
         color: a.severity === 'critical' ? '#DC2626' : '#D4AF37',
       }));
     }
@@ -476,6 +524,7 @@ export default function Dashboard() {
     { key: 'week' as const, label: 'Неделя' },
     { key: 'month' as const, label: 'Месяц' },
     { key: 'quarter' as const, label: 'Квартал' },
+    { key: 'year' as const, label: 'Год' },
   ];
 
   const kpiVals = [
@@ -631,16 +680,38 @@ export default function Dashboard() {
                   key={item.id}
                   className="flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all hover:translate-x-1"
                   style={{ background: item.color + '08', borderLeft: '4px solid', borderColor: item.color }}
-                  onClick={() => navigate('/workflow')}
+                  onClick={() => handleActionClick(item, false)}
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <Zap size={16} style={{ color: item.color }} />
                     <span className="text-sm font-medium truncate" style={{ color: 'var(--text-primary)' }}>{item.text}</span>
                     <span className="text-base md:text-lg font-medium leading-relaxed mt-1 shrink-0" style={{ color: 'var(--text-secondary)' }}>{item.deadline}</span>
                   </div>
-                  <button className="text-xs px-2 py-1 rounded transition-colors shrink-0" style={{ color: item.color, background: item.color + '15' }}>
-                    {item.action}
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      className="text-xs px-2 py-1 rounded transition-colors"
+                      style={{ color: item.color, background: item.color + '15' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleActionClick(item, true);
+                      }}
+                    >
+                      {item.action || 'Ответить'}
+                    </button>
+                    <button
+                      type="button"
+                      title="Ознакомлено"
+                      className="p-1 rounded transition-colors hover:bg-white/10"
+                      style={{ color: 'var(--text-muted)' }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDismissedActionIds((prev) => new Set([...prev, item.id]));
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -682,7 +753,7 @@ export default function Dashboard() {
                   </>
                 ) : '—'}
               </div>
-              <div className="flex items-center gap-1 mt-1 text-xs md:text-base md:text-lg font-medium leading-relaxed mt-1" style={{ color: 'var(--text-muted)' }}>{financeSummary ? 'по марже тендеров' : 'Нет данных'}</div>
+              <div className="flex items-center gap-1 mt-1 text-xs md:text-base md:text-lg font-medium leading-relaxed mt-1" style={{ color: 'var(--text-muted)' }}>{financeSummary ? 'по марже договоров' : 'Нет данных'}</div>
             </div>
 
             <div className="p-3 md:p-4 rounded-xl" style={{ background: 'var(--card-bg)', border: finance.receivables.risk ? '1px solid rgba(220,38,38,0.4)' : '1px solid var(--border-color)' }}>
@@ -693,9 +764,9 @@ export default function Dashboard() {
                 </div>
               </div>
               <div className="text-xl md:text-2xl font-bold" style={{ color: finance.receivables.risk ? '#DC2626' : 'var(--text-primary)' }}>
-                —
+                {finance.receivables.current !== null ? `${finance.receivables.current} ${finance.receivables.unit}` : '—'}
               </div>
-              <div className="flex items-center gap-1 mt-1 text-xs md:text-base md:text-lg font-medium leading-relaxed mt-1" style={{ color: 'var(--text-muted)' }}>Нет данных</div>
+              <div className="flex items-center gap-1 mt-1 text-xs md:text-base md:text-lg font-medium leading-relaxed mt-1" style={{ color: 'var(--text-muted)' }}>{finance.receivables.current !== null ? 'к оплате' : 'Нет данных'}</div>
             </div>
 
             <div className="p-3 md:p-4 rounded-xl" style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)' }}>
@@ -806,13 +877,15 @@ export default function Dashboard() {
             )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4" style={{ opacity: chartsLoading ? 0.4 : 1, transition: 'opacity 0.2s' }}>
               <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={portfolioBarData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" className="bg-transparent">
+                  <BarChart data={portfolioBarData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }} className="bg-transparent" style={{ background: 'transparent' }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
                     <XAxis dataKey="type" tick={{ fill: chartTextColor, fontSize: 11 }} axisLine={{ stroke: chartGridColor }} tickLine={false} />
                     <YAxis tick={{ fill: chartTextColor, fontSize: 11 }} axisLine={{ stroke: chartGridColor }} tickLine={false} />
                     <Tooltip
                       contentStyle={tooltipStyle(isDark)}
+                      itemStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
+                      labelStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                       formatter={(value, name) => {
                         if (name === 'share') return [`${value}%`, 'Доля'];
                         if (name === 'revenue') return [`${value} млн ₽`, 'Выручка'];
@@ -820,12 +893,12 @@ export default function Dashboard() {
                       }}
                     />
                     <Legend wrapperStyle={{ fontSize: '12px', color: chartTextColor }} />
-                    <Bar dataKey="share" name="Доля (%)" radius={[4, 4, 0, 0]}>
+                    <Bar dataKey="share" name="Доля (%)" radius={[4, 4, 0, 0]} fill={portfolioBarData[0]?.color || '#3B82F6'} activeBar={false}>
                       {portfolioBarData.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} fillOpacity={0.8} />
                       ))}
                     </Bar>
-                    <Bar dataKey="revenue" name="Выручка (млн ₽)" radius={[4, 4, 0, 0]}>
+                    <Bar dataKey="revenue" name="Выручка (млн ₽)" radius={[4, 4, 0, 0]} fill={portfolioBarData[0]?.color || '#3B82F6'} activeBar={false}>
                       {portfolioBarData.map((entry, index) => (
                         <Cell key={`cell-rev-${index}`} fill={entry.color} fillOpacity={0.35} />
                       ))}
@@ -853,6 +926,8 @@ export default function Dashboard() {
                       </Pie>
                       <Tooltip
                         contentStyle={tooltipStyle(isDark)}
+                        itemStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
+                        labelStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                         formatter={(value, _name, props) => {
                           return [`${value}%`, (props as { payload?: { name?: string } })?.payload?.name ?? ''];
                         }}
@@ -892,6 +967,7 @@ export default function Dashboard() {
                     week: 'Динамика выручки (7 дней)',
                     month: 'Динамика выручки (30 дней)',
                     quarter: 'Динамика выручки (90 дней)',
+                    year: 'Динамика выручки (12 мес)',
                   }[period]}
                 </p>
                 <span className="text-xs md:text-sm font-medium" style={{ color: 'var(--text-muted)' }}>—</span>
@@ -903,8 +979,8 @@ export default function Dashboard() {
                 </div>
               )}
               <div className="h-56" style={{ opacity: chartsLoading ? 0.4 : 1, transition: 'opacity 0.2s' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={trendData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                <ResponsiveContainer width="100%" height="100%" className="bg-transparent">
+                  <AreaChart data={trendData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }} className="bg-transparent" style={{ background: 'transparent' }}>
                     <defs>
                       <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor={isDark ? '#60A5FA' : '#3B82F6'} stopOpacity={0.35} />
@@ -916,6 +992,8 @@ export default function Dashboard() {
                     <YAxis tick={{ fill: chartTextColor, fontSize: 11 }} axisLine={{ stroke: chartGridColor }} tickLine={false} />
                     <Tooltip
                       contentStyle={tooltipStyle(isDark)}
+                      itemStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
+                      labelStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                       formatter={(value) => [`${value} млн ₽`, 'Выручка']}
                     />
                     <Legend wrapperStyle={{ fontSize: '12px', color: chartTextColor }} />
@@ -996,7 +1074,7 @@ export default function Dashboard() {
             )}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" style={{ opacity: teamTimeLoading ? 0.4 : 1, transition: 'opacity 0.2s' }}>
               <div className="lg:col-span-2 h-72">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" className="bg-transparent">
                   <ComposedChart
                     data={teamTimeData.map((u) => ({
                       name: u.full_name.split(' ').slice(0, 2).join(' '),
@@ -1006,6 +1084,8 @@ export default function Dashboard() {
                       bonus: u.bonus_points,
                     }))}
                     margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                    className="bg-transparent"
+                    style={{ background: 'transparent' }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
                     <XAxis dataKey="name" tick={{ fill: chartTextColor, fontSize: 11 }} axisLine={{ stroke: chartGridColor }} tickLine={false} />
@@ -1013,6 +1093,8 @@ export default function Dashboard() {
                     <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tick={{ fill: chartTextColor, fontSize: 11 }} axisLine={{ stroke: chartGridColor }} tickLine={false} />
                     <Tooltip
                       contentStyle={tooltipStyle(isDark)}
+                      itemStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
+                      labelStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                       formatter={(value, name) => {
                         if (name === 'hours') return [`${value} ч`, 'Активные часы'];
                         if (name === 'quality') return [`${value}`, 'Качество'];
@@ -1022,8 +1104,8 @@ export default function Dashboard() {
                       }}
                     />
                     <Legend wrapperStyle={{ fontSize: '12px', color: chartTextColor }} />
-                    <Bar yAxisId="left" dataKey="hours" name="Активные часы" fill="#3B82F6" radius={[4, 4, 0, 0]} fillOpacity={0.8} />
-                    <Bar yAxisId="left" dataKey="bonus" name="Баллы" fill="#D4AF37" radius={[4, 4, 0, 0]} fillOpacity={0.7} />
+                    <Bar yAxisId="left" dataKey="hours" name="Активные часы" fill="#3B82F6" radius={[4, 4, 0, 0]} fillOpacity={0.8} activeBar={false} />
+                    <Bar yAxisId="left" dataKey="bonus" name="Баллы" fill="#D4AF37" radius={[4, 4, 0, 0]} fillOpacity={0.7} activeBar={false} />
                     <Line yAxisId="right" type="monotone" dataKey="quality" name="Качество (0–100)" stroke="#0C7205" strokeWidth={2} dot={{ r: 3 }} />
                     <Line yAxisId="right" type="monotone" dataKey="speed" name="Скорость (0–100)" stroke="#8B5CF6" strokeWidth={2} dot={{ r: 3 }} />
                   </ComposedChart>
@@ -1107,7 +1189,7 @@ export default function Dashboard() {
             <div className="flex flex-col gap-2">
               {criticalAlerts.map((risk) => (
                 <div key={risk.id}
-                  onClick={() => navigate('/workflow')}
+                  onClick={() => navigate(risk.action_path || '/workflow')}
                   className="flex items-start gap-3 p-2 rounded-lg cursor-pointer transition-colors"
                   style={{ background: 'transparent' }}
                   onMouseEnter={(e) => { e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)'; }}
@@ -1117,7 +1199,7 @@ export default function Dashboard() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-sm font-medium leading-tight break-words" style={{ color: 'var(--text-primary)' }}>{risk.title}</span>
-                      <span onClick={(e) => { e.stopPropagation(); navigate('/workflow'); }} className="text-xs shrink-0 cursor-pointer hover:underline mt-0.5" style={{ color: risk.color }}>
+                      <span onClick={(e) => { e.stopPropagation(); navigate(risk.action_path || '/workflow'); }} className="text-xs shrink-0 cursor-pointer hover:underline mt-0.5" style={{ color: risk.color }}>
                         {risk.action} →
                       </span>
                     </div>

@@ -14,7 +14,8 @@ from app.modules.documents.models import Document
 from app.modules.remarks.models import Remark
 from app.modules.time_tracking.models import TimeSession
 from app.modules.tenders.models import Tender
-from app.modules.gamification.models import GamificationEvent
+from app.modules.srm.models import Contract, Invoice
+from app.modules.gamification.models import GamificationEvent, Notification
 from app.modules.analytics.schemas import (
     DepartmentEmployee,
     DepartmentLoadData,
@@ -596,27 +597,35 @@ async def get_trend(
     db: AsyncSession = Depends(_get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    """Динамика выручки: сумма выигранных тендеров по периоду."""
+    """Динамика выручки: сумма активных договоров по периоду.
+
+    Источник — договоры (srm_contracts.amount) со статусами approved,
+    signed, active, completed.
+    """
     now = datetime.now(timezone.utc)
     intervals = _trend_intervals(period, now)
     window_start = intervals[0][0]
 
+    active_statuses = {"approved", "signed", "active", "completed"}
     result = await db.execute(
-        select(Tender.our_price, Tender.nmc, Tender.created_at).where(
+        select(Contract.amount, Contract.created_at).where(
             and_(
-                Tender.status == "won",
-                Tender.created_at >= window_start,
+                Contract.status.in_(active_statuses),
+                Contract.created_at >= window_start,
             )
         )
     )
 
     revenue_by_interval: dict[int, float] = {}
-    for our_price, nmc, created_at in result.all():
+    for amount, created_at in result.all():
         if created_at is None:
+            continue
+        price = float(amount) if amount else 0.0
+        if price <= 0:
             continue
         for idx, (istart, iend, _label) in enumerate(intervals):
             if istart <= created_at < iend:
-                revenue_by_interval[idx] = revenue_by_interval.get(idx, 0.0) + (our_price or nmc or 0.0)
+                revenue_by_interval[idx] = revenue_by_interval.get(idx, 0.0) + price
                 break
 
     points = [
@@ -638,45 +647,51 @@ async def get_finance_summary(
     db: AsyncSession = Depends(_get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    """Финансовый блок дашборда: план выручки/прибыли и средняя маржа по тендерам.
+    """Финансовый блок дашборда: план выручки/прибыли и средняя маржа по договорам.
 
-    Источник — карточки тендеров (our_price, margin_pct, nmc). Дебиторской
-    задолженности источника данных нет — receivables возвращается null.
+    Источник — договоры (srm_contracts.amount, margin_pct). Дебиторская
+    задолженность считается по счетам (srm_invoices) со статусом не paid.
     """
     start_date = _parse_period_start(period)
-    query = select(Tender.status, Tender.our_price, Tender.nmc, Tender.margin_pct)
+
+    # --- Договоры ---
+    contract_query = select(Contract.status, Contract.amount, Contract.margin_pct)
     if start_date is not None:
-        query = query.where(Tender.created_at >= start_date)
+        contract_query = contract_query.where(Contract.created_at >= start_date)
 
-    result = await db.execute(query)
-    rows = result.all()
+    contract_result = await db.execute(contract_query)
+    contract_rows = contract_result.all()
 
-    pipeline_statuses = {"draft", "review", "approved", "sent"}
+    active_statuses = {"approved", "signed", "active", "completed"}
     revenue_plan = 0.0
     profit_plan = 0.0
-    revenue_won = 0.0
     margin_weighted_sum = 0.0
     margin_weight = 0.0
-    for status, our_price, nmc, margin_pct in rows:
-        price = our_price or nmc or 0.0
-        if status in pipeline_statuses or status == "won":
+    for status, amount, margin_pct in contract_rows:
+        price = float(amount) if amount else 0.0
+        margin = float(margin_pct) if margin_pct else 0.0
+        if status in active_statuses and price > 0:
             revenue_plan += price
-            if margin_pct:
-                profit_plan += price * margin_pct / 100
-        if status == "won":
-            revenue_won += price
-        if margin_pct and price > 0 and status not in ("cancelled", "archived"):
-            margin_weighted_sum += margin_pct * price
+            if margin:
+                profit_plan += price * margin / 100
+            margin_weighted_sum += margin * price
             margin_weight += price
 
     avg_margin = round(margin_weighted_sum / margin_weight, 1) if margin_weight > 0 else 0.0
 
+    # --- Дебиторская задолженность (счета не оплачены) ---
+    receivables_query = select(func.sum(Invoice.amount)).where(Invoice.status != "paid")
+    if start_date is not None:
+        receivables_query = receivables_query.where(Invoice.created_at >= start_date)
+    receivables_result = await db.execute(receivables_query)
+    receivables = float(receivables_result.scalar() or 0.0)
+
     return {
         "revenue_plan_m": round(revenue_plan / 1_000_000, 1),
-        "revenue_won_m": round(revenue_won / 1_000_000, 1),
+        "revenue_won_m": round(revenue_plan / 1_000_000, 1),
         "profit_plan_m": round(profit_plan / 1_000_000, 1),
         "avg_margin_pct": avg_margin,
-        "receivables_m": None,
+        "receivables_m": round(receivables / 1_000_000, 1) if receivables > 0 else None,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -1162,6 +1177,9 @@ async def get_action_items(
             "color": "#DC2626",
             "action": "Открыть",
             "type": "task",
+            "category": "task",
+            "entity_id": task.id,
+            "link": f"/project-tasks/{task.id}" if task.project_id else f"/tasks/{task.id}",
         })
 
     # 2. Remarks without response (> 3 days old, not closed/resolved)
@@ -1189,6 +1207,9 @@ async def get_action_items(
             "color": "#D4AF37",
             "action": "Ответить",
             "type": "remark",
+            "category": "remark",
+            "entity_id": remark.id,
+            "link": f"/documents/{remark.document_id}?tab=remarks" if remark.document_id else "/remarks",
         })
 
     # 3. Documents in review > 5 days
@@ -1212,8 +1233,11 @@ async def get_action_items(
             "text": f"Согласование: {doc.name}",
             "deadline": f"{days_old} дн. на согласовании",
             "color": "#2563EB",
-            "action": "Перейти",
+            "action": "Ответить",
             "type": "document",
+            "category": "approval",
+            "entity_id": doc.id,
+            "link": f"/documents/{doc.id}?tab=approval",
         })
 
     # 4. Tenders with deadline < 7 days (and not finalized)
@@ -1241,6 +1265,34 @@ async def get_action_items(
             "color": "#8B5CF6",
             "action": "Подать",
             "type": "tender",
+            "category": "tender",
+            "entity_id": tender.id,
+            "link": f"/portfolio?tender={tender.id}",
+        })
+
+    # 5. Unread notifications for current user
+    unread_notifications_result = await db.execute(
+        select(Notification).where(
+            and_(
+                Notification.user_id == current_user.id,
+                Notification.is_read.is_(False),
+            )
+        ).limit(10)
+    )
+    unread_notifications = unread_notifications_result.scalars().all()
+    for n in unread_notifications:
+        meta = n.meta or {}
+        link = meta.get("link", "/notifications")
+        items.append({
+            "id": f"notification_{n.id}",
+            "text": n.title,
+            "deadline": "Требуется ознакомление",
+            "color": "#14B8A6",
+            "action": "Ответить",
+            "type": "notification",
+            "category": "notification",
+            "entity_id": n.id,
+            "link": link,
         })
 
     return {

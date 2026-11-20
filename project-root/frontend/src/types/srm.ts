@@ -56,6 +56,7 @@ export interface Contract {
   supplier_name: string;
   status: ContractStatus;
   amount: number;
+  margin_pct?: number;
   currency: string;
   start_date: string;
   end_date: string;

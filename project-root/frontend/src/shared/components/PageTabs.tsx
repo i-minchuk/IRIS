@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 export interface PageTab<T extends string> {
   key: T;
   label: string;
+  shortLabel?: string;
   icon?: ReactNode;
   count?: number;
   color?: string;
@@ -13,6 +14,8 @@ interface PageTabsProps<T extends string> {
   active: T;
   onChange: (tab: T) => void;
   color?: string;
+  className?: string;
+  size?: 'sm' | 'md';
 }
 
 function hexToRgba(hex: string, alpha: number) {
@@ -38,12 +41,24 @@ function hexToRgba(hex: string, alpha: number) {
  *   onChange={setTab}
  * />
  */
-export function PageTabs<T extends string>({ tabs, active, onChange, color = '#4F7A4C' }: PageTabsProps<T>) {
+export function PageTabs<T extends string>({
+  tabs,
+  active,
+  onChange,
+  color = '#4F7A4C',
+  className = '',
+  size = 'md',
+}: PageTabsProps<T>) {
+  const sizeClasses = size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-xs';
+
   return (
-    <div className="flex items-center gap-1 flex-wrap">
+    <div className={`flex items-center gap-1 flex-wrap ${className}`}>
       {tabs.map((tab) => {
         const isActive = active === tab.key;
         const label = tab.count !== undefined ? `${tab.label} (${tab.count})` : tab.label;
+        const shortLabel = tab.count !== undefined && tab.shortLabel
+          ? `${tab.shortLabel} (${tab.count})`
+          : tab.shortLabel;
         const tabColor = tab.color ?? color;
         const softBg = hexToRgba(tabColor, 0.15);
         const softGlow = hexToRgba(tabColor, 0.25);
@@ -51,7 +66,7 @@ export function PageTabs<T extends string>({ tabs, active, onChange, color = '#4
           <button
             key={tab.key}
             onClick={() => onChange(tab.key)}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5"
+            className={`${sizeClasses} font-medium rounded-lg transition-all flex items-center gap-1.5`}
             style={{
               color: isActive ? tabColor : 'var(--text-secondary)',
               backgroundColor: isActive ? softBg : 'var(--bg-surface-2)',
@@ -60,7 +75,14 @@ export function PageTabs<T extends string>({ tabs, active, onChange, color = '#4
             }}
           >
             {tab.icon}
-            {label}
+            {shortLabel ? (
+              <>
+                <span className="hidden lg:inline-block 2xl:hidden">{shortLabel}</span>
+                <span className="hidden 2xl:inline-block">{label}</span>
+              </>
+            ) : (
+              <span className="hidden sm:inline-block">{label}</span>
+            )}
           </button>
         );
       })}

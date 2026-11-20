@@ -1,5 +1,7 @@
 import React, { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { MTOItem, ProductionProject } from '../../types/production';
+import { FileText } from 'lucide-react';
 
 interface Props {
   mtoItems: MTOItem[];
@@ -7,6 +9,8 @@ interface Props {
 }
 
 export const MTOStatus: React.FC<Props> = ({ mtoItems, projects }) => {
+  const navigate = useNavigate();
+
   const byProject = useMemo(() => {
     const grouped: Record<string, MTOItem[]> = {};
     mtoItems.forEach(m => {
@@ -67,6 +71,8 @@ export const MTOStatus: React.FC<Props> = ({ mtoItems, projects }) => {
               <div className="space-y-2">
                 {items.map(item => {
                   const st = statusColors[item.status];
+                  const requestId = item.id.startsWith('pr-') ? item.id.replace('pr-', '') : '';
+
                   return (
                     <div key={item.id} className="flex items-center gap-3 text-xs p-2 rounded" style={{ backgroundColor: 'var(--iris-bg-app)' }}>
                       <span
@@ -86,6 +92,17 @@ export const MTOStatus: React.FC<Props> = ({ mtoItems, projects }) => {
                         <span style={{ color: 'var(--iris-accent-green)' }}>
                           Факт: {new Date(item.actualDelivery).toLocaleDateString('ru-RU')}
                         </span>
+                      )}
+                      {requestId && (
+                        <button
+                          onClick={() => navigate(`/portfolio?tab=srm&srm_tab=invoices&create=1&purchase_request_id=${requestId}`)}
+                          className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium transition-colors hover:opacity-90"
+                          style={{ backgroundColor: 'var(--iris-accent-cyan)', color: '#ffffff' }}
+                          title="Создать счёт поставщика"
+                        >
+                          <FileText size={12} />
+                          Создать счёт
+                        </button>
                       )}
                     </div>
                   );

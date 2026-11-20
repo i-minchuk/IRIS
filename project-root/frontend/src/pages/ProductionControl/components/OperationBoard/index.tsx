@@ -5,9 +5,12 @@ import { OPERATION_STATUS_COLORS } from '../../constants/production';
 interface Props {
   operations: Operation[];
   projects: ProductionProject[];
+  selectedProject?: ProductionProject | null;
 }
 
-export const OperationBoard: React.FC<Props> = ({ operations, projects }) => {
+export const OperationBoard: React.FC<Props> = ({ operations, projects, selectedProject }) => {
+  const visibleProjects = selectedProject ? [selectedProject] : projects;
+
   const byProject = useMemo(() => {
     const grouped: Record<string, Operation[]> = {};
     operations.forEach(op => {
@@ -22,7 +25,7 @@ export const OperationBoard: React.FC<Props> = ({ operations, projects }) => {
       <h2 className="text-lg font-bold mb-4" style={{ color: 'var(--text-primary)' }}>🔧 ТЕХНОЛОГИЧЕСКИЕ КАРТЫ</h2>
 
       <div className="space-y-4">
-        {projects.map(project => {
+        {visibleProjects.map(project => {
           const ops = byProject[project.id] || [];
 
           return (
@@ -44,17 +47,23 @@ export const OperationBoard: React.FC<Props> = ({ operations, projects }) => {
                 </div>
               ) : (
               <div className="flex items-center gap-2 overflow-x-auto pb-2">
-                {ops.sort((a, b) => a.sequence - b.sequence).map((op, i) => {
+                {(() => {
+                  const sorted = ops.sort((a, b) => a.sequence - b.sequence);
+                  const currentOpId = sorted.find((o) => o.status !== 'completed')?.id;
+                  return sorted.map((op, i) => {
                   const colors = OPERATION_STATUS_COLORS[op.status];
-                  const isLast = i === ops.length - 1;
+                  const isLast = i === sorted.length - 1;
+                  const isCurrent = op.id === currentOpId;
 
                   return (
                     <React.Fragment key={op.id}>
                       <div
                         className="flex-shrink-0 p-3 rounded-lg border min-w-[180px]"
                         style={{
-                          borderColor: colors.border,
-                          backgroundColor: op.status === 'in_progress' ? 'color-mix(in srgb, ' + colors.border + ' 12%, var(--iris-bg-app))' : 'var(--iris-bg-app)'
+                          borderColor: isCurrent ? 'var(--iris-accent-amber)' : colors.border,
+                          borderWidth: isCurrent ? '3px' : '1px',
+                          boxShadow: isCurrent ? '0 0 0 4px color-mix(in srgb, var(--iris-accent-amber) 20%, transparent)' : undefined,
+                          backgroundColor: isCurrent ? 'color-mix(in srgb, var(--iris-accent-amber) 10%, var(--iris-bg-app))' : (op.status === 'in_progress' ? 'color-mix(in srgb, ' + colors.border + ' 12%, var(--iris-bg-app))' : 'var(--iris-bg-app)')
                         }}
                       >
                         <div className="text-xs font-bold" style={{ color: colors.text }}>
@@ -75,7 +84,8 @@ export const OperationBoard: React.FC<Props> = ({ operations, projects }) => {
                       {!isLast && <span style={{ color: 'var(--text-muted)' }}>→</span>}
                     </React.Fragment>
                   );
-                })}
+                });
+              })()}
               </div>
               )}
             </div>

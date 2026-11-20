@@ -15,6 +15,20 @@ interface RenderedPage {
   canvas: HTMLCanvasElement;
 }
 
+/** Загружает файл по API-URL с авторизацией и возвращает blob URL. */
+async function fetchFileAsBlobUrl(fileUrl: string): Promise<string> {
+  const token = localStorage.getItem('access_token');
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetch(fileUrl, { headers });
+  if (!response.ok) {
+    throw new Error(`Ошибка загрузки файла: ${response.status} ${response.statusText}`);
+  }
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
+}
+
 export const PDFViewer: React.FC<ViewerProps> = ({
   file,
   fileUrl,
@@ -31,12 +45,45 @@ export const PDFViewer: React.FC<ViewerProps> = ({
   const [scale, setScale] = useState(1.0);
   const [fitMode, setFitMode] = useState(true); // вписать страницу по ширине
   const [renderedPages, setRenderedPages] = useState<Map<number, RenderedPage>>(new Map());
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const basePageWidthRef = useRef<number | null>(null);
   const hasSource = Boolean(file || fileUrl);
 
-  // Загрузка PDF документа (из File или URL)
+  // Загрузка remote файла в blob URL (pdf.js не передаёт Authorization header)
+  useEffect(() => {
+    if (mock || !fileUrl || file) return;
+
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    setIsLoading(true);
+    setError(null);
+
+    (async () => {
+      try {
+        objectUrl = await fetchFileAsBlobUrl(fileUrl);
+        if (cancelled) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          return;
+        }
+        setPdfBlobUrl(objectUrl);
+      } catch (err) {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Не удалось загрузить PDF');
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [fileUrl, file, mock]);
+
+  // Загрузка PDF документа (из File или blob URL)
   useEffect(() => {
     if (mock || !hasSource) return;
 
@@ -50,8 +97,10 @@ export const PDFViewer: React.FC<ViewerProps> = ({
         if (file) {
           const buffer = await file.arrayBuffer();
           source = new Uint8Array(buffer);
+        } else if (pdfBlobUrl) {
+          source = pdfBlobUrl;
         } else {
-          source = fileUrl!;
+          return;
         }
         const loadingTask = pdfjsLib.getDocument(source as any);
         const pdf = await loadingTask.promise;
@@ -71,7 +120,7 @@ export const PDFViewer: React.FC<ViewerProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [file, fileUrl, mock, hasSource]);
+  }, [file, pdfBlobUrl, mock, hasSource]);
 
   // Базовая ширина первой страницы при масштабе 1 — нужна для автоподгонки
   useEffect(() => {
@@ -86,21 +135,16 @@ export const PDFViewer: React.FC<ViewerProps> = ({
     };
   }, [pdfDoc]);
 
-  // Автоподгонка масштаба под ширину области просмотра (в т.ч. при развороте на весь экран)
+  // Автоподгонка масштаба под ширину области просмотра (однократно после получения basePageWidth)
   useEffect(() => {
-    if (!fitMode) return;
+    if (!fitMode || !pdfDoc) return;
     const el = containerRef.current;
     if (!el) return;
-    const applyFit = () => {
-      const base = basePageWidthRef.current;
-      if (!base) return;
-      const next = Math.min(4.0, Math.max(0.5, (el.clientWidth - 32) / base));
-      setScale(Number(next.toFixed(2)));
-    };
-    applyFit();
-    const ro = new ResizeObserver(applyFit);
-    ro.observe(el);
-    return () => ro.disconnect();
+    const base = basePageWidthRef.current;
+    if (!base) return;
+    const next = Math.min(4.0, Math.max(0.5, (el.clientWidth - 32) / base));
+    const rounded = Number(next.toFixed(2));
+    setScale((prev) => (Math.abs(rounded - prev) > 0.001 ? rounded : prev));
   }, [fitMode, pdfDoc]);
 
   // Рендеринг текущей страницы + буфер (prev/next)
@@ -137,12 +181,31 @@ export const PDFViewer: React.FC<ViewerProps> = ({
     renderPage(currentPage);
     if (currentPage > 1) renderPage(currentPage - 1);
     if (currentPage < totalPages) renderPage(currentPage + 1);
-  }, [pdfDoc, currentPage, totalPages, renderPage]);
+  }, [pdfDoc, currentPage, totalPages, scale, renderPage]);
 
   // Очистка кэша при изменении масштаба
   useEffect(() => {
     setRenderedPages(new Map());
   }, [scale]);
+
+  // Отрисовка текущей страницы на видимом canvas (однократно при смене страницы/масштаба)
+  const currentPageData = useMemo(
+    () => renderedPages.get(currentPage),
+    [renderedPages, currentPage],
+  );
+
+  useEffect(() => {
+    const canvasEl = canvasRef.current;
+    if (!canvasEl || !currentPageData) return;
+
+    canvasEl.width = currentPageData.canvas.width;
+    canvasEl.height = currentPageData.canvas.height;
+    const ctx = canvasEl.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+      ctx.drawImage(currentPageData.canvas, 0, 0);
+    }
+  }, [currentPageData]);
 
   const handleZoomIn = useCallback(() => { setFitMode(false); setScale((prev) => Math.min(prev + 0.25, 3.0)); }, []);
   const handleZoomOut = useCallback(() => { setFitMode(false); setScale((prev) => Math.max(prev - 0.25, 0.5)); }, []);
@@ -315,25 +378,6 @@ export const PDFViewer: React.FC<ViewerProps> = ({
     [fileName],
   );
 
-  const currentPageData = renderedPages.get(currentPage);
-
-  const errorActions = (file || fileUrl) ? (
-    <button
-      type="button"
-      onClick={handleDownload}
-      style={{
-        background: 'var(--accent-engineering)',
-        color: 'var(--text-inverse)',
-        padding: '8px 16px',
-        borderRadius: '6px',
-        border: 'none',
-        cursor: 'pointer',
-      }}
-    >
-      Скачать файл
-    </button>
-  ) : null;
-
   return (
     <ViewerShell
       file={file}
@@ -346,7 +390,6 @@ export const PDFViewer: React.FC<ViewerProps> = ({
       loading={isLoading}
       error={error}
       loadingText="Загрузка PDF..."
-      errorActions={errorActions}
       showZoom
       zoom={scale}
       onZoomIn={handleZoomIn}
@@ -380,14 +423,7 @@ export const PDFViewer: React.FC<ViewerProps> = ({
         >
           {currentPageData ? (
             <canvas
-              ref={(el) => {
-                if (el && currentPageData) {
-                  el.width = currentPageData.canvas.width;
-                  el.height = currentPageData.canvas.height;
-                  const ctx = el.getContext('2d');
-                  if (ctx) ctx.drawImage(currentPageData.canvas, 0, 0);
-                }
-              }}
+              ref={canvasRef}
               className={styles.pdfPage}
               style={{ margin: 'auto', flexShrink: 0, display: 'block' }}
             />

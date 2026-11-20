@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   GitBranch, Clock, AlertTriangle, CheckCircle, ExternalLink, ChevronDown, ChevronUp,
 } from 'lucide-react';
@@ -14,6 +14,7 @@ interface Props {
 }
 
 export function WorkflowDeadlineWidget({ isDark }: Props) {
+  const navigate = useNavigate();
   const [data, setData] = useState<DeadlineOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -82,8 +83,13 @@ export function WorkflowDeadlineWidget({ isDark }: Props) {
               return (
                 <div
                   key={r.step_id}
-                  className="flex items-start gap-2.5 p-2 rounded-lg transition-colors"
+                  className="flex items-start gap-2.5 p-2 rounded-lg transition-colors cursor-pointer"
                   style={{ background: 'transparent', borderLeft: `3px solid ${overdue ? '#DC2626' : '#0EA5E9'}` }}
+                  onClick={() => {
+                    if (r.document_id) {
+                      navigate(`/documents/${r.document_id}?tab=workflow`);
+                    }
+                  }}
                   onMouseEnter={(e) => { e.currentTarget.style.background = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)'; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
                 >
@@ -98,6 +104,7 @@ export function WorkflowDeadlineWidget({ isDark }: Props) {
                           className="shrink-0"
                           style={{ color: 'var(--text-muted)' }}
                           title="Открыть документооборот"
+                          onClick={(e) => e.stopPropagation()}
                         >
                           <ExternalLink size={11} />
                         </Link>

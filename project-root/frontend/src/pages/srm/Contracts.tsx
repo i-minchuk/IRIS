@@ -186,6 +186,7 @@ export default function ContractsPage() {
       options: customers.map(c => ({ value: String(c.id), label: c.name })),
     },
     { key: 'amount', label: 'Сумма', type: 'number', required: true, placeholder: '0' },
+    { key: 'margin_pct', label: 'Маржа, %', type: 'number', placeholder: '0' },
     {
       key: 'currency', label: 'Валюта', type: 'select', defaultValue: 'RUB',
       options: [
@@ -240,6 +241,7 @@ export default function ContractsPage() {
       supplier_name: values.supplier_name ?? '',
       status: 'draft',
       amount: parseFloat(values.amount) || 0,
+      margin_pct: values.margin_pct ? parseFloat(values.margin_pct) : undefined,
       currency: values.currency || 'RUB',
       project_id: Number(values.project_id),
       project_name: values.project_name ?? '',
@@ -265,6 +267,7 @@ export default function ContractsPage() {
       supplier_id: Number(values.supplier_id),
       supplier_name: values.supplier_name ?? '',
       amount: parseFloat(values.amount) || 0,
+      margin_pct: values.margin_pct ? parseFloat(values.margin_pct) : undefined,
       currency: values.currency || 'RUB',
       project_id: Number(values.project_id),
       project_name: values.project_name ?? '',

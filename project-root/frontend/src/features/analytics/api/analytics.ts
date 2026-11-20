@@ -218,6 +218,9 @@ export interface ActionItem {
   color: string;
   action: string;
   type?: string;
+  category?: 'task' | 'remark' | 'approval' | 'document' | 'tender' | 'notification' | string;
+  entity_id?: number | string;
+  link?: string;
 }
 
 export interface ActionItemsData {
@@ -226,7 +229,7 @@ export interface ActionItemsData {
   updated_at: string;
 }
 
-export type AnalyticsPeriod = 'today' | 'week' | 'month' | 'quarter';
+export type AnalyticsPeriod = 'today' | 'week' | 'month' | 'quarter' | 'year';
 
 export interface TeamTimeAnalytics {
   user_id: number;

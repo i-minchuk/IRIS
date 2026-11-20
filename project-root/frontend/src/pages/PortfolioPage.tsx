@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { useTabState } from '@/shared/hooks/useTabState';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { PageTabs } from '@/shared/components/PageTabs';
 import { useAuth } from '@/context/useAuth';
 
 /* ─── Lazy tab contents ─── */
@@ -39,15 +40,13 @@ const SRM_TABS = [
 /* ─── Main tabs ─── */
 // Same violet accent as the "Портфель заказов" nav item in Layout.tsx
 const PORTFOLIO_ACCENT = '#7C3AED';
-const PORTFOLIO_ACCENT_SOFT = 'rgba(124, 58, 237, 0.15)';
-const PORTFOLIO_ICON_GLOW = 'rgba(124, 58, 237, 0.55)';
 
 const MAIN_TABS = [
-  { id: 'tenders' as const, label: 'Тендеры', shortLabel: 'Тендеры', icon: <Gavel size={16} /> },
-  { id: 'contracts' as const, label: 'Договоры', shortLabel: 'Договоры', icon: <FileSignature size={16} /> },
-  { id: 'projects' as const, label: 'Проекты', shortLabel: 'Проекты', icon: <FolderKanban size={16} /> },
-  { id: 'srm' as const, label: 'Закупка/МТО', shortLabel: 'Закупка', icon: <ShoppingCart size={16} /> },
-  { id: 'archive' as const, label: 'Архив', shortLabel: 'Архив', icon: <Archive size={16} /> },
+  { key: 'tenders' as const, label: 'Тендеры', shortLabel: 'Тендеры', icon: <Gavel size={16} /> },
+  { key: 'contracts' as const, label: 'Договоры', shortLabel: 'Договоры', icon: <FileSignature size={16} /> },
+  { key: 'projects' as const, label: 'Проекты', shortLabel: 'Проекты', icon: <FolderKanban size={16} /> },
+  { key: 'srm' as const, label: 'Закупка/МТО', shortLabel: 'Закупка', icon: <ShoppingCart size={16} /> },
+  { key: 'archive' as const, label: 'Архив', shortLabel: 'Архив', icon: <Archive size={16} /> },
 ];
 
 type MainTab = 'tenders' | 'contracts' | 'projects' | 'srm' | 'archive';
@@ -63,44 +62,8 @@ const TAB_PERMISSION: Record<MainTab, string> = {
   archive: 'archive.read',
 };
 
-/** Строка подвкладок — визуально подчинённый уровень ниже MAIN_TABS. */
-function SubTabs<T extends string>({ tabs, active, onChange }: {
-  tabs: readonly { id: T; label: string }[];
-  active: T;
-  onChange: (id: T) => void;
-}) {
-  return (
-    <div
-      className="flex items-center gap-1.5 flex-wrap pl-3 ml-1"
-      style={{ borderLeft: '2px solid var(--border-default)' }}
-    >
-      {tabs.map((tab) => {
-        const isActive = active === tab.id;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => onChange(tab.id)}
-            className="px-2.5 py-1 text-xs font-medium rounded-md transition-all"
-            style={{
-              backgroundColor: isActive ? 'var(--bg-surface-2)' : 'transparent',
-              color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
-              border: isActive ? '1px solid var(--border-default)' : '1px solid transparent',
-            }}
-            onMouseEnter={(e) => {
-              if (!isActive) e.currentTarget.style.color = 'var(--text-secondary)';
-            }}
-            onMouseLeave={(e) => {
-              if (!isActive) e.currentTarget.style.color = 'var(--text-muted)';
-            }}
-          >
-            {tab.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+const TENDER_TAB_ITEMS = TENDER_TABS.map((t) => ({ key: t.id, label: t.label }));
+const SRM_TAB_ITEMS = SRM_TABS.map((t) => ({ key: t.id, label: t.label }));
 
 export default function PortfolioPage() {
   const navigate = useNavigate();
@@ -121,11 +84,11 @@ export default function PortfolioPage() {
     if (!perms) return true; // права ещё не загружены — фолбэк allow, бэкенд отсечёт
     return perms.includes('*') || perms.includes(perm);
   };
-  const visibleTabs = MAIN_TABS.filter(t => canTab(TAB_PERMISSION[t.id]));
+  const visibleTabs = MAIN_TABS.filter(t => canTab(TAB_PERMISSION[t.key]));
   // Текущая вкладка: только из видимых; иначе — первая доступная
-  const currentTab: MainTab = visibleTabs.some(t => t.id === activeTab)
+  const currentTab: MainTab = visibleTabs.some(t => t.key === activeTab)
     ? activeTab
-    : (visibleTabs[0]?.id ?? 'tenders');
+    : (visibleTabs[0]?.key ?? 'tenders');
 
   // Sync with URL query params
   const tabParam = searchParams.get('tab');
@@ -137,7 +100,7 @@ export default function PortfolioPage() {
     if (tabParam === 'solutions' || tabParam === 'templates') {
       setActiveTab('tenders');
       setTenderTab(tabParam);
-    } else if (tabParam && MAIN_TABS.some(t => t.id === tabParam)) {
+    } else if (tabParam && MAIN_TABS.some(t => t.key === tabParam)) {
       setActiveTab(tabParam as MainTab);
     }
     if (tenderTabParam && TENDER_TABS.some(t => t.id === tenderTabParam)) {
@@ -188,43 +151,19 @@ export default function PortfolioPage() {
       </div>
 
       {/* Main tabs */}
-      <div className="flex items-center gap-1 mb-6 border-b pb-1" style={{ borderColor: 'var(--border-default)' }}>
-        {visibleTabs.map((tab) => {
-          const isActive = currentTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => handleTabChange(tab.id)}
-              title={tab.label}
-              className="flex items-center gap-2 px-2 lg:px-3 xl:px-4 py-2 text-sm font-medium rounded-t-lg transition-all"
-              style={{
-                color: isActive ? PORTFOLIO_ACCENT : 'var(--text-secondary)',
-                backgroundColor: isActive ? PORTFOLIO_ACCENT_SOFT : 'transparent',
-                borderBottom: isActive ? `2px solid ${PORTFOLIO_ACCENT}` : '2px solid transparent',
-              }}
-              onMouseEnter={(e) => {
-                if (!isActive) e.currentTarget.style.backgroundColor = 'var(--iris-bg-hover)';
-              }}
-              onMouseLeave={(e) => {
-                if (!isActive) e.currentTarget.style.backgroundColor = 'transparent';
-              }}
-            >
-              <span style={{ color: isActive ? PORTFOLIO_ACCENT : 'var(--text-muted)', filter: isActive ? `drop-shadow(0 0 4px ${PORTFOLIO_ICON_GLOW})` : 'none' }}>
-                {tab.icon}
-              </span>
-              {/* <1024px: только иконка; 1024–1535px: короткая подпись; ≥1536px: полная */}
-              <span className="hidden lg:inline-block 2xl:hidden">{tab.shortLabel}</span>
-              <span className="hidden 2xl:inline-block">{tab.label}</span>
-            </button>
-          );
-        })}
+      <div className="mb-6">
+        <PageTabs
+          tabs={visibleTabs}
+          active={currentTab}
+          onChange={handleTabChange}
+          color={PORTFOLIO_ACCENT}
+        />
       </div>
 
       {/* Content */}
       {currentTab === 'tenders' && (
         <div className="space-y-4">
-          <SubTabs tabs={TENDER_TABS} active={activeTenderTab} onChange={setTenderTab} />
+          <PageTabs tabs={TENDER_TAB_ITEMS} active={activeTenderTab} onChange={setTenderTab} size="sm" color={PORTFOLIO_ACCENT} />
           {activeTenderTab === 'tenders' && <TendersPage />}
           {activeTenderTab === 'customers' && <SuppliersPage variant="customer" />}
           {activeTenderTab === 'solutions' && <SolutionsView />}
@@ -237,7 +176,7 @@ export default function PortfolioPage() {
 
       {currentTab === 'srm' && (
         <div className="space-y-4">
-          <SubTabs tabs={SRM_TABS} active={activeSrmTab} onChange={setSrmTab} />
+          <PageTabs tabs={SRM_TAB_ITEMS} active={activeSrmTab} onChange={setSrmTab} size="sm" color={PORTFOLIO_ACCENT} />
           {activeSrmTab === 'suppliers' && <SuppliersPage />}
           {activeSrmTab === 'purchase-requests' && <PurchaseRequestsPage />}
           {activeSrmTab === 'orders' && <OrdersPage />}

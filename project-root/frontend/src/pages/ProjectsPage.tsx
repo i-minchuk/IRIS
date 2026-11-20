@@ -18,6 +18,7 @@ import type { Tender } from '@/features/tenders/types/tender';
 import { getProjects, type Project } from '@/features/projects/api/projects';
 import { analyticsApi, type DocumentProjectSummary } from '@/features/analytics/api/analytics';
 import { PROPOSAL_TEMPLATE } from '@/features/tenders/utils/proposalTemplate';
+import { PageTabs } from '@/shared/components/PageTabs';
 
 /* ═══════════════════════════════════════════════════════════
    TYPES
@@ -52,38 +53,14 @@ interface TenderItem {
    SUB-TABS (Архив-стиль)
    ═══════════════════════════════════════════════════════════ */
 type TabKey = 'tenders' | 'solutions' | 'templates' | 'projects';
-const TAB_COLOR = '#8B5CF6';
+const TAB_COLOR = '#7C3AED';
 
-function PageTabs({ active, onChange }: { active: TabKey; onChange: (t: TabKey) => void }) {
-  const tabs: { key: TabKey; label: string; icon: React.ReactNode }[] = [
-    { key: 'tenders', label: 'Тендеры', icon: <Gavel size={16} /> },
-    { key: 'solutions', label: 'Типовые решения', icon: <HardHat size={16} /> },
-    { key: 'templates', label: 'Шаблоны', icon: <FileText size={16} /> },
-    { key: 'projects', label: 'Проекты', icon: <FolderKanban size={16} /> },
-  ];
-
-  return (
-    <div className="flex items-center gap-1 border-b" style={{ borderColor: 'var(--border-divider)' }}>
-      {tabs.map((tab) => {
-        const isActive = active === tab.key;
-        return (
-          <button
-            key={tab.key}
-            onClick={() => onChange(tab.key)}
-            className="relative px-4 py-2.5 text-sm font-medium transition-all flex items-center gap-2"
-            style={{
-              color: isActive ? TAB_COLOR : 'var(--text-secondary)',
-              backgroundColor: isActive ? `${TAB_COLOR}26` : 'transparent',
-            }}
-          >
-            {tab.icon} {tab.label}
-            {isActive && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 h-0.5 w-4/5 rounded-full" style={{ backgroundColor: TAB_COLOR, boxShadow: `0 0 8px ${TAB_COLOR}` }} />}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+const PROJECT_TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
+  { key: 'tenders', label: 'Тендеры', icon: <Gavel size={16} /> },
+  { key: 'solutions', label: 'Типовые решения', icon: <HardHat size={16} /> },
+  { key: 'templates', label: 'Шаблоны', icon: <FileText size={16} /> },
+  { key: 'projects', label: 'Проекты', icon: <FolderKanban size={16} /> },
+];
 
 /* ═══════════════════════════════════════════════════════════
    FILTER BAR
@@ -799,7 +776,7 @@ export default function ProjectsPage() {
       <div className="px-6 pt-2 pb-2">
         <h1 className="sr-only" style={{ color: 'var(--text-primary)' }}>Портфель заказов</h1>
         <p className="text-base md:text-lg font-medium leading-relaxed mt-1 mb-4" style={{ color: 'var(--text-secondary)' }}>Управление тендерами, проектами и документооборотом</p>
-        <PageTabs active={activeTab} onChange={setActiveTab} />
+        <PageTabs tabs={PROJECT_TABS} active={activeTab} onChange={setActiveTab} color={TAB_COLOR} />
       </div>
 
       <div style={{ padding: '1.5rem' }}>

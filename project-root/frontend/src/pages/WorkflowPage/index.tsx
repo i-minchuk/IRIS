@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getTasks } from '@/features/tasks/api/tasks';
 import { getRemarks } from '@/features/remarks/api/remarks';
-import type { Task } from '@/types';
+import type { Task } from '@/features/tasks/types';
 import type { RemarkListItem } from '@/types/remarks';
 import { Loader2, CheckCircle2, Circle, AlertCircle, ArrowRight, Upload, Search, FileCheck, Archive, Plus, Filter } from 'lucide-react';
 import {

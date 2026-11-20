@@ -8,6 +8,7 @@ import type { Invoice, InvoiceStatus } from '@/types/srm';
 import { FileText, Calendar, AlertCircle, TrendingUp, Plus, Send } from 'lucide-react';
 import { EmptyState } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 const STATUS_CONFIG: Record<InvoiceStatus, { label: string; variant: 'success' | 'warning' | 'error' | 'info' | 'neutral' }> = {
@@ -64,6 +65,8 @@ export default function InvoicesPage() {
   const canWrite = useCan('srm.invoices.write');
   const [isCreateOpen, setCreateOpen] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('issue_desc');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [prefillRequestId, setPrefillRequestId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchInvoices();
@@ -72,7 +75,21 @@ export default function InvoicesPage() {
     fetchPurchaseRequests();
   }, [fetchInvoices, fetchContracts, fetchOrders, fetchPurchaseRequests]);
 
-  const invoiceFields: SrmField[] = [
+  // Автооткрытие модалки создания счёта при переходе из МТО
+  useEffect(() => {
+    const requestId = searchParams.get('purchase_request_id');
+    if (searchParams.get('create') === '1' && requestId) {
+      setPrefillRequestId(requestId);
+      setCreateOpen(true);
+      // Убираем параметры, чтобы при закрытии/сохранении не открывалось повторно
+      const next = new URLSearchParams(searchParams);
+      next.delete('create');
+      next.delete('purchase_request_id');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  const invoiceFields: SrmField[] = useMemo(() => [
     { key: 'number', label: 'Номер счёта', required: true, placeholder: 'СЧ-2026-001' },
     {
       key: 'contract_id', label: 'Договор', type: 'select', required: true,
@@ -84,6 +101,7 @@ export default function InvoicesPage() {
     },
     {
       key: 'purchase_request_id', label: 'Заявка на закупку (необязательно)', type: 'select',
+      defaultValue: prefillRequestId ?? undefined,
       options: purchaseRequests.map(r => ({ value: String(r.id), label: `${r.number || `#${r.id}`} — ${r.title}` })),
     },
     { key: 'amount', label: 'Сумма', type: 'number', required: true, placeholder: '0' },
@@ -98,7 +116,7 @@ export default function InvoicesPage() {
     },
     { key: 'issue_date', label: 'Дата выставления', type: 'date' },
     { key: 'due_date', label: 'Оплатить до', type: 'date' },
-  ];
+  ], [contracts, orders, purchaseRequests, prefillRequestId]);
 
   const handleFieldChange = (key: string, value: string, setValue: (k: string, v: string) => void) => {
     if (key === 'contract_id') {
@@ -346,7 +364,7 @@ export default function InvoicesPage() {
 
       <SrmFormModal
         isOpen={isCreateOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => { setCreateOpen(false); setPrefillRequestId(null); }}
         title="Новый счёт"
         submitLabel="Создать счёт"
         fields={invoiceFields}

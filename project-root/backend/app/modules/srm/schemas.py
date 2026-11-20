@@ -154,6 +154,7 @@ class ContractBase(BaseModel):
     supplier_name: str = Field(..., max_length=255)
     status: ContractStatus = "draft"
     amount: float = Field(..., ge=0)
+    margin_pct: Optional[float] = Field(None, ge=0, le=100)
     currency: str = Field("RUB", min_length=3, max_length=3)
     start_date: Optional[datetime] = None
     end_date: Optional[datetime] = None
@@ -177,6 +178,7 @@ class ContractUpdate(BaseModel):
     supplier_name: Optional[str] = Field(None, max_length=255)
     status: Optional[ContractStatus] = None
     amount: Optional[float] = Field(None, ge=0)
+    margin_pct: Optional[float] = Field(None, ge=0, le=100)
     currency: Optional[str] = Field(None, min_length=3, max_length=3)
     start_date: Optional[datetime] = None
     end_date: Optional[datetime] = None

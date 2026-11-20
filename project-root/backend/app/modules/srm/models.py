@@ -107,6 +107,7 @@ class Contract(Base):
     supplier_name: Mapped[str] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(50), default="draft")  # draft, legal_review, negotiation, approved, signed, active, completed, terminated
     amount: Mapped[float] = mapped_column(Numeric(15, 2))
+    margin_pct: Mapped[Optional[float]] = mapped_column(Numeric(5, 2), nullable=True)
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
     start_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     end_date: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
