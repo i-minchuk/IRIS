@@ -52,16 +52,16 @@ export const RemarksKanban: React.FC<RemarksKanbanProps> = ({
                     key={remark.id}
                     className="bg-[#0f172a] rounded-lg p-3 border border-[#334155] hover:border-[#3b82f6] transition-colors"
                   >
-                    <div className={`h-1 rounded-t-lg mb-2 ${priorityColors[remark.priority]}`}></div>
+                    <div className={`h-1 rounded-t-lg mb-2 ${priorityColors[remark.priority] ?? ''}`}></div>
                     <h4 className="text-sm text-[#e2e8f0] font-medium line-clamp-2 mb-2">
                       {remark.title}
                     </h4>
                     <span className="inline-block px-2 py-0.5 bg-[#334155] text-[#94a3b8] rounded text-xs mb-2">
-                      {remark.category.replace('_', ' ')}
+                      {(remark.category ?? 'прочее').replace('_', ' ')}
                     </span>
                     <div className="flex items-center justify-between mt-2">
                       <div className="flex items-center gap-1 text-xs text-[#64748b]">
-                        <span>👤 {remark.author_name.split(' ')[0]}</span>
+                        <span>👤 {remark.author_name?.split(' ')[0] ?? '—'}</span>
                       </div>
                       {remark.assignee_name && (
                         <div className="flex items-center gap-1 text-xs text-[#3b82f6]">

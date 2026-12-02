@@ -401,6 +401,32 @@ class RemarkService:
         result = await self.db.execute(query)
         remarks = result.scalars().all()
 
+        # Обогащаем выборку именами авторов/исполнителей — RemarkListItem
+        # валидируется из ORM напрямую, без этих атрибутов фронтенд
+        # получает null и падает (канбан делает author_name.split(...)).
+        if remarks:
+            ids = [r.id for r in remarks]
+            enriched_result = await self.db.execute(
+                select(Remark)
+                .where(Remark.id.in_(ids))
+                .options(selectinload(Remark.author), selectinload(Remark.assignee))
+            )
+            by_id = {r.id: r for r in enriched_result.scalars().all()}
+            for r in remarks:
+                full = by_id.get(r.id)
+                if not full:
+                    continue
+                r.author_name = (
+                    (full.author.full_name or full.author.username)
+                    if full.author
+                    else f"Пользователь #{r.author_id}"
+                )
+                r.assignee_name = (
+                    (full.assignee.full_name or full.assignee.username)
+                    if full.assignee
+                    else None
+                )
+
         return list(remarks), total
 
     async def update_remark(
