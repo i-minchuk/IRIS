@@ -48,8 +48,8 @@ export const RemarksKanban: React.FC<RemarksKanbanProps> = ({
         return (
           <div
             key={column.id}
-            className={`flex-shrink-0 w-80 bg-[#1e293b] rounded-lg flex flex-col transition-all ${
-              isDropTarget ? 'ring-2 ring-[#3b82f6] bg-[#243147]' : ''
+            className={`flex-shrink-0 w-80 bg-[var(--bg-surface)] rounded-lg flex flex-col transition-all ${
+              isDropTarget ? 'ring-2 ring-[#3b82f6] bg-[var(--bg-surface-2)]' : ''
             }`}
             onDragOver={(e) => {
               if (!draggingId) return;
@@ -73,7 +73,7 @@ export const RemarksKanban: React.FC<RemarksKanbanProps> = ({
 
             <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[120px]">
               {columnRemarks.length === 0 ? (
-                <div className="text-center py-8 text-[#64748b] text-xs">
+                <div className="text-center py-8 text-[var(--text-muted)] text-xs">
                   {isDropTarget ? 'Отпустите, чтобы переместить' : 'Нет замечаний'}
                 </div>
               ) : (
@@ -90,34 +90,34 @@ export const RemarksKanban: React.FC<RemarksKanbanProps> = ({
                       setDraggingId(null);
                       setDragOverColumn(null);
                     }}
-                    className={`bg-[#0f172a] rounded-lg p-3 border border-[#334155] hover:border-[#3b82f6] transition-colors ${
+                    className={`bg-[var(--bg-app)] rounded-lg p-3 border border-[var(--border-default)] hover:border-[var(--brand-iris)] transition-colors ${
                       draggingId === remark.id ? 'opacity-40' : ''
                     } ${onStatusChange ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   >
                     <div className={`h-1 rounded-t-lg mb-2 ${priorityColors[remark.priority] ?? ''}`}></div>
-                    <h4 className="text-sm text-[#e2e8f0] font-medium line-clamp-2 mb-2">
+                    <h4 className="text-sm text-[var(--text-primary)] font-medium line-clamp-2 mb-2">
                       {remark.title}
                     </h4>
-                    <span className="inline-block px-2 py-0.5 bg-[#334155] text-[#94a3b8] rounded text-xs mb-2">
+                    <span className="inline-block px-2 py-0.5 bg-[var(--bg-surface-2)] text-[var(--text-secondary)] rounded text-xs mb-2">
                       {(remark.category ?? 'прочее').replace('_', ' ')}
                     </span>
                     <div className="flex items-center justify-between mt-2">
-                      <div className="flex items-center gap-1 text-xs text-[#64748b]">
+                      <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
                         <span>👤 {remark.author_name?.split(' ')[0] ?? '—'}</span>
                       </div>
                       {remark.assignee_name && (
-                        <div className="flex items-center gap-1 text-xs text-[#3b82f6]">
+                        <div className="flex items-center gap-1 text-xs text-[var(--brand-iris)]">
                           <span>✅ {remark.assignee_name.split(' ')[0]}</span>
                         </div>
                       )}
                     </div>
                     {remark.due_date && (
-                      <div className="mt-2 text-xs text-[#64748b]">
+                      <div className="mt-2 text-xs text-[var(--text-muted)]">
                         📅 {remark.due_date}
                       </div>
                     )}
                     <div className="mt-2">
-                      <RemarkHistory remarkId={remark.id} variant="dark" />
+                      <RemarkHistory remarkId={remark.id} />
                     </div>
                   </div>
                 ))

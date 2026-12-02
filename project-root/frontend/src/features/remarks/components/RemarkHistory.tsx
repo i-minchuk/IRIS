@@ -37,8 +37,6 @@ function actionLabel(h: RemarkHistoryEntry): string {
 
 interface RemarkHistoryProps {
   remarkId: string;
-  /** light — темы через CSS-переменные (карточка документа), dark — тёмная страница замечаний */
-  variant?: 'light' | 'dark';
   /** Раскрыт сразу (без клика по кнопке) */
   defaultOpen?: boolean;
   /** Не рендерить собственную кнопку-переключатель (управление снаружи) */
@@ -51,7 +49,6 @@ interface RemarkHistoryProps {
  */
 export const RemarkHistory: React.FC<RemarkHistoryProps> = ({
   remarkId,
-  variant = 'dark',
   defaultOpen = false,
   hideToggle = false,
 }) => {
@@ -59,15 +56,11 @@ export const RemarkHistory: React.FC<RemarkHistoryProps> = ({
   const [entries, setEntries] = useState<RemarkHistoryEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const isDark = variant === 'dark';
   const c = {
-    button: isDark
-      ? 'text-[#64748b] hover:text-[#94a3b8] border-[#334155] hover:border-[#475569]'
-      : 'var(--text-tertiary)',
-    text: isDark ? '#94a3b8' : 'var(--text-secondary)',
-    muted: isDark ? '#64748b' : 'var(--text-tertiary)',
-    border: isDark ? '#334155' : 'var(--border-default)',
-    dot: isDark ? '#3b82f6' : 'var(--brand-iris, #5B7CFF)',
+    text: 'var(--text-secondary)',
+    muted: 'var(--text-tertiary)',
+    border: 'var(--border-default)',
+    dot: 'var(--brand-iris, #5B7CFF)',
   };
 
   const load = async () => {
@@ -106,9 +99,7 @@ export const RemarkHistory: React.FC<RemarkHistoryProps> = ({
         type="button"
         onClick={toggle}
         className="text-xs px-2 py-1 rounded border font-medium transition-colors hover:opacity-80"
-        style={isDark
-          ? { color: c.button, borderColor: c.border, background: 'transparent' }
-          : { color: 'var(--text-tertiary)', borderColor: 'var(--border-default)', background: 'transparent' }}
+        style={{ color: 'var(--text-tertiary)', borderColor: 'var(--border-default)', background: 'transparent' }}
       >
         {open ? '▴ Скрыть историю' : '▾ История'}
       </button>

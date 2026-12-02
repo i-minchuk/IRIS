@@ -26,12 +26,12 @@ const LINE_COLORS = ['#3B82F6', '#10B981'];
 
 function tooltipStyle() {
   return {
-    backgroundColor: 'rgba(11,14,20,0.95)',
-    border: '1px solid rgba(255,255,255,0.1)',
+    backgroundColor: 'var(--bg-surface-2)',
+    border: '1px solid var(--border-default)',
     borderRadius: '8px',
-    color: '#E2E8F0',
+    color: 'var(--text-primary)',
     fontSize: '12px',
-    boxShadow: '0 4px 24px rgba(0,0,0,0.50)',
+    boxShadow: '0 4px 24px rgba(0,0,0,0.30)',
   };
 }
 
@@ -118,7 +118,7 @@ export const RemarksStatistics: React.FC<RemarksStatisticsProps> = ({
   if (!statistics && remarks.length === 0) {
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="text-[#64748b]">Загрузка статистики...</div>
+        <div className="text-[var(--text-muted)]">Загрузка статистики...</div>
       </div>
     );
   }
@@ -157,14 +157,14 @@ export const RemarksStatistics: React.FC<RemarksStatisticsProps> = ({
       {/* Summary cards */}
       <div className="grid grid-cols-4 gap-4">
         {statCards.map((card) => (
-          <div key={card.title} className="bg-[#1e293b] rounded-lg p-4">
+          <div key={card.title} className="bg-[var(--bg-surface)] rounded-lg p-4">
             <div className="flex items-center justify-between mb-2">
               <span className="text-2xl">{card.icon}</span>
               <span className={`px-2 py-1 ${card.color} text-white text-xs font-bold rounded`}>
                 {card.value}
               </span>
             </div>
-            <div className="text-xs text-[#94a3b8]">{card.title}</div>
+            <div className="text-xs text-[var(--text-secondary)]">{card.title}</div>
           </div>
         ))}
       </div>
@@ -172,14 +172,14 @@ export const RemarksStatistics: React.FC<RemarksStatisticsProps> = ({
       {/* Charts row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* BarChart: по статусам */}
-        <div className="bg-[#1e293b] rounded-lg p-4">
-          <h3 className="text-sm font-bold text-[#e2e8f0] mb-4">По статусам</h3>
+        <div className="bg-[var(--bg-surface)] rounded-lg p-4">
+          <h3 className="text-sm font-bold text-[var(--text-primary)] mb-4">По статусам</h3>
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={statusBarData} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 10 }} axisLine={{ stroke: 'rgba(255,255,255,0.06)' }} tickLine={false} />
-                <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={{ stroke: 'rgba(255,255,255,0.06)' }} tickLine={false} />
+                <XAxis dataKey="name" tick={{ style: { fill: 'var(--text-muted)', fontSize: 10 } }} axisLine={{ stroke: 'rgba(255,255,255,0.06)' }} tickLine={false} />
+                <YAxis tick={{ style: { fill: 'var(--text-muted)', fontSize: 11 } }} axisLine={{ stroke: 'rgba(255,255,255,0.06)' }} tickLine={false} />
                 <Tooltip contentStyle={tooltipStyle()} formatter={(value) => [`${value}`, 'Количество']} />
                 <Bar dataKey="value" name="Количество" radius={[4, 4, 0, 0]}>
                   {statusBarData.map((_entry, index) => (
@@ -192,8 +192,8 @@ export const RemarksStatistics: React.FC<RemarksStatisticsProps> = ({
         </div>
 
         {/* PieChart: по приоритетам */}
-        <div className="bg-[#1e293b] rounded-lg p-4">
-          <h3 className="text-sm font-bold text-[#e2e8f0] mb-4">По приоритетам</h3>
+        <div className="bg-[var(--bg-surface)] rounded-lg p-4">
+          <h3 className="text-sm font-bold text-[var(--text-primary)] mb-4">По приоритетам</h3>
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -207,10 +207,10 @@ export const RemarksStatistics: React.FC<RemarksStatisticsProps> = ({
                   dataKey="value"
                   nameKey="name"
                   label={({ name, percent }) => `${name}: ${((percent ?? 0) * 100).toFixed(0)}%`}
-                  labelLine={{ stroke: '#94a3b8', strokeOpacity: 0.4 }}
+                  labelLine={{ stroke: 'var(--text-muted)', strokeOpacity: 0.4 }}
                 >
                   {priorityPieData.map((_entry, index) => (
-                    <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} fillOpacity={0.85} stroke="#1e293b" strokeWidth={2} />
+                    <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} fillOpacity={0.85} stroke="var(--bg-surface)" strokeWidth={2} />
                   ))}
                 </Pie>
                 <Tooltip contentStyle={tooltipStyle()} formatter={(value, _name, props: any) => [`${value}`, props?.payload?.name ?? '']} />
@@ -220,18 +220,18 @@ export const RemarksStatistics: React.FC<RemarksStatisticsProps> = ({
         </div>
 
         {/* LineChart: динамика по месяцам */}
-        <div className="bg-[#1e293b] rounded-lg p-4">
-          <h3 className="text-sm font-bold text-[#e2e8f0] mb-4">Динамика создания / закрытия</h3>
+        <div className="bg-[var(--bg-surface)] rounded-lg p-4">
+          <h3 className="text-sm font-bold text-[var(--text-primary)] mb-4">Динамика создания / закрытия</h3>
           <div className="h-48">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={monthlyLineData} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="month" tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={{ stroke: 'rgba(255,255,255,0.06)' }} tickLine={false} />
-                <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={{ stroke: 'rgba(255,255,255,0.06)' }} tickLine={false} />
+                <XAxis dataKey="month" tick={{ style: { fill: 'var(--text-muted)', fontSize: 11 } }} axisLine={{ stroke: 'rgba(255,255,255,0.06)' }} tickLine={false} />
+                <YAxis tick={{ style: { fill: 'var(--text-muted)', fontSize: 11 } }} axisLine={{ stroke: 'rgba(255,255,255,0.06)' }} tickLine={false} />
                 <Tooltip contentStyle={tooltipStyle()} />
-                <Legend wrapperStyle={{ fontSize: '12px', color: '#94a3b8' }} />
-                <Line type="monotone" dataKey="created" name="Создано" stroke={LINE_COLORS[0]} strokeWidth={2} dot={{ r: 3, strokeWidth: 2, fill: '#1e293b' }} activeDot={{ r: 5 }} />
-                <Line type="monotone" dataKey="closed" name="Закрыто" stroke={LINE_COLORS[1]} strokeWidth={2} dot={{ r: 3, strokeWidth: 2, fill: '#1e293b' }} activeDot={{ r: 5 }} />
+                <Legend wrapperStyle={{ fontSize: '12px', color: 'var(--text-secondary)' }} />
+                <Line type="monotone" dataKey="created" name="Создано" stroke={LINE_COLORS[0]} strokeWidth={2} dot={{ r: 3, strokeWidth: 2, fill: 'var(--bg-app)' }} activeDot={{ r: 5 }} />
+                <Line type="monotone" dataKey="closed" name="Закрыто" stroke={LINE_COLORS[1]} strokeWidth={2} dot={{ r: 3, strokeWidth: 2, fill: 'var(--bg-app)' }} activeDot={{ r: 5 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -239,20 +239,20 @@ export const RemarksStatistics: React.FC<RemarksStatisticsProps> = ({
       </div>
 
       {/* By category */}
-      <div className="bg-[#1e293b] rounded-lg p-4">
-        <h3 className="text-sm font-bold text-[#e2e8f0] mb-4">По категориям</h3>
+      <div className="bg-[var(--bg-surface)] rounded-lg p-4">
+        <h3 className="text-sm font-bold text-[var(--text-primary)] mb-4">По категориям</h3>
         <div className="flex flex-wrap gap-2">
           {statistics && Object.entries(statistics.by_category).map(([category, count]) => (
             <div
               key={category}
-              className="px-3 py-2 bg-[#0f172a] rounded-lg border border-[#334155]"
+              className="px-3 py-2 bg-[var(--bg-app)] rounded-lg border border-[var(--border-default)]"
             >
-              <div className="text-sm text-[#e2e8f0] font-medium">{count}</div>
-              <div className="text-xs text-[#94a3b8] capitalize">{category.replace('_', ' ')}</div>
+              <div className="text-sm text-[var(--text-primary)] font-medium">{count}</div>
+              <div className="text-xs text-[var(--text-secondary)] capitalize">{category.replace('_', ' ')}</div>
             </div>
           ))}
           {(!statistics || Object.keys(statistics.by_category).length === 0) && (
-            <div className="text-xs text-[#94a3b8]">Нет данных по категориям</div>
+            <div className="text-xs text-[var(--text-secondary)]">Нет данных по категориям</div>
           )}
         </div>
       </div>

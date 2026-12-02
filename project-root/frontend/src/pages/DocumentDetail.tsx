@@ -1077,7 +1077,7 @@ export default function DocumentDetailPage() {
                         </select>
                       </div>
                       <div className="mt-2">
-                        <RemarkHistory remarkId={r.id} variant="light" />
+                        <RemarkHistory remarkId={r.id} />
                       </div>
                     </div>
                   );

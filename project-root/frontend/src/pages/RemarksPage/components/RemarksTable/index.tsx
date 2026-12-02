@@ -55,7 +55,7 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
   if (remarks.length === 0) {
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="text-center text-[#64748b]">
+        <div className="text-center text-[var(--text-muted)]">
           <div className="text-4xl mb-3">📋</div>
           <div className="text-sm font-bold">Замечаний не найдено</div>
           <div className="text-xs mt-2">Создайте новое замечание или измените фильтры</div>
@@ -65,43 +65,43 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
   }
 
   return (
-    <div className="bg-[#1e293b] rounded-lg overflow-hidden">
+    <div className="bg-[var(--bg-surface)] rounded-lg overflow-hidden">
       <table className="w-full">
-        <thead className="bg-[#0f172a] border-b border-[#334155]">
+        <thead className="bg-[var(--bg-app)] border-b border-[var(--border-default)]">
           <tr>
             <th className="px-3 py-2 text-left">
               <input
                 type="checkbox"
                 checked={selectedRemarks.size === remarks.length}
                 onChange={toggleSelectAll}
-                className="rounded bg-[#334155] border-[#475569]"
+                className="rounded bg-[var(--bg-surface-2)] border-[var(--border-default)]"
               />
             </th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">ID</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">Приоритет</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">Статус</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">Название</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">Категория</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">Автор</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">Назначено</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">Согласование</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">Дедлайн</th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[#94a3b8]">Действия</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">ID</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Приоритет</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Статус</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Название</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Категория</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Автор</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Назначено</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Согласование</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Дедлайн</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Действия</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#334155]">
+        <tbody className="divide-y divide-[var(--border-default)]">
           {remarks.map((remark) => (
             <React.Fragment key={remark.id}>
-            <tr className="hover:bg-[#0f172a] transition-colors">
+            <tr className="hover:bg-[var(--bg-hover)] transition-colors">
               <td className="px-3 py-3">
                 <input
                   type="checkbox"
                   checked={selectedRemarks.has(remark.id)}
                   onChange={() => toggleSelect(remark.id)}
-                  className="rounded bg-[#334155] border-[#475569]"
+                  className="rounded bg-[var(--bg-surface-2)] border-[var(--border-default)]"
                 />
               </td>
-              <td className="px-3 py-3 text-xs font-mono text-[#64748b]">
+              <td className="px-3 py-3 text-xs font-mono text-[var(--text-muted)]">
                 {remark.id.slice(0, 8)}
               </td>
               <td className="px-3 py-3">
@@ -114,16 +114,16 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
                   {remark.status.replace('_', ' ')}
                 </span>
               </td>
-              <td className="px-3 py-3 text-sm text-[#e2e8f0]">
+              <td className="px-3 py-3 text-sm text-[var(--text-primary)]">
                 {remark.title}
               </td>
-              <td className="px-3 py-3 text-xs text-[#94a3b8]">
+              <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">
                 {remark.category.replace('_', ' ')}
               </td>
-              <td className="px-3 py-3 text-xs text-[#94a3b8]">
+              <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">
                 {remark.author_name}
               </td>
-              <td className="px-3 py-3 text-xs text-[#94a3b8]">
+              <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">
                 {remark.assignee_name || '—'}
               </td>
               <td className="px-3 py-3">
@@ -146,7 +146,7 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
                   </button>
                 ) : null}
               </td>
-              <td className="px-3 py-3 text-xs text-[#94a3b8]">
+              <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">
                 {remark.due_date ? (
                   <span className={new Date(remark.due_date) < new Date() ? 'text-red-400 font-bold' : ''}>
                     {remark.due_date}
@@ -156,7 +156,7 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
               <td className="px-3 py-3">
                 <div className="flex items-center gap-2">
                   {canWrite && (
-                    <button className="text-[#3b82f6] hover:text-[#2563eb] text-xs">
+                    <button className="text-[var(--brand-iris)] hover:text-[var(--brand-iris)] text-xs">
                       ✏️
                     </button>
                   )}
@@ -166,8 +166,8 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
                     }
                     className={`text-xs px-2 py-0.5 rounded border transition-colors ${
                       historyRemarkId === remark.id
-                        ? 'text-[#3b82f6] border-[#3b82f6]'
-                        : 'text-[#64748b] border-[#334155] hover:text-[#94a3b8] hover:border-[#475569]'
+                        ? 'text-[var(--brand-iris)] border-[var(--brand-iris)]'
+                        : 'text-[var(--text-muted)] border-[var(--border-default)] hover:text-[var(--text-secondary)] hover:border-[var(--border-default)]'
                     }`}
                   >
                     {historyRemarkId === remark.id ? '▴ История' : '▾ История'}
@@ -176,11 +176,10 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
               </td>
             </tr>
             {historyRemarkId === remark.id && (
-              <tr className="bg-[#0f172a]">
+              <tr className="bg-[var(--bg-app)]">
                 <td colSpan={11} className="px-6 py-3">
                   <RemarkHistory
                     remarkId={remark.id}
-                    variant="dark"
                     defaultOpen
                     hideToggle
                   />

@@ -121,14 +121,14 @@ export const RemarksPage: React.FC = () => {
   };
 
   return (
-    <div className="h-screen bg-[#0f172a] text-[#e2e8f0] flex flex-col px-3 md:px-6 py-4 md:pt-2 pb-6">
+    <div className="h-screen bg-[var(--bg-app)] text-[var(--text-primary)] flex flex-col px-3 md:px-6 py-4 md:pt-2 pb-6">
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-[#1e293b] border-b border-[#334155]">
+      <div className="flex items-center justify-between px-4 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-default)]">
         <div className="flex items-center gap-3">
           <MessageSquareWarning className="w-6 h-6 text-[#FF4D6D]" />
           <div>
             <h1 className="sr-only">Замечания</h1>
-            <p className="text-xs text-[#64748b]">
+            <p className="text-xs text-[var(--text-muted)]">
               Централизованный учёт и контроль замечаний
             </p>
           </div>
@@ -136,8 +136,8 @@ export const RemarksPage: React.FC = () => {
         <div className="flex items-center gap-2">
           {statistics && (
             <div className="flex items-center gap-3 mr-4">
-              <span className="text-xs text-[#64748b]">
-                Всего: <span className="text-[#e2e8f0] font-bold">{statistics.total}</span>
+              <span className="text-xs text-[var(--text-muted)]">
+                Всего: <span className="text-[var(--text-primary)] font-bold">{statistics.total}</span>
               </span>
               {statistics.overdue_count > 0 && (
                 <span className="px-2 py-1 bg-red-500/20 text-red-400 rounded text-xs font-bold">
@@ -153,7 +153,7 @@ export const RemarksPage: React.FC = () => {
           )}
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className="flex items-center gap-1 px-3 py-1.5 bg-[#334155] rounded text-xs font-medium hover:bg-[#475569] transition-colors"
+            className="flex items-center gap-1 px-3 py-1.5 bg-[var(--bg-surface-2)] rounded text-xs font-medium hover:bg-[var(--bg-hover)] transition-colors"
           >
             <Filter className="w-3.5 h-3.5" />
             Фильтры
@@ -162,7 +162,7 @@ export const RemarksPage: React.FC = () => {
             onClick={handleExport}
             disabled={exporting || isDemo}
             title={isDemo ? 'Недоступно в демо-режиме' : undefined}
-            className="flex items-center gap-1 px-3 py-1.5 bg-[#334155] rounded text-xs font-medium hover:bg-[#475569] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-1 px-3 py-1.5 bg-[var(--bg-surface-2)] rounded text-xs font-medium hover:bg-[var(--bg-hover)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Download className="w-3.5 h-3.5" />
             {exporting ? 'Выгрузка…' : 'Экспорт'}
@@ -180,13 +180,13 @@ export const RemarksPage: React.FC = () => {
       </div>
 
       {/* View mode tabs */}
-      <div className="flex items-center gap-1 px-4 py-2 border-b border-[#334155] bg-[#1e293b]">
+      <div className="flex items-center gap-1 px-4 py-2 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
         <button
           onClick={() => setViewMode('table')}
           className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
             viewMode === 'table'
               ? 'bg-[#3b82f6] text-white'
-              : 'bg-[#334155] text-[#94a3b8] hover:bg-[#475569]'
+              : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
           }`}
         >
           Таблица
@@ -196,7 +196,7 @@ export const RemarksPage: React.FC = () => {
           className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
             viewMode === 'kanban'
               ? 'bg-[#3b82f6] text-white'
-              : 'bg-[#334155] text-[#94a3b8] hover:bg-[#475569]'
+              : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
           }`}
         >
           Kanban
@@ -206,7 +206,7 @@ export const RemarksPage: React.FC = () => {
           className={`px-3 py-1.5 rounded text-xs font-medium transition-colors ${
             viewMode === 'stats'
               ? 'bg-[#3b82f6] text-white'
-              : 'bg-[#334155] text-[#94a3b8] hover:bg-[#475569]'
+              : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
           }`}
         >
           Статистика
@@ -215,7 +215,7 @@ export const RemarksPage: React.FC = () => {
 
       {/* Filters panel */}
       {showFilters && (
-        <div className="px-4 py-3 bg-[#1e293b] border-b border-[#334155]">
+        <div className="px-4 py-3 bg-[var(--bg-surface)] border-b border-[var(--border-default)]">
           <RemarksFilters />
         </div>
       )}
@@ -224,7 +224,7 @@ export const RemarksPage: React.FC = () => {
       <div className="flex-1 overflow-auto p-4">
         {isLoading && (
           <div className="flex items-center justify-center h-full">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#3b82f6]"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--brand-iris)]"></div>
           </div>
         )}
 

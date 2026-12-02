@@ -56,10 +56,10 @@ export const RemarksFilters: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-bold text-[#e2e8f0]">Фильтры</h3>
+        <h3 className="text-sm font-bold text-[var(--text-primary)]">Фильтры</h3>
         <button
           onClick={resetFilters}
-          className="text-xs text-[#3b82f6] hover:text-[#2563eb]"
+          className="text-xs text-[var(--brand-iris)] hover:text-[var(--brand-iris)]"
         >
           Сбросить все
         </button>
@@ -68,23 +68,23 @@ export const RemarksFilters: React.FC = () => {
       <div className="grid grid-cols-6 gap-4">
         {/* Search */}
         <div className="col-span-2">
-          <label className="block text-xs text-[#94a3b8] mb-1">Поиск</label>
+          <label className="block text-xs text-[var(--text-secondary)] mb-1">Поиск</label>
           <input
             type="text"
             placeholder="Название, описание..."
             value={filters.search_text || ''}
             onChange={(e) => setFilters({ search_text: e.target.value })}
-            className="w-full px-3 py-1.5 bg-[#0f172a] border border-[#334155] rounded text-xs text-[#e2e8f0] focus:border-[#3b82f6] focus:outline-none"
+            className="w-full px-3 py-1.5 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-xs text-[var(--text-primary)] focus:border-[var(--brand-iris)] focus:outline-none"
           />
         </div>
 
         {/* Project */}
         <div>
-          <label className="block text-xs text-[#94a3b8] mb-1">Проект</label>
+          <label className="block text-xs text-[var(--text-secondary)] mb-1">Проект</label>
           <select
             value={filters.project_id || ''}
             onChange={(e) => setFilters({ project_id: e.target.value ? Number(e.target.value) : undefined })}
-            className="w-full px-3 py-1.5 bg-[#0f172a] border border-[#334155] rounded text-xs text-[#e2e8f0] focus:border-[#3b82f6] focus:outline-none"
+            className="w-full px-3 py-1.5 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-xs text-[var(--text-primary)] focus:border-[var(--brand-iris)] focus:outline-none"
           >
             <option value="">Все проекты</option>
             {projects.map((p) => (
@@ -95,11 +95,11 @@ export const RemarksFilters: React.FC = () => {
 
         {/* Document */}
         <div>
-          <label className="block text-xs text-[#94a3b8] mb-1">Документ</label>
+          <label className="block text-xs text-[var(--text-secondary)] mb-1">Документ</label>
           <select
             value={filters.document_id || ''}
             onChange={(e) => setFilters({ document_id: e.target.value ? Number(e.target.value) : undefined })}
-            className="w-full px-3 py-1.5 bg-[#0f172a] border border-[#334155] rounded text-xs text-[#e2e8f0] focus:border-[#3b82f6] focus:outline-none"
+            className="w-full px-3 py-1.5 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-xs text-[var(--text-primary)] focus:border-[var(--brand-iris)] focus:outline-none"
           >
             <option value="">Все документы</option>
           </select>
@@ -107,11 +107,11 @@ export const RemarksFilters: React.FC = () => {
 
         {/* Assignee */}
         <div>
-          <label className="block text-xs text-[#94a3b8] mb-1">Назначено</label>
+          <label className="block text-xs text-[var(--text-secondary)] mb-1">Назначено</label>
           <select
             value={filters.assignee_id || ''}
             onChange={(e) => setFilters({ assignee_id: e.target.value ? Number(e.target.value) : undefined })}
-            className="w-full px-3 py-1.5 bg-[#0f172a] border border-[#334155] rounded text-xs text-[#e2e8f0] focus:border-[#3b82f6] focus:outline-none"
+            className="w-full px-3 py-1.5 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-xs text-[var(--text-primary)] focus:border-[var(--brand-iris)] focus:outline-none"
           >
             <option value="">Все пользователи</option>
             {users.map((u) => (
@@ -123,7 +123,7 @@ export const RemarksFilters: React.FC = () => {
 
       {/* Status chips */}
       <div>
-        <label className="block text-xs text-[#94a3b8] mb-2">Статус</label>
+        <label className="block text-xs text-[var(--text-secondary)] mb-2">Статус</label>
         <div className="flex flex-wrap gap-2">
           {statusOptions.map((status) => (
             <button
@@ -132,7 +132,7 @@ export const RemarksFilters: React.FC = () => {
               className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                 filters.status?.includes(status.value)
                   ? `${status.color} text-white`
-                  : 'bg-[#334155] text-[#94a3b8] hover:bg-[#475569]'
+                  : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               <span className={`w-2 h-2 rounded-full ${status.color}`}></span>
@@ -144,7 +144,7 @@ export const RemarksFilters: React.FC = () => {
 
       {/* Priority chips */}
       <div>
-        <label className="block text-xs text-[#94a3b8] mb-2">Приоритет</label>
+        <label className="block text-xs text-[var(--text-secondary)] mb-2">Приоритет</label>
         <div className="flex flex-wrap gap-2">
           {priorityOptions.map((priority) => (
             <button
@@ -153,7 +153,7 @@ export const RemarksFilters: React.FC = () => {
               className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                 filters.priority?.includes(priority.value)
                   ? 'bg-[#3b82f6] text-white'
-                  : 'bg-[#334155] text-[#94a3b8] hover:bg-[#475569]'
+                  : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               <span>{priority.emoji}</span>
@@ -165,7 +165,7 @@ export const RemarksFilters: React.FC = () => {
 
       {/* Category chips */}
       <div>
-        <label className="block text-xs text-[#94a3b8] mb-2">Категория</label>
+        <label className="block text-xs text-[var(--text-secondary)] mb-2">Категория</label>
         <div className="flex flex-wrap gap-2">
           {categoryOptions.map((category) => (
             <button
@@ -174,7 +174,7 @@ export const RemarksFilters: React.FC = () => {
               className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                 filters.category?.includes(category.value)
                   ? 'bg-[#9C27B0] text-white'
-                  : 'bg-[#334155] text-[#94a3b8] hover:bg-[#475569]'
+                  : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
               }`}
             >
               {category.label}
@@ -186,7 +186,7 @@ export const RemarksFilters: React.FC = () => {
       {/* Tags */}
       {tags.length > 0 && (
         <div>
-          <label className="block text-xs text-[#94a3b8] mb-2">Теги</label>
+          <label className="block text-xs text-[var(--text-secondary)] mb-2">Теги</label>
           <div className="flex flex-wrap gap-2">
             {tags.map((tag) => (
               <button
@@ -197,7 +197,7 @@ export const RemarksFilters: React.FC = () => {
                   backgroundColor: filters.tag_ids?.includes(tag.id)
                     ? tag.color
                     : '#334155',
-                  color: filters.tag_ids?.includes(tag.id) ? '#ffffff' : '#94a3b8',
+                  color: filters.tag_ids?.includes(tag.id) ? '#ffffff' : 'var(--text-secondary)',
                 }}
               >
                 {tag.name}

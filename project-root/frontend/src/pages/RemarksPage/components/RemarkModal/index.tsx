@@ -104,13 +104,13 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-[#1e293b] rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <div className="bg-[var(--bg-surface)] rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#334155]">
-          <h2 className="text-lg font-bold text-[#e2e8f0]">Новое замечание</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--border-default)]">
+          <h2 className="text-lg font-bold text-[var(--text-primary)]">Новое замечание</h2>
           <button
             onClick={onClose}
-            className="text-[#94a3b8] hover:text-[#e2e8f0]"
+            className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <X className="w-5 h-5" />
           </button>
@@ -120,13 +120,13 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {/* Project */}
           <div>
-            <label className="block text-xs text-[#94a3b8] mb-1">
+            <label className="block text-xs text-[var(--text-secondary)] mb-1">
               Проект <span className="text-red-400">*</span>
             </label>
             <select
               value={formData.project_id || ''}
               onChange={(e) => setFormData({ ...formData, project_id: e.target.value ? Number(e.target.value) : undefined })}
-              className="w-full px-3 py-2 bg-[#0f172a] border border-[#334155] rounded text-sm text-[#e2e8f0] focus:border-[#FF4D6D] focus:outline-none"
+              className="w-full px-3 py-2 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-sm text-[var(--text-primary)] focus:border-[#FF4D6D] focus:outline-none"
               required
             >
               <option value="">Выберите проект</option>
@@ -138,11 +138,11 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
 
           {/* Document (optional) */}
           <div>
-            <label className="block text-xs text-[#94a3b8] mb-1">Документ</label>
+            <label className="block text-xs text-[var(--text-secondary)] mb-1">Документ</label>
             <select
               value={formData.document_id || ''}
               onChange={(e) => setFormData({ ...formData, document_id: e.target.value ? Number(e.target.value) : undefined })}
-              className="w-full px-3 py-2 bg-[#0f172a] border border-[#334155] rounded text-sm text-[#e2e8f0] focus:border-[#FF4D6D] focus:outline-none"
+              className="w-full px-3 py-2 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-sm text-[var(--text-primary)] focus:border-[#FF4D6D] focus:outline-none"
             >
               <option value="">Не выбрано</option>
             </select>
@@ -150,18 +150,18 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
 
           {/* Process task (optional) */}
           <div>
-            <label className="block text-xs text-[#94a3b8] mb-1">Задача процесса</label>
+            <label className="block text-xs text-[var(--text-secondary)] mb-1">Задача процесса</label>
             <select
               value={selectedProcessTaskId}
               onChange={(e) => setSelectedProcessTaskId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#0f172a] border border-[#334155] rounded text-sm text-[#e2e8f0] focus:border-[#FF4D6D] focus:outline-none"
+              className="w-full px-3 py-2 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-sm text-[var(--text-primary)] focus:border-[#FF4D6D] focus:outline-none"
             >
               <option value="">— выберите задачу производства —</option>
               {productionNodes.map((n) => (
                 <option key={n.id} value={n.id}>{n.label}</option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-[#64748b]">
+            <p className="mt-1 text-xs text-[var(--text-muted)]">
               Привязка замечания к конкретной задаче производственного процесса
             </p>
           </div>
@@ -169,13 +169,13 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
           {/* Source, Priority, Category */}
           <div className="grid grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs text-[#94a3b8] mb-1">
+              <label className="block text-xs text-[var(--text-secondary)] mb-1">
                 Источник <span className="text-red-400">*</span>
               </label>
               <select
                 value={formData.source}
                 onChange={(e) => setFormData({ ...formData, source: e.target.value as RemarkSource })}
-                className="w-full px-3 py-2 bg-[#0f172a] border border-[#334155] rounded text-sm text-[#e2e8f0] focus:border-[#FF4D6D] focus:outline-none"
+                className="w-full px-3 py-2 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-sm text-[var(--text-primary)] focus:border-[#FF4D6D] focus:outline-none"
               >
                 {sourceOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -184,13 +184,13 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs text-[#94a3b8] mb-1">
+              <label className="block text-xs text-[var(--text-secondary)] mb-1">
                 Приоритет <span className="text-red-400">*</span>
               </label>
               <select
                 value={formData.priority}
                 onChange={(e) => setFormData({ ...formData, priority: e.target.value as RemarkPriority })}
-                className="w-full px-3 py-2 bg-[#0f172a] border border-[#334155] rounded text-sm text-[#e2e8f0] focus:border-[#FF4D6D] focus:outline-none"
+                className="w-full px-3 py-2 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-sm text-[var(--text-primary)] focus:border-[#FF4D6D] focus:outline-none"
               >
                 {priorityOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -199,13 +199,13 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs text-[#94a3b8] mb-1">
+              <label className="block text-xs text-[var(--text-secondary)] mb-1">
                 Категория <span className="text-red-400">*</span>
               </label>
               <select
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value as RemarkCategory })}
-                className="w-full px-3 py-2 bg-[#0f172a] border border-[#334155] rounded text-sm text-[#e2e8f0] focus:border-[#FF4D6D] focus:outline-none"
+                className="w-full px-3 py-2 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-sm text-[var(--text-primary)] focus:border-[#FF4D6D] focus:outline-none"
               >
                 {categoryOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -216,7 +216,7 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
 
           {/* Title */}
           <div>
-            <label className="block text-xs text-[#94a3b8] mb-1">
+            <label className="block text-xs text-[var(--text-secondary)] mb-1">
               Название <span className="text-red-400">*</span>
             </label>
             <input
@@ -224,7 +224,7 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               placeholder="Краткое описание замечания"
-              className="w-full px-3 py-2 bg-[#0f172a] border border-[#334155] rounded text-sm text-[#e2e8f0] focus:border-[#FF4D6D] focus:outline-none"
+              className="w-full px-3 py-2 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-sm text-[var(--text-primary)] focus:border-[#FF4D6D] focus:outline-none"
               required
               maxLength={255}
             />
@@ -232,34 +232,34 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
 
           {/* Description */}
           <div>
-            <label className="block text-xs text-[#94a3b8] mb-1">
+            <label className="block text-xs text-[var(--text-secondary)] mb-1">
               Описание <span className="text-red-400">*</span>
             </label>
             <textarea
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               placeholder="Подробное описание проблемы или требования"
-              className="w-full px-3 py-2 bg-[#0f172a] border border-[#334155] rounded text-sm text-[#e2e8f0] focus:border-[#FF4D6D] focus:outline-none min-h-[120px] resize-none"
+              className="w-full px-3 py-2 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-sm text-[var(--text-primary)] focus:border-[#FF4D6D] focus:outline-none min-h-[120px] resize-none"
               required
             />
           </div>
 
           {/* Location reference */}
           <div>
-            <label className="block text-xs text-[#94a3b8] mb-1">Местоположение в документе</label>
+            <label className="block text-xs text-[var(--text-secondary)] mb-1">Местоположение в документе</label>
             <input
               type="text"
               value={formData.location_ref || ''}
               onChange={(e) => setFormData({ ...formData, location_ref: e.target.value })}
               placeholder="Раздел 3.2, лист 12"
-              className="w-full px-3 py-2 bg-[#0f172a] border border-[#334155] rounded text-sm text-[#e2e8f0] focus:border-[#FF4D6D] focus:outline-none"
+              className="w-full px-3 py-2 bg-[var(--bg-app)] border border-[var(--border-default)] rounded text-sm text-[var(--text-primary)] focus:border-[#FF4D6D] focus:outline-none"
             />
           </div>
 
           {/* Tags */}
           {tags.length > 0 && (
             <div>
-              <label className="block text-xs text-[#94a3b8] mb-2">Теги</label>
+              <label className="block text-xs text-[var(--text-secondary)] mb-2">Теги</label>
               <div className="flex flex-wrap gap-2">
                 {tags.map((tag) => (
                   <button
@@ -274,8 +274,8 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
                     }}
                     className={`px-3 py-1 rounded-full text-xs font-medium transition-colors`}
                     style={{
-                      backgroundColor: formData.tag_ids?.includes(tag.id) ? tag.color : '#334155',
-                      color: formData.tag_ids?.includes(tag.id) ? '#ffffff' : '#94a3b8',
+                      backgroundColor: formData.tag_ids?.includes(tag.id) ? tag.color : 'var(--bg-surface-2)',
+                      color: formData.tag_ids?.includes(tag.id) ? '#ffffff' : 'var(--text-secondary)',
                     }}
                   >
                     {tag.name}
@@ -286,11 +286,11 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
           )}
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[#334155]">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--border-default)]">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-[#334155] text-[#e2e8f0] rounded text-sm hover:bg-[#475569] transition-colors"
+              className="px-4 py-2 bg-[var(--bg-surface-2)] text-[var(--text-primary)] rounded text-sm hover:bg-[var(--bg-hover)] transition-colors"
             >
               Отмена
             </button>
