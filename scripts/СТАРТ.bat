@@ -13,7 +13,7 @@ set "VENV_PYTHON=%BACKEND_DIR%\.venv\Scripts\python.exe"
 
 echo.
 echo ============================================
-echo    DokPotok IRIS v4.9.1 - Start System
+echo    DokPotok IRIS v4.11.0 - Start System
 echo ============================================
 echo.
 
@@ -32,6 +32,30 @@ if not exist "%VENV_PYTHON%" (
     exit /b 1
 )
 echo    OK: Python venv found
+
+echo.
+echo [1a/5] Checking dependencies...
+"%VENV_PYTHON%" -c "import jwt, fastapi, sqlalchemy, asyncpg, uvicorn, passlib" >nul 2>&1
+if %errorlevel% neq 0 (
+    echo    Dependencies missing - installing from requirements.lock...
+    if exist "%BACKEND_DIR%\requirements.lock" (
+        "%VENV_PYTHON%" -m pip install -q -r "%BACKEND_DIR%\requirements.lock"
+    ) else (
+        "%VENV_PYTHON%" -m pip install -q -r "%BACKEND_DIR%\requirements.txt"
+    )
+    echo    OK: dependencies restored
+) else (
+    echo    OK: dependencies intact
+)
+
+echo.
+echo [1b/5] Database backup...
+"%VENV_PYTHON%" "%BACKEND_DIR%\scripts\backup_db.py" backup >nul 2>&1
+if %errorlevel% equ 0 (
+    echo    OK: backup created ^(backups\db^)
+) else (
+    echo    WARN: backup failed ^(program will still start^)
+)
 
 echo.
 echo [2/5] Stopping old processes on ports 8000 and 5173...
