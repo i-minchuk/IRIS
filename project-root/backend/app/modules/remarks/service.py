@@ -507,8 +507,10 @@ class RemarkService:
             await self._maybe_reject_workflow(remark, updated_by)
 
         # Add history entry
+        # NB: in-place append() на JSONB-колонке не отслеживается SQLAlchemy —
+        # запись не попадала в БД. Присваиваем новый список.
         if history_entry:
-            remark.history.append(history_entry)
+            remark.history = [*remark.history, history_entry]
 
         # Update tags
         if "tag_ids" in update_dict and update_dict["tag_ids"] is not None:
@@ -723,7 +725,7 @@ class RemarkService:
             history_entry["old_value"] = old_priority
             history_entry["new_value"] = action.payload.get("priority")
 
-        remark.history.append(history_entry)
+        remark.history = [*remark.history, history_entry]
 
         try:
             await self.db.commit()

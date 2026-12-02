@@ -11,8 +11,8 @@ import { DocumentWorkflowPanel } from '@/features/workflow/components/DocumentWo
 import { FileText, MessageSquare, History, Users, ArrowLeft, Sparkles, Wrench, Bot, Upload, PencilLine, Maximize2, Minimize2, Clock, CheckCircle, Paperclip, GitBranch } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getDocument, downloadRevisionFile, downloadTitleSheet, uploadDocumentFile, updateDocument, approveDocument, getApprovalFeed, remindDocumentApprovers, getMyDelegations, createDelegation, cancelDelegation, type ApprovalRecord, type Delegation, type DocumentDetail, type Revision } from '@/features/documents/api/documents';
-import { getRemarks, updateRemark } from '@/features/remarks/api/remarks';
-import type { RemarkListItem } from '@/types/remarks';
+import { getRemarks, getRemark, updateRemark } from '@/features/remarks/api/remarks';
+import type { RemarkHistoryEntry, RemarkListItem } from '@/types/remarks';
 import { getUsers } from '@/features/users/api/users';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { DocumentEditor } from '@/features/documents/components/DocumentEditor';
@@ -111,6 +111,9 @@ export default function DocumentDetailPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [documentRemarks, setDocumentRemarks] = useState<RemarkListItem[]>([]);
   const [remarksLoading, setRemarksLoading] = useState(false);
+  const [expandedRemarkId, setExpandedRemarkId] = useState<string | null>(null);
+  const [remarkHistories, setRemarkHistories] = useState<Record<string, RemarkHistoryEntry[]>>({});
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [documentApprovals, setDocumentApprovals] = useState<ApprovalRecord[]>([]);
   const [approvalsLoading, setApprovalsLoading] = useState(false);
 
@@ -127,6 +130,25 @@ export default function DocumentDetailPage() {
       toast.success(successMsg);
     } catch {
       toast.error('Не удалось обновить статус замечания');
+    }
+  };
+
+  const handleToggleHistory = async (remarkId: string) => {
+    if (expandedRemarkId === remarkId) {
+      setExpandedRemarkId(null);
+      return;
+    }
+    setExpandedRemarkId(remarkId);
+    if (!remarkHistories[remarkId]) {
+      setHistoryLoading(true);
+      try {
+        const detail = await getRemark(remarkId);
+        setRemarkHistories(prev => ({ ...prev, [remarkId]: detail.history ?? [] }));
+      } catch {
+        toast.error('Не удалось загрузить историю замечания');
+      } finally {
+        setHistoryLoading(false);
+      }
     }
   };
 
@@ -1074,7 +1096,55 @@ export default function DocumentDetailPage() {
                             <option key={u.id} value={u.id}>{u.full_name || u.username}</option>
                           ))}
                         </select>
+                        <button
+                          onClick={() => handleToggleHistory(r.id)}
+                          className="text-xs px-2 py-1 rounded border font-medium transition-colors hover:opacity-80"
+                          style={{ color: 'var(--text-tertiary)', borderColor: 'var(--border-default)', background: 'transparent' }}
+                        >
+                          {expandedRemarkId === r.id ? '▴ Скрыть историю' : '▾ История'}
+                        </button>
                       </div>
+                      {expandedRemarkId === r.id && (
+                        <div className="mt-2 pt-2 border-t" style={{ borderColor: 'var(--border-default)' }}>
+                          {historyLoading && !remarkHistories[r.id] ? (
+                            <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Загрузка истории…</p>
+                          ) : (remarkHistories[r.id]?.length ?? 0) === 0 ? (
+                            <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>История пуста</p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {(remarkHistories[r.id] ?? []).map((h, idx) => (
+                                <div key={idx} className="flex items-start gap-2 text-xs">
+                                  <span className="mt-1 w-1.5 h-1.5 rounded-full shrink-0" style={{ background: 'var(--brand-iris, #5B7CFF)' }} />
+                                  <div className="min-w-0">
+                                    <span style={{ color: 'var(--text-secondary)' }}>
+                                      {h.user_name || `Пользователь #${h.user_id}`}
+                                    </span>
+                                    <span style={{ color: 'var(--text-tertiary)' }}>
+                                      {' · '}{h.timestamp ? new Date(h.timestamp).toLocaleString('ru-RU') : '—'}
+                                    </span>
+                                    <div style={{ color: 'var(--text-tertiary)' }}>
+                                      {h.action === 'status_change' && h.new_status
+                                        ? `Смена статуса: ${getRemarkStatusLabel(h.old_status ?? '?')} → ${getRemarkStatusLabel(h.new_status)}`
+                                        : h.action === 'assignee_change'
+                                          ? 'Смена исполнителя'
+                                          : h.action === 'priority_change'
+                                            ? 'Смена приоритета'
+                                            : h.action === 'comment'
+                                              ? 'Комментарий'
+                                              : h.action === 'create' || h.action === 'created'
+                                                ? 'Замечание создано'
+                                                : h.action}
+                                      {h.comment && h.action !== 'created' && h.action !== 'create' && (
+                                        <span style={{ color: 'var(--text-secondary)' }}> — {h.comment}</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
