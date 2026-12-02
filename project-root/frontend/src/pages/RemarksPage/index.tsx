@@ -25,7 +25,27 @@ export const RemarksPage: React.FC = () => {
     fetchStatistics,
     fetchTags,
     createRemark,
+    updateRemark,
   } = useRemarksStore();
+
+  const statusLabels: Record<string, string> = {
+    new: 'Новые',
+    in_progress: 'В работе',
+    resolved: 'Решённые',
+    rejected: 'Отклонённые',
+    deferred: 'Отложенные',
+    closed: 'Закрытые',
+  };
+
+  const handleKanbanStatusChange = async (remarkId: string, status: string) => {
+    try {
+      await updateRemark(remarkId, { status: status as RemarkStatus });
+      toast.success(`Статус изменён: ${statusLabels[status] ?? status}`);
+    } catch (err) {
+      console.error('Failed to change remark status:', err);
+      toast.error('Не удалось изменить статус замечания');
+    }
+  };
 
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [showFilters, setShowFilters] = useState(false);
@@ -237,6 +257,7 @@ export const RemarksPage: React.FC = () => {
           <RemarksKanban
             remarks={remarks}
             priorityColors={priorityColors}
+            onStatusChange={canWrite ? handleKanbanStatusChange : undefined}
           />
         )}
 

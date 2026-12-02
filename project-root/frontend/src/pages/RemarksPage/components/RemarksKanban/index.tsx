@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { RemarkListItem, RemarkPriority } from '@/types/remarks';
 
 interface RemarksKanbanProps {
   remarks: RemarkListItem[];
   priorityColors: Record<RemarkPriority, string>;
+  /** Вызывается при перетаскивании карточки в другую колонку */
+  onStatusChange?: (remarkId: string, status: string) => void;
 }
 
 const columns = [
@@ -17,20 +19,47 @@ const columns = [
 export const RemarksKanban: React.FC<RemarksKanbanProps> = ({
   remarks,
   priorityColors,
+  onStatusChange,
 }) => {
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverColumn, setDragOverColumn] = useState<string | null>(null);
+
   const getRemarksByStatus = (status: string) => {
     return remarks.filter(r => r.status === status);
+  };
+
+  const handleDrop = (e: React.DragEvent, columnId: string) => {
+    e.preventDefault();
+    setDragOverColumn(null);
+    const remarkId = e.dataTransfer.getData('text/plain');
+    if (!remarkId || !onStatusChange) return;
+    const remark = remarks.find(r => r.id === remarkId);
+    if (!remark || remark.status === columnId) return;
+    onStatusChange(remarkId, columnId);
   };
 
   return (
     <div className="flex gap-4 h-full overflow-x-auto pb-4">
       {columns.map((column) => {
         const columnRemarks = getRemarksByStatus(column.id);
+        const isDropTarget = dragOverColumn === column.id && draggingId !== null;
 
         return (
           <div
             key={column.id}
-            className="flex-shrink-0 w-80 bg-[#1e293b] rounded-lg flex flex-col"
+            className={`flex-shrink-0 w-80 bg-[#1e293b] rounded-lg flex flex-col transition-all ${
+              isDropTarget ? 'ring-2 ring-[#3b82f6] bg-[#243147]' : ''
+            }`}
+            onDragOver={(e) => {
+              if (!draggingId) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverColumn !== column.id) setDragOverColumn(column.id);
+            }}
+            onDragLeave={() => {
+              if (dragOverColumn === column.id) setDragOverColumn(null);
+            }}
+            onDrop={(e) => handleDrop(e, column.id)}
           >
             <div className={`px-4 py-3 rounded-t-lg ${column.color} text-white`}>
               <div className="flex items-center justify-between">
@@ -41,16 +70,28 @@ export const RemarksKanban: React.FC<RemarksKanbanProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+            <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-[120px]">
               {columnRemarks.length === 0 ? (
                 <div className="text-center py-8 text-[#64748b] text-xs">
-                  Нет замечаний
+                  {isDropTarget ? 'Отпустите, чтобы переместить' : 'Нет замечаний'}
                 </div>
               ) : (
                 columnRemarks.map((remark) => (
                   <div
                     key={remark.id}
-                    className="bg-[#0f172a] rounded-lg p-3 border border-[#334155] hover:border-[#3b82f6] transition-colors"
+                    draggable={Boolean(onStatusChange)}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/plain', remark.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                      setDraggingId(remark.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingId(null);
+                      setDragOverColumn(null);
+                    }}
+                    className={`bg-[#0f172a] rounded-lg p-3 border border-[#334155] hover:border-[#3b82f6] transition-colors ${
+                      draggingId === remark.id ? 'opacity-40' : ''
+                    } ${onStatusChange ? 'cursor-grab active:cursor-grabbing' : ''}`}
                   >
                     <div className={`h-1 rounded-t-lg mb-2 ${priorityColors[remark.priority] ?? ''}`}></div>
                     <h4 className="text-sm text-[#e2e8f0] font-medium line-clamp-2 mb-2">

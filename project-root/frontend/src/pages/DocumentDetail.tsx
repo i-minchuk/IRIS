@@ -114,15 +114,41 @@ export default function DocumentDetailPage() {
   const [documentApprovals, setDocumentApprovals] = useState<ApprovalRecord[]>([]);
   const [approvalsLoading, setApprovalsLoading] = useState(false);
 
-  const handleResolveRemark = async (remarkId: string) => {
+  const handleSetRemarkStatus = async (
+    remarkId: string,
+    status: RemarkListItem['status'],
+    successMsg: string,
+  ) => {
     try {
-      await updateRemark(remarkId, { status: 'resolved' });
+      await updateRemark(remarkId, { status });
       setDocumentRemarks(prev =>
-        prev.map(r => (r.id === remarkId ? { ...r, status: 'resolved' as const } : r))
+        prev.map(r => (r.id === remarkId ? { ...r, status } : r))
       );
-      toast.success('Замечание отмечено как устранённое');
+      toast.success(successMsg);
     } catch {
       toast.error('Не удалось обновить статус замечания');
+    }
+  };
+
+  const handleAssignRemark = async (remarkId: string, assigneeId: number | null) => {
+    try {
+      await updateRemark(remarkId, { assignee_id: assigneeId ?? undefined });
+      setDocumentRemarks(prev =>
+        prev.map(r =>
+          r.id === remarkId
+            ? {
+                ...r,
+                assignee_id: assigneeId ?? undefined,
+                assignee_name: assigneeId
+                  ? (users.find(u => u.id === assigneeId)?.full_name ?? users.find(u => u.id === assigneeId)?.username ?? undefined)
+                  : undefined,
+              }
+            : r
+        )
+      );
+      toast.success(assigneeId ? 'Исполнитель назначен' : 'Исполнитель снят');
+    } catch {
+      toast.error('Не удалось назначить исполнителя');
     }
   };
 
@@ -989,17 +1015,65 @@ export default function DocumentDetailPage() {
                           {r.created_at ? `Создано: ${new Date(r.created_at).toLocaleString('ru-RU')}` : '—'}
                         </span>
                       </div>
-                      <div className="flex items-start justify-between gap-3">
-                        <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{r.title}</p>
-                        {r.status !== 'resolved' && r.status !== 'closed' && r.status !== 'rejected' && (
+                      <p className="text-sm font-medium mb-2" style={{ color: 'var(--text-primary)' }}>{r.title}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {r.status === 'new' && (
                           <button
-                            onClick={() => handleResolveRemark(r.id)}
-                            className="shrink-0 text-xs px-2 py-1 rounded border font-medium transition-colors hover:opacity-80"
-                            style={{ color: '#4F7A4C', borderColor: 'rgba(79,122,76,0.4)', background: 'rgba(79,122,76,0.15)' }}
+                            onClick={() => handleSetRemarkStatus(r.id, 'in_progress', 'Замечание взято в работу')}
+                            className="text-xs px-2 py-1 rounded border font-medium transition-colors hover:opacity-80"
+                            style={{ color: 'var(--brand-iris, #5B7CFF)', borderColor: 'rgba(91,124,255,0.4)', background: 'rgba(91,124,255,0.12)' }}
                           >
-                            Согласовано
+                            В работу
                           </button>
                         )}
+                        {(r.status === 'new' || r.status === 'in_progress' || r.status === 'deferred') && (
+                          <button
+                            onClick={() => handleSetRemarkStatus(r.id, 'resolved', 'Замечание отмечено как устранённое')}
+                            className="text-xs px-2 py-1 rounded border font-medium transition-colors hover:opacity-80"
+                            style={{ color: '#4F7A4C', borderColor: 'rgba(79,122,76,0.4)', background: 'rgba(79,122,76,0.15)' }}
+                          >
+                            Устранено
+                          </button>
+                        )}
+                        {(r.status === 'new' || r.status === 'in_progress') && (
+                          <button
+                            onClick={() => handleSetRemarkStatus(r.id, 'deferred', 'Замечание отложено')}
+                            className="text-xs px-2 py-1 rounded border font-medium transition-colors hover:opacity-80"
+                            style={{ color: 'var(--text-secondary)', borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
+                          >
+                            Отложить
+                          </button>
+                        )}
+                        {(r.status === 'new' || r.status === 'in_progress' || r.status === 'deferred') && (
+                          <button
+                            onClick={() => handleSetRemarkStatus(r.id, 'rejected', 'Замечание отклонено')}
+                            className="text-xs px-2 py-1 rounded border font-medium transition-colors hover:opacity-80"
+                            style={{ color: '#B45309', borderColor: 'rgba(180,83,9,0.4)', background: 'rgba(180,83,9,0.12)' }}
+                          >
+                            Отклонить
+                          </button>
+                        )}
+                        {(r.status === 'resolved' || r.status === 'closed' || r.status === 'rejected') && (
+                          <button
+                            onClick={() => handleSetRemarkStatus(r.id, 'new', 'Замечание открыто заново')}
+                            className="text-xs px-2 py-1 rounded border font-medium transition-colors hover:opacity-80"
+                            style={{ color: 'var(--text-secondary)', borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
+                          >
+                            Открыть заново
+                          </button>
+                        )}
+                        <select
+                          value={r.assignee_id ?? ''}
+                          onChange={e => handleAssignRemark(r.id, e.target.value ? Number(e.target.value) : null)}
+                          className="ml-auto text-xs px-2 py-1 rounded border bg-transparent cursor-pointer"
+                          style={{ color: 'var(--text-secondary)', borderColor: 'var(--border-default)', background: 'var(--bg-surface)' }}
+                          title="Исполнитель"
+                        >
+                          <option value="">Без исполнителя</option>
+                          {users.map(u => (
+                            <option key={u.id} value={u.id}>{u.full_name || u.username}</option>
+                          ))}
+                        </select>
                       </div>
                     </div>
                   );
