@@ -11,8 +11,23 @@ interface RemarksTableProps {
   setSelectedRemarks: React.Dispatch<React.SetStateAction<Set<string>>>;
   priorityColors: Record<RemarkPriority, string>;
   statusColors: Record<RemarkStatus, string>;
-  getPriorityIcon: (priority: RemarkPriority) => string;
 }
+
+const STATUS_LABELS: Record<RemarkStatus, string> = {
+  new: 'Новое',
+  in_progress: 'В работе',
+  resolved: 'Устранено',
+  rejected: 'Отклонено',
+  deferred: 'Отложено',
+  closed: 'Закрыто',
+};
+
+const PRIORITY_LABELS: Record<RemarkPriority, string> = {
+  critical: 'Критический',
+  high: 'Высокий',
+  medium: 'Средний',
+  low: 'Низкий',
+};
 
 const workflowStatusColors: Record<string, string> = {
   draft: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
@@ -29,7 +44,6 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
   setSelectedRemarks,
   priorityColors,
   statusColors,
-  getPriorityIcon,
 }) => {
   const { startWorkflow } = useRemarksStore();
   const canWrite = useCan('remarks.write');
@@ -77,7 +91,7 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
                 className="rounded bg-[var(--bg-surface-2)] border-[var(--border-default)]"
               />
             </th>
-            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">ID</th>
+            <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">№</th>
             <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Приоритет</th>
             <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Статус</th>
             <th className="px-3 py-2 text-left text-xs font-medium text-[var(--text-secondary)]">Название</th>
@@ -90,7 +104,7 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--border-default)]">
-          {remarks.map((remark) => (
+          {remarks.map((remark, index) => (
             <React.Fragment key={remark.id}>
             <tr className="hover:bg-[var(--bg-hover)] transition-colors">
               <td className="px-3 py-3">
@@ -101,17 +115,18 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
                   className="rounded bg-[var(--bg-surface-2)] border-[var(--border-default)]"
                 />
               </td>
-              <td className="px-3 py-3 text-xs font-mono text-[var(--text-muted)]">
-                {remark.id.slice(0, 8)}
+              <td className="px-3 py-3 text-xs font-medium text-[var(--text-muted)]">
+                {index + 1}
               </td>
               <td className="px-3 py-3">
-                <span className="flex items-center gap-1 text-xs">
-                  <span className={priorityColors[remark.priority]}>{getPriorityIcon(remark.priority)}</span>
-                </span>
+                <span
+                  className={`inline-block w-3.5 h-3.5 rounded-full ${priorityColors[remark.priority]}`}
+                  title={PRIORITY_LABELS[remark.priority]}
+                />
               </td>
               <td className="px-3 py-3">
                 <span className={`px-2 py-0.5 rounded text-xs ${statusColors[remark.status]}`}>
-                  {remark.status.replace('_', ' ')}
+                  {STATUS_LABELS[remark.status] ?? remark.status}
                 </span>
               </td>
               <td className="px-3 py-3 text-sm text-[var(--text-primary)]">

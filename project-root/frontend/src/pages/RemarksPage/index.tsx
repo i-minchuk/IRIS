@@ -111,15 +111,6 @@ export const RemarksPage: React.FC = () => {
     closed: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
   };
 
-  const getPriorityIcon = (priority: RemarkPriority) => {
-    switch (priority) {
-      case 'critical': return '🔴';
-      case 'high': return '🟠';
-      case 'medium': return '🟡';
-      case 'low': return '🟢';
-    }
-  };
-
   return (
     <div className="h-screen bg-[var(--bg-app)] text-[var(--text-primary)] flex flex-col px-3 md:px-6 py-4 md:pt-2 pb-6">
       {/* Header */}
@@ -249,7 +240,6 @@ export const RemarksPage: React.FC = () => {
             setSelectedRemarks={setSelectedRemarks}
             priorityColors={priorityColors}
             statusColors={statusColors}
-            getPriorityIcon={getPriorityIcon}
           />
         )}
 
