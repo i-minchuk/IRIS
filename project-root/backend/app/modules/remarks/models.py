@@ -250,5 +250,6 @@ remark_tag_links = Table(
 # Автоматическое добавление записи в history при изменении статуса
 @event.listens_for(Remark, "before_update")
 def receive_before_update(mapper, connection, target):
-    if "status" in connection.execution_options.get("modified_attrs", []):
+    opts = getattr(connection, "get_execution_options", lambda: {})()
+    if "status" in opts.get("modified_attrs", []):
         pass  # History будет добавляться на уровне сервиса

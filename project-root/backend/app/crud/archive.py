@@ -59,9 +59,26 @@ async def get_entry(db: AsyncSession, entry_id: UUID) -> Optional[ArchiveEntry]:
             selectinload(ArchiveEntry.constructions),
         )
         .where(ArchiveEntry.id == entry_id)
-        .where(ArchiveEntry.is_deleted is False)
+        .where(ArchiveEntry.is_deleted == False)
     )
-    return result.scalar_one_or_none()
+    return result.unique().scalar_one_or_none()
+
+
+async def update_entry(
+    db: AsyncSession, entry_id: UUID, **kwargs
+) -> Optional[ArchiveEntry]:
+    """Обновление архивной записи"""
+    entry = await db.get(ArchiveEntry, entry_id)
+    if not entry:
+        return None
+
+    for key, value in kwargs.items():
+        if hasattr(entry, key):
+            setattr(entry, key, value)
+
+    await db.commit()
+    await db.refresh(entry)
+    return entry
 
 
 async def list_entries(
@@ -80,7 +97,7 @@ async def list_entries(
 ) -> Tuple[List[ArchiveEntry], int]:
     """Список записей с фильтрацией"""
     query = select(ArchiveEntry).where(
-        ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted is False
+        ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted == False
     )
 
     if entry_types:
@@ -131,7 +148,7 @@ async def search(
     entries_query = (
         select(ArchiveEntry)
         .where(ArchiveEntry.project_id == project_id)
-        .where(ArchiveEntry.is_deleted is False)
+        .where(ArchiveEntry.is_deleted == False)
         .where(
             or_(
                 ArchiveEntry.title.ilike(search_pattern),
@@ -149,7 +166,7 @@ async def search(
 
     entries_query = entries_query.order_by(ArchiveEntry.occurred_at.desc()).limit(limit)
     entries_result = await db.execute(entries_query)
-    entries = entries_result.scalars().all()
+    entries = entries_result.unique().scalars().all()
 
     # Поиск по материалам
     materials_query = (
@@ -358,7 +375,7 @@ async def get_statistics(db: AsyncSession, project_id: int) -> dict:
     # Общее количество записей
     total_result = await db.execute(
         select(func.count()).where(
-            ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted is False
+            ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted == False
         )
     )
     total_entries = total_result.scalar()
@@ -366,7 +383,7 @@ async def get_statistics(db: AsyncSession, project_id: int) -> dict:
     # По типам
     by_type_result = await db.execute(
         select(ArchiveEntry.entry_type, func.count())
-        .where(ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted is False)
+        .where(ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted == False)
         .group_by(ArchiveEntry.entry_type)
     )
     by_type = {row[0]: row[1] for row in by_type_result}
@@ -374,7 +391,7 @@ async def get_statistics(db: AsyncSession, project_id: int) -> dict:
     # По месяцам — группировка в Python для кросс-базовой совместимости
     entries_for_month = await db.execute(
         select(ArchiveEntry.occurred_at).where(
-            ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted is False
+            ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted == False
         )
     )
     from collections import Counter

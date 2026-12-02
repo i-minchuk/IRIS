@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"
 markers = [
     "integration: marks tests as integration tests (deselect with '-m \"not integration\"')",
     "e2e: marks tests as end-to-end tests",
@@ -21,6 +22,7 @@ omit = [
     "alembic/*",
     "__pycache__/*",
 ]
+concurrency = ["thread"]
 
 [tool.coverage.report]
 exclude_lines = [

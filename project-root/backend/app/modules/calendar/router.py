@@ -183,7 +183,7 @@ async def get_calendar_events(
 
     # ─── User-created events: global + own ───
     stmt = select(CalendarEventModel).where(
-        (CalendarEventModel.is_global is True)
+        (CalendarEventModel.is_global == True)  # noqa: E712
         | (CalendarEventModel.user_id == current_user.id)
     )
     user_result = await db.execute(stmt)

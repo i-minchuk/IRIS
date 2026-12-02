@@ -17,10 +17,11 @@ class RedisPubSub:
         try:
             self.redis = aioredis.from_url(settings.REDIS_URL)
             self.pubsub = self.redis.pubsub()
-            await self.pubsub.subscribe("ws:broadcast")
+            await asyncio.wait_for(self.pubsub.subscribe("ws:broadcast"), timeout=2.0)
             asyncio.create_task(self._listener())
         except Exception:
-            pass
+            self.redis = None
+            self.pubsub = None
 
     async def _listener(self):
         if not self.pubsub:

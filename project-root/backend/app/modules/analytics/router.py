@@ -63,7 +63,7 @@ def _parse_period_start(period: str | None) -> datetime | None:
 @cache_response(expire_seconds=300)
 async def get_dashboard(
     period: Optional[str] = Query(None),
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return manager dashboard: KPIs, project scorecard, team performance."""
@@ -261,7 +261,7 @@ async def get_dashboard(
 @router.get("/kpi", response_model=dict)
 @cache_response(expire_seconds=300)
 async def get_kpi_tiles(
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return 6 KPI tiles for the executive dashboard."""
@@ -514,7 +514,7 @@ _PORTFOLIO_COLORS = ["#3B82F6", "#0C7205", "#D4AF37", "#8B5CF6", "#0EA5E9", "#DC
 @cache_response(expire_seconds=300)
 async def get_portfolio(
     period: Optional[str] = Query(None),
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Структура портфеля по типам объектов: доля и выручка по тендерам."""
@@ -648,7 +648,7 @@ def _trend_intervals(
 @cache_response(expire_seconds=600)
 async def get_trend(
     period: str = Query("month"),
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Динамика выручки: сумма активных договоров по периоду.
@@ -701,7 +701,7 @@ async def get_trend(
 @cache_response(expire_seconds=300)
 async def get_finance_summary(
     period: Optional[str] = Query(None),
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Финансовый блок дашборда: план выручки/прибыли и средняя маржа по договорам.
@@ -757,7 +757,7 @@ async def get_finance_summary(
 
 @router.get("/shipments/calendar", response_model=dict)
 async def get_shipments_calendar(
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return weekly shipment calendar with status pipeline."""
@@ -799,7 +799,7 @@ async def get_shipments_calendar(
 
 @router.get("/sparklines", response_model=dict)
 async def get_sparklines(
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return 30-day sparkline data for trend charts."""
@@ -988,7 +988,7 @@ async def get_sparklines(
 
 @router.get("/alerts", response_model=dict)
 async def get_alerts(
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return top auto-generated alerts with suggested actions."""
@@ -1086,7 +1086,7 @@ async def get_alerts(
 @router.get("/tender-pipeline", response_model=dict)
 async def get_tender_pipeline(
     period: Optional[str] = Query(None),
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return tender pipeline funnel with real stage aggregates."""
@@ -1191,7 +1191,7 @@ async def get_tender_pipeline(
 @router.get("/documents-by-project", response_model=dict)
 @cache_response(expire_seconds=300)
 async def get_documents_by_project(
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return document counts grouped by project and status."""
@@ -1253,7 +1253,7 @@ async def get_documents_by_project(
 
 @router.get("/action-items", response_model=dict)
 async def get_action_items(
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return action items requiring attention."""
@@ -1436,7 +1436,7 @@ async def get_action_items(
 
 @router.get("/production-sqcdp", response_model=dict)
 async def get_production_sqcdp(
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return SQCDP production metrics."""
@@ -1642,7 +1642,7 @@ _OPEN_TASK_STATUSES = ("new", "in_progress", "on_hold", "review", "approval")
 
 @router.get("/department-load", response_model=DepartmentLoadData)
 async def get_department_load(
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Return open-task workload grouped by user role (department)."""
@@ -1701,7 +1701,7 @@ async def get_department_load(
 
 @router.get("/escalations", response_model=dict)
 async def escalations_report(
-    db: AsyncSession = Depends(_get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """Отчёт по эскалациям согласования: сколько и по каким проектам.

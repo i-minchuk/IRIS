@@ -1,8 +1,6 @@
 """Tests for team/employees module integration."""
-"""Tests for team/employees module integration."""
-import pytest
-from unittest.mock import MagicMock, AsyncMock
-from unittest.mock import MagicMock, AsyncMock
+
+from unittest.mock import AsyncMock, MagicMock
 
 
 class TestTeamEndpoints:
@@ -15,15 +13,30 @@ class TestTeamEndpoints:
             from app.modules.gamification.service import GamificationService
 
             mock_service = MagicMock(spec=GamificationService)
-            mock_service.get_leaderboard = AsyncMock(return_value=[
-                {"user_id": 1, "username": "first", "full_name": "First", "score": 100, "rank": 1},
-                {"user_id": 2, "username": "second", "full_name": "Second", "score": 50, "rank": 2},
-            ])
+            mock_service.get_leaderboard = AsyncMock(
+                return_value=[
+                    {
+                        "user_id": 1,
+                        "username": "first",
+                        "full_name": "First",
+                        "score": 100,
+                        "rank": 1,
+                    },
+                    {
+                        "user_id": 2,
+                        "username": "second",
+                        "full_name": "Second",
+                        "score": 50,
+                        "rank": 2,
+                    },
+                ]
+            )
 
             async def override_service():
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
@@ -76,6 +89,7 @@ class TestCalendarBirthdays:
     def test_calendar_events_include_birthday_type(self, client_with_auth, mock_db):
         """Calendar events API should return a list."""
         from unittest.mock import MagicMock
+
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = []
         mock_db.execute.return_value = mock_result
@@ -90,18 +104,37 @@ class TestCalendarBirthdays:
 class TestAdminDashboard:
     """Tests for admin dashboard API endpoints."""
 
-    def test_admin_audit_api_returns_data(self, client_with_auth, mock_db):
+    def test_admin_audit_api_returns_data(self, client_with_auth, mock_db, mock_user):
         """Admin audit API should return structured data."""
         # Properly mock the database result chain
         from unittest.mock import MagicMock
+
+        from app.main import app
+        from app.modules.auth.deps import get_current_active_user
+
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = []
         mock_result.scalar.return_value = 0
         mock_db.execute.return_value = mock_result
 
-        with client_with_auth as client:
-            response = client.get("/api/v1/audit")
-            assert response.status_code == 200
+        admin_user = MagicMock()
+        admin_user.id = 1
+        admin_user.email = "admin@example.com"
+        admin_user.full_name = "Admin User"
+        admin_user.role = "admin"
+        admin_user.is_active = True
+        admin_user.is_superuser = True
+
+        async def override_admin():
+            return admin_user
+
+        app.dependency_overrides[get_current_active_user] = override_admin
+        try:
+            with client_with_auth as client:
+                response = client.get("/api/v1/audit")
+                assert response.status_code == 200
+        finally:
+            app.dependency_overrides.pop(get_current_active_user, None)
             data = response.json()
             assert "items" in data
             assert "total" in data

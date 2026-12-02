@@ -105,6 +105,17 @@ async def get_task_statistics(
     return await service.get_statistics(project_id)
 
 
+@router.get("/recommendations")
+async def get_recommendations(
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Get AI-powered task recommendations for current user."""
+    from app.ai.recommendations import get_task_recommendations
+
+    return await get_task_recommendations(current_user.id, db)
+
+
 @router.get("/{task_id}", response_model=TaskResponse)
 async def get_task(
     task_id: int,
@@ -215,14 +226,3 @@ async def get_task_time(
     service = TaskService(db)
     total_seconds = await service.get_task_total_time(task_id)
     return {"task_id": task_id, "total_seconds": total_seconds}
-
-
-@router.get("/recommendations")
-async def get_recommendations(
-    current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Get AI-powered task recommendations for current user."""
-    from app.ai.recommendations import get_task_recommendations
-
-    return await get_task_recommendations(current_user.id, db)

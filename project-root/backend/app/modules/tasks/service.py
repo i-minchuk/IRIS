@@ -30,6 +30,15 @@ from app.modules.tasks.models import Task
 from app.modules.time_tracking.models import TimeSession
 
 
+def _ensure_aware(dt: Optional[datetime]) -> Optional[datetime]:
+    """Привести datetime к timezone-aware (SQLite возвращает naive)."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
 class TaskService:
     """Task service with production synchronization."""
 
@@ -294,8 +303,9 @@ class TaskService:
         if not session or not session.started_at:
             return
         session.ended_at = now
-        session.total_duration = int(
-            (session.ended_at - session.started_at).total_seconds()
+        started = _ensure_aware(session.started_at)
+        session.total_duration = (
+            int((session.ended_at - started).total_seconds()) if started else 0
         )
         session.active_time = session.total_duration
         duration_hours = session.total_duration / 3600.0
@@ -366,8 +376,9 @@ class TaskService:
             return None
 
         session.ended_at = now
-        session.total_duration = int(
-            (session.ended_at - session.started_at).total_seconds()
+        started = _ensure_aware(session.started_at)
+        session.total_duration = (
+            int((session.ended_at - started).total_seconds()) if started else 0
         )
         session.active_time = session.total_duration
 
@@ -482,9 +493,10 @@ class TaskService:
                     pass
 
                 # Check for overdue (applies to any document task)
+                task_due_date = _ensure_aware(task.due_date)
                 if (
-                    task.due_date
-                    and task.due_date < now
+                    task_due_date
+                    and task_due_date < now
                     and new_status != TaskStatus.DONE
                 ):
                     document.status = DocumentStatus.OVERDUE
@@ -674,10 +686,11 @@ class TaskService:
         """Convert task model to response DTO."""
         # Calculate overdue days
         overdue_days = None
-        if task.due_date and task.status not in [TaskStatus.DONE, TaskStatus.CANCELLED]:
+        task_due_date = _ensure_aware(task.due_date)
+        if task_due_date and task.status not in [TaskStatus.DONE, TaskStatus.CANCELLED]:
             now = datetime.now(timezone.utc)
-            if task.due_date < now:
-                overdue_days = (now - task.due_date).days
+            if task_due_date < now:
+                overdue_days = (now - task_due_date).days
 
         return TaskResponse(
             id=task.id,

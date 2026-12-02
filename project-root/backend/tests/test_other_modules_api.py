@@ -1,11 +1,13 @@
 """Tests for time-tracking, variables, analytics and resources endpoints."""
-import pytest
-from datetime import datetime, timezone
-from unittest.mock import MagicMock, AsyncMock
 
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from app.db.session import get_db
 from app.main import app
 from app.modules.auth.deps import get_current_active_user
-from app.db.session import get_db
 
 
 @pytest.fixture
@@ -34,26 +36,38 @@ def client_with_auth(mock_user):
 def _make_mock_db(doc=None, docs=None, row=None, refreshed_doc=None):
     """Create mock DB with support for pagination and refresh."""
     from sqlalchemy.ext.asyncio import AsyncSession
+
     mock_db = AsyncMock(spec=AsyncSession)
     mock_db.commit = AsyncMock()
-    
+
     # Track added objects for refresh
     _added_objects = []
-    
+
     def _track_add(obj):
         _added_objects.append(obj)
         return None
-    
+
     mock_db.add = _track_add
-    
+
     # Refresh copies attributes from refreshed_doc to the object being refreshed
     async def _refresh(obj):
         if refreshed_doc is not None:
-            for attr in ['id', 'name', 'key', 'value', 'status', 'stage', 'code', 'total_duration', 'active_time', 'efficiency_score']:
+            for attr in [
+                "id",
+                "name",
+                "key",
+                "value",
+                "status",
+                "stage",
+                "code",
+                "total_duration",
+                "active_time",
+                "efficiency_score",
+            ]:
                 if hasattr(refreshed_doc, attr):
                     setattr(obj, attr, getattr(refreshed_doc, attr))
         return None
-    
+
     mock_db.refresh = _refresh
 
     exec_result = MagicMock()
@@ -66,7 +80,7 @@ def _make_mock_db(doc=None, docs=None, row=None, refreshed_doc=None):
         exec_result.one_or_none.return_value = row
 
     mock_db.execute = AsyncMock(return_value=exec_result)
-    
+
     return mock_db
 
 
@@ -232,7 +246,12 @@ class TestVariables:
             try:
                 response = client.post(
                     "/api/v1/variables",
-                    json={"key": "thickness", "value": "10mm", "scope": "project", "project_id": 1},
+                    json={
+                        "key": "thickness",
+                        "value": "10mm",
+                        "scope": "project",
+                        "project_id": 1,
+                    },
                 )
                 assert response.status_code == 200
                 data = response.json()

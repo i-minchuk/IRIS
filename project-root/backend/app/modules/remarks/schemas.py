@@ -250,6 +250,8 @@ class RemarkFilter(BaseModel):
 class RemarkAction(BaseModel):
     """Action to perform on remark."""
 
+    model_config = ConfigDict(from_attributes=True)
+
     action: str = Field(
         ...,
         description="assign, resolve, reject, defer, reopen, close, change_priority",

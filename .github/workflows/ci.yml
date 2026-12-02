@@ -75,7 +75,7 @@ jobs:
         run: alembic upgrade head
       - name: Run pytest
         working-directory: project-root/backend
-        run: python -m pytest -q -m 'not integration' --cov=app --cov-report=xml
+        run: python -m pytest -q -m 'not integration' --cov=app --cov-report=xml --cov-fail-under=60
       - name: Upload coverage
         uses: codecov/codecov-action@v4
         with:

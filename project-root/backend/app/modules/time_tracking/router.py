@@ -24,6 +24,15 @@ from app.modules.time_tracking.schemas import (
 router = APIRouter(tags=["time-tracking"])
 
 
+def _ensure_aware(dt: Optional[datetime]) -> Optional[datetime]:
+    """Return timezone-aware datetime; assume naive datetimes are UTC."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
 @router.get("/sessions", response_model=PaginatedSessionList)
 async def list_sessions(
     user_id: Optional[int] = None,
@@ -115,9 +124,8 @@ async def stop_session(
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     session.ended_at = datetime.now(timezone.utc)
-    session.total_duration = int(
-        (session.ended_at - session.started_at).total_seconds()
-    )
+    started_at = _ensure_aware(session.started_at)
+    session.total_duration = int((session.ended_at - started_at).total_seconds())
     session.active_time = (
         data.active_time if data.active_time is not None else session.total_duration
     )

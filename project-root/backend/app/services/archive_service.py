@@ -1,7 +1,8 @@
 """Service for automatic archiving of system events"""
 
 from datetime import datetime, timezone
-from typing import Optional
+from decimal import Decimal
+from typing import Any, Optional
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +11,23 @@ from app.crud import archive as archive_crud
 from app.schemas.archive import (
     ArchiveEntryType,
 )
+
+
+def _serialize_snapshot(data: dict) -> dict:
+    """Convert non-JSON-serializable values (Decimal, UUID) for JSON columns."""
+
+    def convert(value: Any) -> Any:
+        if isinstance(value, Decimal):
+            return float(value)
+        if isinstance(value, UUID):
+            return str(value)
+        if isinstance(value, dict):
+            return {k: convert(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [convert(v) for v in value]
+        return value
+
+    return convert(data)
 
 
 async def archive_document_event(
@@ -210,7 +228,7 @@ async def archive_material_created(
         source_table="archive_materials",
         source_id=material_id,
         title=f"Добавлен материал: {material_data.get('name', 'Без названия')}",
-        content_snapshot=material_data,
+        content_snapshot=_serialize_snapshot(material_data),
         author_id=author_id,
         occurred_at=datetime.now(timezone.utc),
         tags=["material", material_data.get("material_type", "unknown")],
@@ -235,7 +253,7 @@ async def archive_construction_created(
         source_table="archive_constructions",
         source_id=construction_id,
         title=f"Добавлена конструкция: {construction_data.get('name', 'Без названия')}",
-        content_snapshot=construction_data,
+        content_snapshot=_serialize_snapshot(construction_data),
         author_id=author_id,
         occurred_at=datetime.now(timezone.utc),
         tags=["construction", construction_data.get("construction_type", "unknown")],

@@ -66,6 +66,15 @@ class StepNotFoundError(WorkflowServiceError):
     pass
 
 
+def _ensure_aware(dt: Optional[datetime]) -> Optional[datetime]:
+    """Привести datetime к timezone-aware (SQLite возвращает naive)."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
 class WorkflowService:
     """Service for workflow management."""
 
@@ -121,7 +130,7 @@ class WorkflowService:
         query = select(WorkflowTemplate)
 
         if active_only:
-            query = query.where(WorkflowTemplate.is_active is True)
+            query = query.where(WorkflowTemplate.is_active.is_(True))
 
         query = query.order_by(WorkflowTemplate.created_at.desc())
 
@@ -1237,7 +1246,9 @@ class WorkflowService:
 
         escalated = 0
         for step in steps:
-            deadline = step.assigned_at + timedelta(hours=step.deadline_hours)
+            deadline = _ensure_aware(step.assigned_at) + timedelta(
+                hours=step.deadline_hours
+            )
             if deadline >= now:
                 continue
             overdue_hours = max(1, int((now - deadline).total_seconds() // 3600))
@@ -1309,7 +1320,9 @@ class WorkflowService:
 
         reminded = 0
         for step in steps:
-            deadline = step.assigned_at + timedelta(hours=step.deadline_hours)
+            deadline = _ensure_aware(step.assigned_at) + timedelta(
+                hours=step.deadline_hours
+            )
             remaining = (deadline - now).total_seconds() / 3600
             # Только будущие дедлайны в пределах порога; просроченное — эскалация
             if remaining <= 0 or remaining > threshold_hours:
@@ -1364,7 +1377,9 @@ class WorkflowService:
             deadline = None
             overdue_hours = None
             if step.assigned_at and step.deadline_hours:
-                dl = step.assigned_at + timedelta(hours=step.deadline_hours)
+                dl = _ensure_aware(step.assigned_at) + timedelta(
+                    hours=step.deadline_hours
+                )
                 deadline = dl.isoformat()
                 if dl < now:
                     overdue_hours = max(1, int((now - dl).total_seconds() // 3600))
@@ -1419,7 +1434,7 @@ class WorkflowService:
         rows: List[Dict[str, Any]] = []
         for step in result.scalars().all():
             instance = step.instance
-            dl = step.assigned_at + timedelta(hours=step.deadline_hours)
+            dl = _ensure_aware(step.assigned_at) + timedelta(hours=step.deadline_hours)
             overdue_hours = None
             hours_left = None
             if dl < now:

@@ -293,9 +293,14 @@ class DocumentDependency(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     source_document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"))
     target_document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"))
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+    )
     dependency_type: Mapped[str] = mapped_column(
         String(10), default="FS"
     )  # FS, SS, FF, SF
+    lag_hours: Mapped[int] = mapped_column(Integer, default=0)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow

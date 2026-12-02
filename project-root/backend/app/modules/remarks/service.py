@@ -163,7 +163,7 @@ class RemarkService:
 
         result = await self.db.execute(
             select(WorkflowTemplate)
-            .where(WorkflowTemplate.is_active is True)
+            .where(WorkflowTemplate.is_active.is_(True))
             .order_by(WorkflowTemplate.is_default.desc())
             .limit(1)
         )
@@ -420,8 +420,8 @@ class RemarkService:
                 "action": "status_change",
                 "user_id": updated_by,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
-                "old_status": remark.status.value,
-                "new_status": update_dict["status"].value,
+                "old_status": getattr(remark.status, "value", remark.status),
+                "new_status": getattr(update_dict["status"], "value", update_dict["status"]),
                 "comment": update_dict.get("comment"),
             }
 
@@ -447,8 +447,8 @@ class RemarkService:
                     "action": "priority_change",
                     "user_id": updated_by,
                     "timestamp": datetime.now(timezone.utc).isoformat(),
-                    "old_value": remark.priority.value,
-                    "new_value": update_dict["priority"].value,
+                    "old_value": getattr(remark.priority, "value", remark.priority),
+                    "new_value": getattr(update_dict["priority"], "value", update_dict["priority"]),
                     "comment": update_dict.get("comment"),
                 }
 
@@ -661,35 +661,40 @@ class RemarkService:
             remark.resolution = action.payload.get("resolution")
             remark.resolved_by = user_id
             remark.resolved_at = datetime.now(timezone.utc)
-            history_entry["old_status"] = remark.status.value
+            history_entry["old_status"] = getattr(remark.status, "value", remark.status)
             history_entry["new_status"] = RemarkStatus.RESOLVED.value
             await self._maybe_approve_workflow(remark, user_id)
 
         elif action.action == "reject":
+            old_status = getattr(remark.status, "value", remark.status)
             remark.status = RemarkStatus.REJECTED
-            history_entry["old_status"] = remark.status.value
+            history_entry["old_status"] = old_status
             history_entry["new_status"] = RemarkStatus.REJECTED.value
             await self._maybe_reject_workflow(remark, user_id)
 
         elif action.action == "defer":
+            old_status = getattr(remark.status, "value", remark.status)
             remark.status = RemarkStatus.DEFERRED
             remark.due_date = action.payload.get("due_date")
-            history_entry["old_status"] = remark.status.value
+            history_entry["old_status"] = old_status
             history_entry["new_status"] = RemarkStatus.DEFERRED.value
 
         elif action.action == "reopen":
+            old_status = getattr(remark.status, "value", remark.status)
             remark.status = RemarkStatus.IN_PROGRESS
-            history_entry["old_status"] = remark.status.value
+            history_entry["old_status"] = old_status
             history_entry["new_status"] = RemarkStatus.IN_PROGRESS.value
 
         elif action.action == "close":
+            old_status = getattr(remark.status, "value", remark.status)
             remark.status = RemarkStatus.CLOSED
-            history_entry["old_status"] = remark.status.value
+            history_entry["old_status"] = old_status
             history_entry["new_status"] = RemarkStatus.CLOSED.value
 
         elif action.action == "change_priority":
+            old_priority = getattr(remark.priority, "value", remark.priority)
             remark.priority = RemarkPriority(action.payload.get("priority"))
-            history_entry["old_value"] = remark.priority.value
+            history_entry["old_value"] = old_priority
             history_entry["new_value"] = action.payload.get("priority")
 
         remark.history.append(history_entry)

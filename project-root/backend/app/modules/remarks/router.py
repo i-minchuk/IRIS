@@ -493,7 +493,7 @@ async def perform_action(
             success=True,
             action=action_data.action,
             remark_id=str(remark.id),
-            new_status=remark.status.value,
+            new_status=getattr(remark.status, "value", remark.status),
             workflow_instance_id=remark.workflow_instance_id,
         )
     except Exception as e:

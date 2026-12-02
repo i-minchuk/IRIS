@@ -192,7 +192,7 @@ async def search_archive(
     }
 
     for entry in entries:
-        type_key = entry.entry_type.value
+        type_key = entry.entry_type.value if hasattr(entry.entry_type, "value") else entry.entry_type
         facets["by_type"][type_key] = facets["by_type"].get(type_key, 0) + 1
 
     total = len(entries) + len(materials) + len(constructions)

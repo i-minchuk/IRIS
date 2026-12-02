@@ -1,7 +1,7 @@
 """Unit tests for gamification API endpoints."""
-import pytest
-from unittest.mock import MagicMock, AsyncMock
+
 from datetime import datetime
+from unittest.mock import AsyncMock, MagicMock
 
 
 class TestGamificationLeaderboard:
@@ -14,20 +14,23 @@ class TestGamificationLeaderboard:
             from app.modules.gamification.service import GamificationService
 
             mock_service = MagicMock(spec=GamificationService)
-            mock_service.get_leaderboard = AsyncMock(return_value=[
-                {
-                    "user_id": 2,
-                    "username": "engineer1",
-                    "full_name": "Engineer One",
-                    "score": 150,
-                    "rank": 1,
-                }
-            ])
+            mock_service.get_leaderboard = AsyncMock(
+                return_value=[
+                    {
+                        "user_id": 2,
+                        "username": "engineer1",
+                        "full_name": "Engineer One",
+                        "score": 150,
+                        "rank": 1,
+                    }
+                ]
+            )
 
             async def override_service():
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
@@ -47,16 +50,37 @@ class TestGamificationLeaderboard:
             from app.modules.gamification.service import GamificationService
 
             mock_service = MagicMock(spec=GamificationService)
-            mock_service.get_leaderboard = AsyncMock(return_value=[
-                {"user_id": 2, "username": "user2", "full_name": "User 2", "score": 200, "rank": 1},
-                {"user_id": 3, "username": "user3", "full_name": "User 3", "score": 100, "rank": 2},
-                {"user_id": 4, "username": "user4", "full_name": "User 4", "score": 50, "rank": 3},
-            ])
+            mock_service.get_leaderboard = AsyncMock(
+                return_value=[
+                    {
+                        "user_id": 2,
+                        "username": "user2",
+                        "full_name": "User 2",
+                        "score": 200,
+                        "rank": 1,
+                    },
+                    {
+                        "user_id": 3,
+                        "username": "user3",
+                        "full_name": "User 3",
+                        "score": 100,
+                        "rank": 2,
+                    },
+                    {
+                        "user_id": 4,
+                        "username": "user4",
+                        "full_name": "User 4",
+                        "score": 50,
+                        "rank": 3,
+                    },
+                ]
+            )
 
             async def override_service():
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
@@ -84,19 +108,22 @@ class TestGamificationProfile:
             from app.modules.gamification.service import GamificationService
 
             mock_service = MagicMock(spec=GamificationService)
-            mock_service.get_profile = AsyncMock(return_value={
-                "score": 250,
-                "xp": 500,
-                "level": 3,
-                "level_title": "Профессионал",
-                "next_level_at": 600,
-                "badges": [],
-            })
+            mock_service.get_profile = AsyncMock(
+                return_value={
+                    "score": 250,
+                    "xp": 500,
+                    "level": 3,
+                    "level_title": "Профессионал",
+                    "next_level_at": 600,
+                    "badges": [],
+                }
+            )
 
             async def override_service():
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
@@ -117,19 +144,22 @@ class TestGamificationProfile:
             from app.modules.gamification.service import GamificationService
 
             mock_service = MagicMock(spec=GamificationService)
-            mock_service.get_profile = AsyncMock(return_value={
-                "score": 100,
-                "xp": 200,
-                "level": 2,
-                "level_title": "Специалист",
-                "next_level_at": 300,
-                "badges": ["first_project"],
-            })
+            mock_service.get_profile = AsyncMock(
+                return_value={
+                    "score": 100,
+                    "xp": 200,
+                    "level": 2,
+                    "level_title": "Специалист",
+                    "next_level_at": 300,
+                    "badges": ["first_project"],
+                }
+            )
 
             async def override_service():
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
@@ -152,7 +182,7 @@ class TestGamificationBadges:
             response = client.get("/api/v1/gamification/badges")
             assert response.status_code == 200
             data = response.json()
-            assert len(data) == 5
+            assert len(data) == 6
             assert data[0]["id"] == "first_project"
             assert data[0]["name"] == "Первый проект"
 
@@ -176,12 +206,15 @@ class TestGamificationNotifications:
 
             mock_service = MagicMock(spec=GamificationService)
             mock_service.notif_repo = MagicMock()
-            mock_service.notif_repo.get_user_notifications = AsyncMock(return_value=[mock_notif])
+            mock_service.notif_repo.get_user_notifications = AsyncMock(
+                return_value=[mock_notif]
+            )
 
             async def override_service():
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
@@ -191,7 +224,7 @@ class TestGamificationNotifications:
                 data = response.json()
                 assert len(data) == 1
                 assert data[0]["type"] == "badge_awarded"
-                assert data[0]["is_read"] == False
+                assert data[0]["is_read"] is False
             finally:
                 app.dependency_overrides = original_overrides
 
@@ -209,6 +242,7 @@ class TestGamificationNotifications:
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
@@ -216,7 +250,7 @@ class TestGamificationNotifications:
                 response = client.post("/api/v1/gamification/notifications/1/read")
                 assert response.status_code == 200
                 data = response.json()
-                assert data["ok"] == True
+                assert data["ok"] is True
                 mock_service.notif_repo.mark_as_read.assert_called_once_with(1, 1)
             finally:
                 app.dependency_overrides = original_overrides
@@ -235,6 +269,7 @@ class TestGamificationNotifications:
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
@@ -270,12 +305,15 @@ class TestDailyQuests:
 
             mock_service = MagicMock(spec=GamificationService)
             mock_service.quest_repo = MagicMock()
-            mock_service.quest_repo.get_user_daily_quests = AsyncMock(return_value=[mock_quest])
+            mock_service.quest_repo.get_user_daily_quests = AsyncMock(
+                return_value=[mock_quest]
+            )
 
             async def override_service():
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
@@ -285,7 +323,7 @@ class TestDailyQuests:
                 data = response.json()
                 assert len(data) == 1
                 assert data[0]["title"] == "Заверши 3 задачи"
-                assert data[0]["is_completed"] == False
+                assert data[0]["is_completed"] is False
             finally:
                 app.dependency_overrides = original_overrides
 
@@ -309,7 +347,10 @@ class TestDailyQuests:
 
             mock_service = MagicMock(spec=GamificationService)
             mock_service.quest_repo = MagicMock()
-            mock_service.quest_repo.update_quest_progress = AsyncMock(return_value=mock_quest)
+            mock_service.quest_repo.get_by_type = AsyncMock(return_value=None)
+            mock_service.quest_repo.update_quest_progress = AsyncMock(
+                return_value=mock_quest
+            )
             mock_service.award_event = AsyncMock(return_value=None)
             mock_service.combo_repo = MagicMock()
             mock_service.combo_repo.increment_combo = AsyncMock(return_value=None)
@@ -318,14 +359,17 @@ class TestDailyQuests:
                 return mock_service
 
             from app.main import app
+
             original_overrides = dict(app.dependency_overrides)
             app.dependency_overrides[get_service] = override_service
 
             try:
-                response = client.post("/api/v1/gamification/daily-quests/task_completed/progress")
+                response = client.post(
+                    "/api/v1/gamification/daily-quests/task_completed/progress"
+                )
                 assert response.status_code == 200
                 data = response.json()
-                assert data["is_completed"] == True
+                assert data["is_completed"] is True
                 assert data["current_count"] == 3
                 mock_service.combo_repo.increment_combo.assert_called()
             finally:
