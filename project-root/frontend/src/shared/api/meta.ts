@@ -7,6 +7,7 @@ export interface AppModeFeatures {
   external_integrations: boolean;
   feedback_button: boolean;
   demo_banner: boolean;
+  sso?: boolean;
 }
 
 export interface AppMeta {

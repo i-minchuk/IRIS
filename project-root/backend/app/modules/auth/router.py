@@ -805,10 +805,21 @@ async def get_or_create_user_by_email(db: AsyncSession, email: str) -> User:
     return db_user
 
 
+def _ensure_sso_configured():
+    """Отклонить SAML-запрос, если SSO не настроен (нет параметров IdP)."""
+    if not settings.SSO_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="SSO не настроен: задайте SAML_IDP_ENTITY_ID, SAML_IDP_SSO_URL "
+            "и SAML_IDP_CERT в .env",
+        )
+
+
 @router.get("/saml/login")
 async def saml_login(request: Request):
     from app.modules.auth.saml import init_saml_auth, prepare_request
 
+    _ensure_sso_configured()
     auth = init_saml_auth(prepare_request(request))
     return RedirectResponse(auth.login())
 
@@ -817,13 +828,16 @@ async def saml_login(request: Request):
 async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
     from app.modules.auth.saml import init_saml_auth, prepare_request
 
+    _ensure_sso_configured()
     auth = init_saml_auth(prepare_request(request))
     auth.process_response()
     if auth.is_authenticated():
         email = auth.get_nameid()
         user = await get_or_create_user_by_email(db, email)
         tokens = _create_tokens_for_user(user)
-        return RedirectResponse(f"/login?token={tokens['access_token']}")
+        return RedirectResponse(
+            f"{settings.FRONTEND_URL}/login?token={tokens['access_token']}"
+        )
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED, detail="SAML authentication failed"
     )
@@ -833,6 +847,7 @@ async def saml_acs(request: Request, db: AsyncSession = Depends(get_db)):
 async def saml_metadata():
     from app.modules.auth.saml import init_saml_auth
 
+    _ensure_sso_configured()
     auth = init_saml_auth({})
     return Response(auth.get_settings().get_sp_metadata(), media_type="text/xml")
 

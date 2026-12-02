@@ -140,6 +140,17 @@ class Settings(BaseSettings):
     SAML_IDP_SSO_URL: Optional[str] = None
     SAML_IDP_CERT: Optional[str] = None
 
+    @property
+    def SSO_ENABLED(self) -> bool:
+        """SSO считается настроенным, когда заданы все параметры IdP."""
+        return all(
+            [
+                self.SAML_IDP_ENTITY_ID,
+                self.SAML_IDP_SSO_URL,
+                self.SAML_IDP_CERT,
+            ]
+        )
+
     def model_post_init(self, __context) -> None:
         if not is_secure_secret_key(self.SECRET_KEY):
             msg = (

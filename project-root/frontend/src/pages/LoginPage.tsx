@@ -42,14 +42,36 @@ export default function LoginPage() {
   const { login: doLogin } = useAuth();
   const enableDemo = useAuthStore((state) => state.enableDemo);
   const [demoAvailable, setDemoAvailable] = useState(false);
+  const [ssoAvailable, setSsoAvailable] = useState(false);
 
   useEffect(() => {
+    // Возврат из SSO: бэкенд редиректит сюда с ?token=<access_token>
+    const token = new URLSearchParams(window.location.search).get('token');
+    if (token) {
+      localStorage.setItem('access_token', token);
+      window.history.replaceState(null, '', window.location.pathname);
+      useAuthStore
+        .getState()
+        .checkAuth()
+        .then(() => navigate('/dashboard', { replace: true }));
+      return;
+    }
     let cancelled = false;
     getMeta()
-      .then(({ data }) => { if (!cancelled) setDemoAvailable(data.mode === 'demo'); })
-      .catch(() => { if (!cancelled) setDemoAvailable(false); });
+      .then(({ data }) => {
+        if (!cancelled) {
+          setDemoAvailable(data.mode === 'demo');
+          setSsoAvailable(Boolean(data.features?.sso));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDemoAvailable(false);
+          setSsoAvailable(false);
+        }
+      });
     return () => { cancelled = true; };
-  }, []);
+  }, [navigate]);
 
   const handleDemo = async () => {
     setError('');
@@ -178,6 +200,7 @@ export default function LoginPage() {
           </div>
 
           <div className="mt-4 pt-3" style={{ borderTop: `1px solid ${isDark ? '#3D4554' : '#CED2DD'}` }}>
+            {ssoAvailable && (
             <a
               href="/api/v1/auth/saml/login"
               className="w-full h-9 rounded-lg font-semibold text-sm flex items-center justify-center gap-2 mb-2"
@@ -189,6 +212,7 @@ export default function LoginPage() {
             >
               <Shield size={16} /> Войти через SSO
             </a>
+            )}
             {demoAvailable && (
               <button
                 onClick={handleDemo}

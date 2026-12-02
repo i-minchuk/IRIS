@@ -285,10 +285,12 @@ async def health_check():
 async def api_meta():
     """Режим работы и включённые функции — для фронтенда (без auth)."""
     mode_config = get_mode_config()
+    features = mode_config.features.model_dump()
+    features["sso"] = settings.SSO_ENABLED
     return {
         "mode": mode_config.mode,
         "version": settings.VERSION,
-        "features": mode_config.features.model_dump(),
+        "features": features,
     }
 
 
