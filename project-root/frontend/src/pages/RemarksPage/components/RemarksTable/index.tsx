@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Send } from 'lucide-react';
 import { RemarkListItem, RemarkPriority, RemarkStatus } from '@/types/remarks';
+import { RemarkHistory } from '@/features/remarks/components/RemarkHistory';
 import { useRemarksStore } from '@/stores/remarksStore';
 import { useCan } from '@/shared/hooks/useCan';
 
@@ -32,6 +33,7 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
 }) => {
   const { startWorkflow } = useRemarksStore();
   const canWrite = useCan('remarks.write');
+  const [historyRemarkId, setHistoryRemarkId] = useState<string | null>(null);
   const toggleSelect = (id: string) => {
     const newSet = new Set(selectedRemarks);
     if (newSet.has(id)) {
@@ -89,7 +91,8 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
         </thead>
         <tbody className="divide-y divide-[#334155]">
           {remarks.map((remark) => (
-            <tr key={remark.id} className="hover:bg-[#0f172a] transition-colors">
+            <React.Fragment key={remark.id}>
+            <tr className="hover:bg-[#0f172a] transition-colors">
               <td className="px-3 py-3">
                 <input
                   type="checkbox"
@@ -151,13 +154,40 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
                 ) : '—'}
               </td>
               <td className="px-3 py-3">
-                {canWrite && (
-                  <button className="text-[#3b82f6] hover:text-[#2563eb] text-xs">
-                    ✏️
+                <div className="flex items-center gap-2">
+                  {canWrite && (
+                    <button className="text-[#3b82f6] hover:text-[#2563eb] text-xs">
+                      ✏️
+                    </button>
+                  )}
+                  <button
+                    onClick={() =>
+                      setHistoryRemarkId(historyRemarkId === remark.id ? null : remark.id)
+                    }
+                    className={`text-xs px-2 py-0.5 rounded border transition-colors ${
+                      historyRemarkId === remark.id
+                        ? 'text-[#3b82f6] border-[#3b82f6]'
+                        : 'text-[#64748b] border-[#334155] hover:text-[#94a3b8] hover:border-[#475569]'
+                    }`}
+                  >
+                    {historyRemarkId === remark.id ? '▴ История' : '▾ История'}
                   </button>
-                )}
+                </div>
               </td>
             </tr>
+            {historyRemarkId === remark.id && (
+              <tr className="bg-[#0f172a]">
+                <td colSpan={11} className="px-6 py-3">
+                  <RemarkHistory
+                    remarkId={remark.id}
+                    variant="dark"
+                    defaultOpen
+                    hideToggle
+                  />
+                </td>
+              </tr>
+            )}
+            </React.Fragment>
           ))}
         </tbody>
       </table>

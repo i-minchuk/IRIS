@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { RemarkListItem, RemarkPriority } from '@/types/remarks';
+import { RemarkHistory } from '@/features/remarks/components/RemarkHistory';
 
 interface RemarksKanbanProps {
   remarks: RemarkListItem[];
@@ -115,6 +116,9 @@ export const RemarksKanban: React.FC<RemarksKanbanProps> = ({
                         📅 {remark.due_date}
                       </div>
                     )}
+                    <div className="mt-2">
+                      <RemarkHistory remarkId={remark.id} variant="dark" />
+                    </div>
                   </div>
                 ))
               )}
