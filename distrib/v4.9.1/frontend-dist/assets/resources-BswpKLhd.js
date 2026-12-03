@@ -1,0 +1,1 @@
+import{t as e}from"./client-84gPjOpt.js";var t={getWorkload:()=>e.get(`/resources/workload`),getHeatmap:()=>e.get(`/resources/heatmap`)};export{t};

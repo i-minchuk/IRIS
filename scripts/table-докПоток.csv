@@ -1,0 +1,12 @@
+﻿Логин,Пароль,Роль
+admin,admin321,Администратор (полный доступ)
+director,iris123,Директор
+gip,iris123,ГИП
+techdoc,iris123,Технический документооборот
+engineer,iris123,Инженер
+designer,iris123,Проектировщик
+pto,iris123,ПТО
+mto,iris123,МТО
+logistics,iris123,Логистика
+storekeeper,iris123,Кладовщик
+installer,iris123,Монтажник

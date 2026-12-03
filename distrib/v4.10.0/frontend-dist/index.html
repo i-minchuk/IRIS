@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- ✅ Favicon: светлая тема -->
+    <link rel="icon" type="image/svg+xml" href="/icons/logo-light.svg" media="(prefers-color-scheme: light)" />
+    <!-- ✅ Favicon: тёмная тема -->
+    <link rel="icon" type="image/svg+xml" href="/icons/logo-dark.svg" media="(prefers-color-scheme: dark)" />
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ДокПоток IRIS — Система управления технической документацией</title>
+    
+    <!-- ✅ Мгновенное применение темы (без белой вспышки) -->
+    <script>
+      (function() {
+        const saved = localStorage.getItem('iris-theme')
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.classList.add('dark')
+        }
+      })()
+    </script>
+    
+    <!-- ✅ Стили до загрузки React -->
+    <style>
+      html, body, #root {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        padding: 0;
+      }
+      html { background-color: #F0F2F5; }
+      html.dark { background-color: #0B0E14; }
+    </style>
+    <script type="module" crossorigin src="/assets/index-CXjKSeVO.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-BM3Ffeng.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-pdf-B8KKYzZy.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-charts-WqcyVZBe.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-utils-CmrECJzG.js">
+    <link rel="modulepreload" crossorigin href="/assets/client-84gPjOpt.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-editor-DSbNtxxi.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-icons-DB3K__s8.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-react-6e5l_wZk.js">
+    <link rel="modulepreload" crossorigin href="/assets/authApi-np26Wgwq.js">
+    <link rel="modulepreload" crossorigin href="/assets/authStore-Cy_APURA.js">
+    <link rel="modulepreload" crossorigin href="/assets/useAuth-nEC3bWfx.js">
+    <link rel="modulepreload" crossorigin href="/assets/meta-BL2s0O0k.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-Qte9KVZB.css">
+  </head>
+  
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

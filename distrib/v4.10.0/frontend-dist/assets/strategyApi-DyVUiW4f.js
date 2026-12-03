@@ -1,0 +1,1 @@
+import{t as e}from"./client-84gPjOpt.js";var t=async()=>{let{data:t}=await e.get(`/production/strategy`);return t},n=async()=>{let{data:t}=await e.post(`/production/strategy/seed`);return t},r=async()=>{let{data:t}=await e.get(`/production/nodes`);return t},i=async(t,n)=>{let{data:r}=await e.patch(`/production/employees/${t}`,n);return r};export{i,t as n,n as r,r as t};

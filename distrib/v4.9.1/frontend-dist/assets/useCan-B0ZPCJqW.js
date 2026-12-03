@@ -1,0 +1,1 @@
+import{u as e}from"./index-mORGqw11.js";function t(t){let{user:n}=e();if(!n)return!1;if(n.role===`admin`)return!0;let r=n.permissions;return r?r.includes(`*`)||r.includes(t):!0}export{t};

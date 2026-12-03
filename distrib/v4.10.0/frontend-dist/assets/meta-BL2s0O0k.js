@@ -1,0 +1,1 @@
+import{t as e}from"./client-84gPjOpt.js";var t=()=>e.get(`/meta`);export{t};

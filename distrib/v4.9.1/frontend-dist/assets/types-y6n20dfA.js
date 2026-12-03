@@ -1,0 +1,1 @@
+var e=e=>{let t=e.split(`.`).pop()?.toLowerCase();return[`png`,`jpg`,`jpeg`,`gif`,`svg`,`webp`,`tiff`].includes(t)?`image`:t===`pdf`?`pdf`:[`xls`,`xlsx`,`xlsm`].includes(t)?`excel`:[`doc`,`docx`].includes(t)?`word`:t===`dwg`||t===`dxf`?`dwg`:t===`csv`?`csv`:`unsupported`};export{e as t};
