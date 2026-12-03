@@ -15,7 +15,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
 }) => {
   if (!document) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-[#0f172a] text-[#64748b]">
+      <div className="flex flex-col items-center justify-center h-full bg-[var(--bg-app)] text-[var(--text-muted)]">
         <svg
           className="w-16 h-16 mb-4"
           fill="none"
@@ -35,13 +35,13 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   }
 
   return (
-    <div className="flex flex-col h-full bg-[#0f172a]">
+    <div className="flex flex-col h-full bg-[var(--bg-app)]">
       {/* Header */}
-      <div className="px-6 py-4 border-b border-[#334155]">
-        <h2 className="text-xl font-semibold text-[#e2e8f0] mb-2">
+      <div className="px-6 py-4 border-b border-[var(--border-default)]">
+        <h2 className="text-xl font-semibold text-[var(--text-primary)] mb-2">
           {document.name}
         </h2>
-        <div className="flex items-center gap-4 text-sm text-[#94a3b8]">
+        <div className="flex items-center gap-4 text-sm text-[var(--text-secondary)]">
           <span>Проект: {project?.name}</span>
           <span>Ревизия: {document.revision}</span>
           <span>Тип: {document.type.toUpperCase()}</span>
@@ -49,9 +49,9 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
       </div>
 
       {/* Status */}
-      <div className="px-6 py-3 border-b border-[#334155] bg-[#1e293b]">
+      <div className="px-6 py-3 border-b border-[var(--border-default)] bg-[var(--bg-surface)]">
         <div className="flex items-center gap-3">
-          <span className="text-sm text-[#94a3b8]">Статус:</span>
+          <span className="text-sm text-[var(--text-secondary)]">Статус:</span>
           <StatusBadge status={document.status} size="md" />
           {document.hasRemarks && (
             <span className="flex items-center gap-1 text-sm text-orange-500">
@@ -66,12 +66,12 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
 
       {/* File Info + Real Viewer */}
       <div className="flex-1 overflow-hidden flex flex-col">
-        <div className="bg-[#1e293b] px-4 py-2 text-xs text-[#94a3b8]">
+        <div className="bg-[var(--bg-surface)] px-4 py-2 text-xs text-[var(--text-secondary)]">
           <span>Имя файла: </span>
-          <span className="text-[#e2e8f0]">{document.fileName}</span>
+          <span className="text-[var(--text-primary)]">{document.fileName}</span>
           <span className="mx-2">|</span>
           <span>Обновлено: </span>
-          <span className="text-[#e2e8f0]">
+          <span className="text-[var(--text-primary)]">
             {new Date(document.lastUpdated).toLocaleString('ru-RU')}
           </span>
         </div>

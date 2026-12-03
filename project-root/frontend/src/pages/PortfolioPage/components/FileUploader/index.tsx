@@ -56,8 +56,8 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
     <div
       className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
         isDragging
-          ? 'border-[#4F7A4C] bg-[#1e293b]'
-          : 'border-[#334155] hover:border-[#4F7A4C]'
+          ? 'border-[#4F7A4C] bg-[var(--bg-surface)]'
+          : 'border-[var(--border-default)] hover:border-[#4F7A4C]'
       }`}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
@@ -74,7 +74,7 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
       />
       <label htmlFor="file-upload" className="cursor-pointer">
         <svg
-          className="w-12 h-12 mx-auto mb-4 text-[#64748b]"
+          className="w-12 h-12 mx-auto mb-4 text-[var(--text-muted)]"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -86,13 +86,13 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
             d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
           />
         </svg>
-        <p className="text-[#e2e8f0] font-medium mb-1">
+        <p className="text-[var(--text-primary)] font-medium mb-1">
           {isDragging ? 'Отпустите файл' : 'Перетащите файлы сюда'}
         </p>
-        <p className="text-[#94a3b8] text-sm mb-4">
+        <p className="text-[var(--text-secondary)] text-sm mb-4">
           или нажмите для выбора
         </p>
-        <p className="text-[#64748b] text-xs">
+        <p className="text-[var(--text-muted)] text-xs">
           {acceptedTypes.join(', ')} до {maxSize / (1024 * 1024)}MB
         </p>
       </label>

@@ -47,7 +47,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSearch }) => {
   }, [query, filters, onSearch]);
 
   return (
-    <div className="bg-[#1e293b] border border-[#334155] rounded-lg p-4 mb-4">
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg p-4 mb-4">
       {/* Поиск */}
       <div className="relative mb-4">
         <input
@@ -56,7 +56,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSearch }) => {
           onChange={(e) => setQuery(e.target.value)}
           onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
           placeholder="Поиск по архиву..."
-          className="w-full px-4 py-3 bg-[#0f172a] border border-[#334155] rounded-lg text-[#e2e8f0] placeholder-[#64748b] focus:outline-none focus:border-[#3b82f6]"
+          className="w-full px-4 py-3 bg-[var(--bg-app)] border border-[var(--border-default)] rounded-lg text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--brand-iris)]"
         />
         <button
           onClick={handleSearch}
@@ -76,8 +76,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSearch }) => {
             onClick={() => toggleFilter(type.value)}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
               filters.entryTypes.includes(type.value)
-                ? 'bg-[#3b82f6] text-white'
-                : 'bg-[#334155] text-[#94a3b8] hover:bg-[#475569]'
+                ? 'bg-[var(--brand-iris)] text-white'
+                : 'bg-[var(--bg-surface-2)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]'
             }`}
           >
             {type.icon} {type.label}
@@ -87,12 +87,12 @@ export const SearchBar: React.FC<SearchBarProps> = ({ onSearch }) => {
 
       {/* Дополнительные фильтры */}
       <div className="flex items-center gap-4">
-        <label className="flex items-center gap-2 text-sm text-[#94a3b8]">
+        <label className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
           <input
             type="checkbox"
             checked={filters.hasAttachments}
             onChange={(e) => setFilters((prev) => ({ ...prev, hasAttachments: e.target.checked }))}
-            className="w-4 h-4 rounded border-[#334155] bg-[#0f172a]"
+            className="w-4 h-4 rounded border-[var(--border-default)] bg-[var(--bg-app)]"
           />
           Только с вложениями
         </label>

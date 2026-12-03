@@ -64,7 +64,7 @@ export const RemarksPanel: React.FC<RemarksPanelProps> = ({ document }) => {
 
   if (!document) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-[#0f172a] text-[#64748b]">
+      <div className="flex flex-col items-center justify-center h-full bg-[var(--bg-app)] text-[var(--text-muted)]">
         <svg
           className="w-16 h-16 mb-4"
           fill="none"
@@ -85,7 +85,7 @@ export const RemarksPanel: React.FC<RemarksPanelProps> = ({ document }) => {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-[#0f172a] text-[#94a3b8]">
+      <div className="flex flex-col items-center justify-center h-full bg-[var(--bg-app)] text-[var(--text-secondary)]">
         <Loader2 className="animate-spin mb-2" size={20} />
         <p className="text-sm">Загрузка замечаний...</p>
       </div>
@@ -94,7 +94,7 @@ export const RemarksPanel: React.FC<RemarksPanelProps> = ({ document }) => {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-[#0f172a] text-[#94a3b8]">
+      <div className="flex flex-col items-center justify-center h-full bg-[var(--bg-app)] text-[var(--text-secondary)]">
         <p className="text-sm text-red-400">{error}</p>
       </div>
     );
@@ -102,7 +102,7 @@ export const RemarksPanel: React.FC<RemarksPanelProps> = ({ document }) => {
 
   if (remarks.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-[#0f172a] text-[#64748b]">
+      <div className="flex flex-col items-center justify-center h-full bg-[var(--bg-app)] text-[var(--text-muted)]">
         <svg
           className="w-16 h-16 mb-4"
           fill="none"
@@ -122,10 +122,10 @@ export const RemarksPanel: React.FC<RemarksPanelProps> = ({ document }) => {
   }
 
   return (
-    <div className="flex flex-col h-full bg-[#0f172a]">
+    <div className="flex flex-col h-full bg-[var(--bg-app)]">
       {/* Header */}
-      <div className="px-4 py-3 border-b border-[#334155]">
-        <h2 className="text-lg font-semibold text-[#e2e8f0]">
+      <div className="px-4 py-3 border-b border-[var(--border-default)]">
+        <h2 className="text-lg font-semibold text-[var(--text-primary)]">
           Замечания ({remarks.length})
         </h2>
       </div>
@@ -135,7 +135,7 @@ export const RemarksPanel: React.FC<RemarksPanelProps> = ({ document }) => {
         {remarks.map((remark) => (
           <div
             key={remark.id}
-            className="bg-[#1e293b] rounded-lg p-4 border border-[#334155]"
+            className="bg-[var(--bg-surface)] rounded-lg p-4 border border-[var(--border-default)]"
           >
             {/* Author info */}
             <div className="flex items-center gap-2 mb-3">
@@ -143,16 +143,16 @@ export const RemarksPanel: React.FC<RemarksPanelProps> = ({ document }) => {
                 className="w-2 h-2 rounded-full"
                 style={{ backgroundColor: remark.author.color }}
               />
-              <span className="text-sm font-medium text-[#e2e8f0]">
+              <span className="text-sm font-medium text-[var(--text-primary)]">
                 {remark.author.name}
               </span>
-              <span className="text-xs text-[#94a3b8]">
+              <span className="text-xs text-[var(--text-secondary)]">
                 {new Date(remark.createdAt).toLocaleString('ru-RU')}
               </span>
             </div>
 
             {/* Remark text */}
-            <p className="text-[#cbd5e1] text-sm mb-3">{remark.text}</p>
+            <p className="text-[var(--text-primary)] text-sm mb-3">{remark.text}</p>
 
             {/* Status */}
             <div className="flex items-center justify-between">
@@ -177,14 +177,14 @@ export const RemarksPanel: React.FC<RemarksPanelProps> = ({ document }) => {
 
             {/* Replies */}
             {remark.replies && remark.replies.length > 0 && (
-              <div className="mt-3 pt-3 border-t border-[#334155] space-y-2">
+              <div className="mt-3 pt-3 border-t border-[var(--border-default)] space-y-2">
                 {remark.replies.map((reply) => (
                   <div key={reply.id} className="text-sm">
-                    <span className="font-medium text-[#e2e8f0]">
+                    <span className="font-medium text-[var(--text-primary)]">
                       {reply.author}:
                     </span>
-                    <span className="text-[#cbd5e1] ml-2">{reply.text}</span>
-                    <span className="text-xs text-[#94a3b8] ml-2">
+                    <span className="text-[var(--text-primary)] ml-2">{reply.text}</span>
+                    <span className="text-xs text-[var(--text-secondary)] ml-2">
                       {new Date(reply.date).toLocaleString('ru-RU')}
                     </span>
                   </div>
@@ -196,7 +196,7 @@ export const RemarksPanel: React.FC<RemarksPanelProps> = ({ document }) => {
       </div>
 
       {/* Add remark button */}
-      <div className="p-4 border-t border-[#334155]">
+      <div className="p-4 border-t border-[var(--border-default)]">
         <button className="w-full px-4 py-2 bg-[#4F7A4C] hover:bg-[#3d6b41] text-white rounded-lg font-medium transition-colors">
           Добавить замечание
         </button>

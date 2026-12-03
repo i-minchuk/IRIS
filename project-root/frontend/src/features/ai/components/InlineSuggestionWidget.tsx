@@ -25,9 +25,9 @@ export const InlineSuggestionWidget: React.FC<Props> = ({
 }) => {
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 px-3 py-1.5 bg-[#1e293b] border border-[#334155] rounded-md shadow-lg">
-        <Loader2 size={14} className="animate-spin text-[#94a3b8]" />
-        <span className="text-xs text-[#94a3b8]">AI думает...</span>
+      <div className="flex items-center gap-2 px-3 py-1.5 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-md shadow-lg">
+        <Loader2 size={14} className="animate-spin text-[var(--text-muted)]" />
+        <span className="text-xs text-[var(--text-muted)]">AI думает...</span>
       </div>
     );
   }
@@ -35,16 +35,16 @@ export const InlineSuggestionWidget: React.FC<Props> = ({
   if (!suggestions.length) return null;
 
   return (
-    <div className="bg-[#1e293b] border border-[#334155] rounded-lg shadow-xl overflow-hidden min-w-[280px] max-w-[400px]">
+    <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-lg shadow-xl overflow-hidden min-w-[280px] max-w-[400px]">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-[#334155]">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border-default)]">
         <div className="flex items-center gap-1.5">
           <Sparkles size={12} className="text-[#8b5cf6]" />
-          <span className="text-xs font-semibold text-[#8b5cf6]">AI Assistant</span>
+          <span className="text-xs font-semibold text-[#8b5cf6]">AI-ассистент</span>
         </div>
         <button
           onClick={onDismiss}
-          className="p-0.5 rounded hover:bg-[#334155] text-[#64748b] hover:text-[#e2e8f0] transition-colors"
+          className="p-0.5 rounded hover:bg-[var(--bg-surface-2)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
         >
           <X size={12} />
         </button>
@@ -69,7 +69,7 @@ export const InlineSuggestionWidget: React.FC<Props> = ({
                   {suggestion.display}
                 </div>
                 {suggestion.description && (
-                  <div className="text-xs text-[#64748b] truncate">
+                  <div className="text-xs text-[var(--text-muted)] truncate">
                     {suggestion.description}
                   </div>
                 )}
@@ -102,7 +102,7 @@ export const InlineSuggestionWidget: React.FC<Props> = ({
       </div>
 
       {/* Footer hint */}
-      <div className="px-3 py-1.5 border-t border-[#334155] flex justify-between text-xs text-[#475569]">
+      <div className="px-3 py-1.5 border-t border-[var(--border-default)] flex justify-between text-xs text-[var(--text-muted)]">
         <span>Tab — принять</span>
         <span>Esc — закрыть</span>
       </div>

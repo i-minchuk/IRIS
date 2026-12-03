@@ -19,22 +19,22 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
   onSelectDocument,
 }) => {
   return (
-    <div className="flex flex-col h-full bg-[#0f172a]">
-      <div className="px-4 py-3 border-b border-[#334155]">
-        <h2 className="text-lg font-semibold text-[#e2e8f0]">Проекты</h2>
+    <div className="flex flex-col h-full bg-[var(--bg-app)]">
+      <div className="px-4 py-3 border-b border-[var(--border-default)]">
+        <h2 className="text-lg font-semibold text-[var(--text-primary)]">Проекты</h2>
       </div>
       
       <div className="flex-1 overflow-y-auto">
         {projects.map((project) => (
-          <div key={project.id} className="border-b border-[#334155]">
+          <div key={project.id} className="border-b border-[var(--border-default)]">
             <button
               onClick={() => onSelectProject(project)}
-              className={`w-full px-4 py-3 text-left hover:bg-[#1e293b] transition-colors ${
-                selectedProject?.id === project.id ? 'bg-[#1e293b]' : ''
+              className={`w-full px-4 py-3 text-left hover:bg-[var(--bg-hover)] transition-colors ${
+                selectedProject?.id === project.id ? 'bg-[var(--bg-surface)]' : ''
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-medium text-[#e2e8f0] truncate">
+                <span className="font-medium text-[var(--text-primary)] truncate">
                   {project.name}
                 </span>
                 <span
@@ -50,19 +50,19 @@ export const ProjectTree: React.FC<ProjectTreeProps> = ({
             </button>
             
             {selectedProject?.id === project.id && (
-              <div className="bg-[#1e293b]">
+              <div className="bg-[var(--bg-surface)]">
                 {project.documents.map((doc) => (
                   <button
                     key={doc.id}
                     onClick={() => onSelectDocument(doc)}
-                    className={`w-full px-4 py-2 text-left hover:bg-[#334155] transition-colors border-l-2 ${
+                    className={`w-full px-4 py-2 text-left hover:bg-[var(--bg-hover)] transition-colors border-l-2 ${
                       selectedDocument?.id === doc.id
-                        ? 'bg-[#334155] border-[#4F7A4C]'
+                        ? 'bg-[var(--bg-surface-2)] border-[#4F7A4C]'
                         : 'border-transparent'
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-[#cbd5e1] truncate">
+                      <span className="text-sm text-[var(--text-primary)] truncate">
                         {doc.name}
                       </span>
                       <StatusBadge status={doc.status} size="sm" />

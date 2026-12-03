@@ -50,11 +50,11 @@ export const ExcelImporter: React.FC<ExcelImporterProps> = ({
   );
 
   return (
-    <div className="bg-[#1e293b] rounded-lg p-6 border border-[#334155]">
-      <h3 className="text-lg font-semibold text-[#e2e8f0] mb-4">
+    <div className="bg-[var(--bg-surface)] rounded-lg p-6 border border-[var(--border-default)]">
+      <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">
         Импорт из Excel
       </h3>
-      <p className="text-[#94a3b8] text-sm mb-4">
+      <p className="text-[var(--text-secondary)] text-sm mb-4">
         Загрузите Excel-файл с документами для массового импорта
       </p>
 
@@ -64,12 +64,12 @@ export const ExcelImporter: React.FC<ExcelImporterProps> = ({
           accept={acceptedTypes.join(',')}
           onChange={handleFileSelect}
           disabled={isProcessing}
-          className="flex-1 text-[#e2e8f0] text-sm file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-medium file:bg-[#4F7A4C] file:text-white hover:file:bg-[#3d6b41] disabled:opacity-50"
+          className="flex-1 text-[var(--text-primary)] text-sm file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-medium file:bg-[#4F7A4C] file:text-white hover:file:bg-[#3d6b41] disabled:opacity-50"
         />
       </div>
 
       {isProcessing && (
-        <div className="mt-4 flex items-center gap-2 text-[#94a3b8]">
+        <div className="mt-4 flex items-center gap-2 text-[var(--text-secondary)]">
           <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#4F7A4C]" />
           <span>Обработка файла...</span>
         </div>
