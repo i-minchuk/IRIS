@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { RemarkStatistics, RemarkListItem } from '@/types/remarks';
+import { RemarkStatistics, RemarkListItem, RemarkCategory, REMARK_CATEGORY_LABELS } from '@/types/remarks';
 import {
   ResponsiveContainer,
   BarChart,
@@ -248,7 +248,7 @@ export const RemarksStatistics: React.FC<RemarksStatisticsProps> = ({
               className="px-3 py-2 bg-[var(--bg-app)] rounded-lg border border-[var(--border-default)]"
             >
               <div className="text-sm text-[var(--text-primary)] font-medium">{count}</div>
-              <div className="text-xs text-[var(--text-secondary)] capitalize">{category.replace('_', ' ')}</div>
+              <div className="text-xs text-[var(--text-secondary)]">{REMARK_CATEGORY_LABELS[category as RemarkCategory] ?? category}</div>
             </div>
           ))}
           {(!statistics || Object.keys(statistics.by_category).length === 0) && (

@@ -22,13 +22,22 @@ export type RemarkPriority =
   | 'medium'
   | 'low';
 
-export type RemarkCategory = 
+export type RemarkCategory =
   | 'design_error'
   | 'discrepancy'
   | 'incompleteness'
   | 'norm_violation'
   | 'customer_request'
   | 'other';
+
+export const REMARK_CATEGORY_LABELS: Record<RemarkCategory, string> = {
+  design_error: 'Ошибка проектирования',
+  discrepancy: 'Несоответствие',
+  incompleteness: 'Неполнота',
+  norm_violation: 'Нарушение норм',
+  customer_request: 'Запрос заказчика',
+  other: 'Другое',
+};
 
 export interface RemarkHistoryEntry {
   action: string;

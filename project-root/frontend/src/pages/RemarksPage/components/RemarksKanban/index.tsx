@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RemarkListItem, RemarkPriority } from '@/types/remarks';
+import { RemarkListItem, RemarkPriority, RemarkCategory, REMARK_CATEGORY_LABELS } from '@/types/remarks';
 import { RemarkHistory } from '@/features/remarks/components/RemarkHistory';
 
 interface RemarksKanbanProps {
@@ -99,7 +99,7 @@ export const RemarksKanban: React.FC<RemarksKanbanProps> = ({
                       {remark.title}
                     </h4>
                     <span className="inline-block px-2 py-0.5 bg-[var(--bg-surface-2)] text-[var(--text-secondary)] rounded text-xs mb-2">
-                      {(remark.category ?? 'прочее').replace('_', ' ')}
+                      {REMARK_CATEGORY_LABELS[remark.category as RemarkCategory] ?? remark.category ?? 'Прочее'}
                     </span>
                     <div className="flex items-center justify-between mt-2">
                       <div className="flex items-center gap-1 text-xs text-[var(--text-muted)]">

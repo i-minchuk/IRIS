@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Send } from 'lucide-react';
-import { RemarkListItem, RemarkPriority, RemarkStatus } from '@/types/remarks';
+import { RemarkListItem, RemarkPriority, RemarkStatus, REMARK_CATEGORY_LABELS } from '@/types/remarks';
 import { RemarkHistory } from '@/features/remarks/components/RemarkHistory';
 import { useRemarksStore } from '@/stores/remarksStore';
 import { useCan } from '@/shared/hooks/useCan';
@@ -142,7 +142,7 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
                 {remark.title}
               </td>
               <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">
-                {remark.category.replace('_', ' ')}
+                {REMARK_CATEGORY_LABELS[remark.category] ?? remark.category}
               </td>
               <td className="px-3 py-3 text-xs text-[var(--text-secondary)]">
                 {remark.author_name}
