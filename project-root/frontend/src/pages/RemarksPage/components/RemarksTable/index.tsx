@@ -29,6 +29,15 @@ const PRIORITY_LABELS: Record<RemarkPriority, string> = {
   low: 'Низкий',
 };
 
+const WORKFLOW_STATUS_LABELS: Record<string, string> = {
+  draft: 'Черновик',
+  running: 'На согласовании',
+  completed: 'Согласовано',
+  paused: 'Приостановлено',
+  cancelled: 'Отменено',
+  failed: 'Ошибка',
+};
+
 const workflowStatusColors: Record<string, string> = {
   draft: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
   running: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
@@ -143,8 +152,8 @@ export const RemarksTable: React.FC<RemarksTableProps> = ({
               </td>
               <td className="px-3 py-3">
                 {remark.workflow_status ? (
-                  <span className={`px-2 py-0.5 rounded text-xs ${workflowStatusColors[remark.workflow_status] || 'bg-gray-100 text-gray-800'}`}>
-                    {remark.workflow_status}
+                  <span className={`px-2 py-0.5 rounded text-xs ${workflowStatusColors[remark.workflow_status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'}`}>
+                    {WORKFLOW_STATUS_LABELS[remark.workflow_status] ?? remark.workflow_status}
                   </span>
                 ) : remark.workflow_instance_id ? (
                   <span className="px-2 py-0.5 rounded text-xs bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200">
