@@ -13,6 +13,34 @@ import { getDocumentWithRemarks, createRevision, submitForApproval, submitForRev
 import RevisionForm from '../RevisionForm';
 import { Plus, FileCheck, Eye, Lock } from 'lucide-react';
 
+/** Русские подписи действий журнала документооборота */
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  started: 'маршрут запущен',
+  approved: 'согласовано',
+  rejected: 'отклонено',
+  delegated: 'делегировано',
+  signed_and_approved: 'подписано и согласовано',
+  auto_assigned: 'назначено автоматически',
+};
+
+/** Русские подписи статусов маршрута (экземпляр и шаги) */
+const AUDIT_STATUS_LABELS: Record<string, string> = {
+  // WorkflowStatus (экземпляр маршрута)
+  draft: 'черновик',
+  running: 'на согласовании',
+  completed: 'завершён',
+  paused: 'приостановлен',
+  cancelled: 'отменён',
+  failed: 'ошибка',
+  // WorkflowStepStatus (шаги)
+  pending: 'ожидает',
+  in_progress: 'в работе',
+  approved: 'согласовано',
+  rejected: 'отклонено',
+  delegated: 'делегировано',
+  skipped: 'пропущено',
+};
+
 /**
  * DocumentWorkspace - единый сценарий работы с документами
  * 
@@ -548,9 +576,9 @@ function DocumentBottomPanel({ document }: DocumentBottomPanelProps) {
                     </span>
                     <span>
                       <span className="font-medium" style={{ color: 'var(--text-primary)' }}>{log.user_name}</span>
-                      {' — '}{log.action}
+                      {' — '}{AUDIT_ACTION_LABELS[log.action] ?? log.action}
                       {log.new_status && (
-                        <span> → <span className="font-medium">{log.new_status}</span></span>
+                        <span> → <span className="font-medium">{AUDIT_STATUS_LABELS[log.new_status] ?? log.new_status}</span></span>
                       )}
                       {log.comment && <span className="italic">: {log.comment}</span>}
                     </span>

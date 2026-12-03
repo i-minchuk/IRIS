@@ -4,6 +4,17 @@ import { ArrowLeft, Download, FileText, CheckCircle, Loader2, AlertCircle } from
 import { oneCApi, type OneCDocumentItem } from '@/features/integrations/api/onec';
 import { useIsDemo } from '@/stores/appModeStore';
 
+const DOC_TYPE_LABELS: Record<string, string> = {
+  specification: 'Спецификация',
+  drawing: 'Чертёж',
+  estimate: 'Смета',
+  act: 'Акт',
+  protocol: 'Протокол',
+  certificate: 'Сертификат',
+  manual: 'Руководство',
+  other: 'Прочее',
+};
+
 export default function OneCExportPage() {
   const isDemo = useIsDemo();
   const [selectedDocs, setSelectedDocs] = useState<number[]>([]);
@@ -24,7 +35,7 @@ export default function OneCExportPage() {
             id: d.id,
             code: d.code || String(d.id),
             name: d.name || 'Без названия',
-            type: d.type || '—',
+            doc_type: d.doc_type || '—',
             status: d.status || 'draft',
           }))
         );
@@ -117,7 +128,7 @@ export default function OneCExportPage() {
                     <div className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>{doc.code}</div>
                     <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>{doc.name}</div>
                   </div>
-                  <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: 'var(--bg-surface-2)', color: 'var(--text-muted)' }}>{doc.type}</span>
+                  <span className="text-xs px-2 py-1 rounded-full" style={{ backgroundColor: 'var(--bg-surface-2)', color: 'var(--text-muted)' }}>{DOC_TYPE_LABELS[doc.doc_type] ?? doc.doc_type}</span>
                 </div>
               ))
             )}

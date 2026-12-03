@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { getDocumentWithRemarks, updateDocument, createDocument, createRevision, type DocumentDetailWithRemarks } from '@/features/documents/api/documents';
 import { DocumentEditor } from '../components/DocumentEditor';
 import { DocumentDetailPanels } from '../components/DocumentDetailPanels';
-import { DocumentRegistry } from '../components/DocumentRegistry';
+import { DocumentRegistry, STATUS_LABELS } from '../components/DocumentRegistry';
 import { projectsApi, getProjects, type Project, type ProjectTree, type ProjectTreeDoc } from '@/features/projects/api/projects';
 import { ProjectTreeView } from '@/features/projects/components/ProjectTree';
 import { VariablePanel } from '@/features/variables/components/VariablePanel';
@@ -13,6 +13,22 @@ import { useDocumentTimeTracking } from '@/features/time_tracking/hooks/useDocum
 import { lockDocument, unlockDocument } from '@/features/collaboration/api/lock';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+
+const REVISION_STATUS_LABELS: Record<string, string> = {
+  draft: 'Черновик',
+  review: 'На проверке',
+  approved: 'Утверждено',
+  superseded: 'Устарело',
+};
+
+const REVISION_TRIGGER_LABELS: Record<string, string> = {
+  customer_comment: 'Замечание заказчика',
+  internal_review: 'Внутренняя проверка',
+  design_change: 'Изменение проектирования',
+  error_fix: 'Исправление ошибки',
+  regulation_update: 'Обновление норм',
+  crs_response: 'Ответ на КС (запрос)',
+};
 import Modal from '@/components/ui/Modal';
 import Badge from '@/components/ui/Badge';
 
@@ -262,7 +278,7 @@ export const DocumentsPage: React.FC = () => {
                     <h3 className="text-lg font-bold text-gray-800 dark:text-gray-200">{selectedDoc.number}</h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400">{selectedDoc.name}</p>
                   </div>
-                  <Badge className={statusColors[selectedDoc.status] || ''}>{selectedDoc.status}</Badge>
+                  <Badge className={statusColors[selectedDoc.status] || ''}>{STATUS_LABELS[selectedDoc.status] ?? selectedDoc.status}</Badge>
                 </div>
                 <div className="flex space-x-4 mt-3">
                   {(['info', 'editor', 'revisions', 'remarks', 'variables', 'preview'] as const).map((tab) => (
@@ -368,9 +384,9 @@ export const DocumentsPage: React.FC = () => {
                       <div key={rev.id} className="border border-gray-100 dark:border-gray-800 rounded-lg p-3">
                         <div className="flex justify-between items-center">
                           <span className="font-semibold text-sm">Ревизия {rev.number}</span>
-                          <Badge className={rev.status === 'approved' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}>{rev.status}</Badge>
+                          <Badge className={rev.status === 'approved' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'}>{REVISION_STATUS_LABELS[rev.status] ?? rev.status}</Badge>
                         </div>
-                        {rev.trigger_type && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Причина: {rev.trigger_type}</p>}
+                        {rev.trigger_type && <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Причина: {REVISION_TRIGGER_LABELS[rev.trigger_type] ?? rev.trigger_type}</p>}
                       </div>
                     ))}
                     {!selectedDoc.revisions?.length && <p className="text-gray-400 dark:text-gray-500">Нет ревизий</p>}

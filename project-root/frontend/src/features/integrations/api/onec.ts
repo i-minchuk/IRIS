@@ -4,7 +4,7 @@ export interface OneCDocumentItem {
   id: number;
   code: string;
   name: string;
-  type: string;
+  doc_type: string;
   status: string;
 }
 

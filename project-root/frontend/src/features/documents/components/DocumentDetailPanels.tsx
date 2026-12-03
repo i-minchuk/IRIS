@@ -72,7 +72,7 @@ export const DocumentDetailPanels: React.FC<Props> = ({ doc, remarks = [] }) => 
         <div className="text-xs text-gray-700 dark:text-gray-300 mt-1">
           {aiResult ? (
             <>
-              <div>Тип: <span className="font-medium">{aiResult.type}</span></div>
+              <div>Тип: <span className="font-medium">{aiResult.type === 'unknown' ? 'Не определён' : aiResult.type}</span></div>
               <div>Уверенность: <span className="font-medium">{(aiResult.confidence * 100).toFixed(0)}%</span></div>
             </>
           ) : (
