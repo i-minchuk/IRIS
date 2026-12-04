@@ -2,13 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Package, Plus, ChevronDown, ChevronUp, X, Pencil, Trash2,
-  CheckCircle2, Truck, Archive, ClipboardList,
+  CheckCircle2, Truck, Archive, ClipboardList, Wrench,
 } from 'lucide-react';
 
-import { Card, Badge, EmptyState, Input } from '@/components/ui';
+import { Card, Badge, EmptyState } from '@/components/ui';
 import { useCan } from '@/shared/hooks/useCan';
+import { useAuth } from '@/context/useAuth';
 import { getEmployeeDirectory } from '@/features/users/api/users';
 import type { EmployeeContact } from '@/features/users/api/users';
+import { getProjects } from '@/features/projects/api/projects';
+import type { Project } from '@/features/projects/api/projects';
 import type { IssueRequest, IssueRequestStatus } from '@/types/srm';
 import {
   getIssueRequests,
@@ -27,6 +30,7 @@ const STATUS_CONFIG: Record<
   submitted: { label: 'Подана', variant: 'info' },
   picking: { label: 'Комплектация', variant: 'warning' },
   issued: { label: 'Выдана монтажникам', variant: 'success' },
+  accepted: { label: 'Принято в работу', variant: 'success' },
   shipped: { label: 'Отгружена', variant: 'success' },
   written_off: { label: 'Списана', variant: 'neutral' },
   cancelled: { label: 'Отменена', variant: 'error' },
@@ -38,7 +42,7 @@ const STOREKEEPER_ACTIONS: Partial<
 > = {
   submitted: { target: 'picking', label: 'В комплектацию' },
   picking: { target: 'issued', label: 'Выдано монтажникам' },
-  issued: { target: 'shipped', label: 'Отгружено' },
+  accepted: { target: 'shipped', label: 'Отгружено' },
   shipped: { target: 'written_off', label: 'Списать' },
 };
 
@@ -57,10 +61,13 @@ function formatDate(value?: string | null): string {
 export default function IssueRequestsPanel() {
   const canPto = useCan('srm.issues.pto');
   const canStore = useCan('srm.receipt.write');
+  const canInstall = useCan('srm.issues.installer');
+  const { user } = useAuth();
   const [requests, setRequests] = useState<IssueRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [users, setUsers] = useState<EmployeeContact[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<IssueRequest | null>(null);
@@ -68,7 +75,7 @@ export default function IssueRequestsPanel() {
   const [issuing, setIssuing] = useState<IssueRequest | null>(null);
   const [issueAssigneeId, setIssueAssigneeId] = useState<string>('');
   const [availability, setAvailability] = useState<Record<string, StockAvailability>>({});
-  const [projectName, setProjectName] = useState('');
+  const [projectId, setProjectId] = useState('');
   const [assigneeId, setAssigneeId] = useState<string>('');
   const [comment, setComment] = useState('');
   const [items, setItems] = useState<ItemDraft[]>([{ name: '', quantity: '1', unit: 'шт.' }]);
@@ -87,6 +94,13 @@ export default function IssueRequestsPanel() {
   useEffect(() => {
     load();
     getEmployeeDirectory().then(setUsers).catch(() => setUsers([]));
+    getProjects()
+      .then((rows) =>
+        setProjects(
+          rows.filter((p) => !(p as { archived_at?: string | null }).archived_at),
+        ),
+      )
+      .catch(() => setProjects([]));
   }, []);
 
   const installers = useMemo(
@@ -96,7 +110,7 @@ export default function IssueRequestsPanel() {
 
   const openCreate = () => {
     setEditing(null);
-    setProjectName('');
+    setProjectId('');
     setAssigneeId('');
     setComment('');
     setItems([{ name: '', quantity: '1', unit: 'шт.' }]);
@@ -105,7 +119,7 @@ export default function IssueRequestsPanel() {
 
   const openEdit = (req: IssueRequest) => {
     setEditing(req);
-    setProjectName(req.project_name ?? '');
+    setProjectId(req.project_id ? String(req.project_id) : '');
     setAssigneeId(req.assignee_id ? String(req.assignee_id) : '');
     setComment(req.comment ?? '');
     setItems(
@@ -125,7 +139,7 @@ export default function IssueRequestsPanel() {
       return;
     }
     const payload = {
-      project_name: projectName.trim() || undefined,
+      project_id: projectId ? Number(projectId) : null,
       assignee_id: assigneeId ? Number(assigneeId) : null,
       comment: comment.trim() || undefined,
       items: cleanItems.map((it) => ({
@@ -267,7 +281,7 @@ export default function IssueRequestsPanel() {
                       Исполнитель: {req.assignee_name ?? '—'} • Подал: {req.created_by_name}
                     </div>
                     <div className="mt-0.5 text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                      Выдана: {formatDate(req.issued_at)} • Отгружена: {formatDate(req.shipped_at)} • Списана: {formatDate(req.written_off_at)}
+                      Выдана: {formatDate(req.issued_at)} • Принята: {formatDate(req.accepted_at)} • Отгружена: {formatDate(req.shipped_at)} • Списана: {formatDate(req.written_off_at)}
                     </div>
                     {req.comment && (
                       <div className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -294,6 +308,17 @@ export default function IssueRequestsPanel() {
                         style={{ borderColor: 'var(--error)', color: 'var(--error)' }}
                       >
                         <Trash2 size={13} /> Отменить
+                      </button>
+                    )}
+                    {/* Приёмку подтверждает только назначенный монтажник */}
+                    {canInstall && req.status === 'issued' && req.assignee_id === user?.id && (
+                      <button
+                        type="button"
+                        onClick={() => doTransition(req, 'accepted')}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
+                        style={{ backgroundColor: 'var(--success, #16a34a)', color: '#fff' }}
+                      >
+                        <Wrench size={13} /> Принято в работу
                       </button>
                     )}
                     {action && (
@@ -379,12 +404,28 @@ export default function IssueRequestsPanel() {
 
             <div className="px-4 py-4 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input
-                  label="Объект / проект"
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
-                  placeholder="ЖК Северный"
-                />
+                <div>
+                  <label className="mb-1 block text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                    Проект (объект)
+                  </label>
+                  <select
+                    value={projectId}
+                    onChange={(e) => setProjectId(e.target.value)}
+                    className="w-full text-sm px-3 py-2 rounded-md border"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-color)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <option value="">— выберите проект —</option>
+                    {projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 <div>
                   <label className="mb-1 block text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
                     Исполнитель (монтажник)

@@ -248,6 +248,10 @@ class IssueRequest(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     number: Mapped[str] = mapped_column(String(50))  # ЗВ-2026-0001
+    # Привязка к справочнику проектов (снапшот имени — в project_name)
+    project_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("projects.id"), nullable=True
+    )
     project_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     # Монтажник/бригада, которой выдают оборудование
     assignee_id: Mapped[Optional[int]] = mapped_column(
@@ -256,13 +260,16 @@ class IssueRequest(Base):
     assignee_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(
         String(50), default="submitted"
-    )  # submitted, picking, issued, shipped, written_off, cancelled
+    )  # submitted, picking, issued, accepted, shipped, written_off, cancelled
     comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_by_name: Mapped[str] = mapped_column(String(255))
     issued_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    accepted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )  # дата приёмки монтажником («Принято в работу»)
     shipped_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

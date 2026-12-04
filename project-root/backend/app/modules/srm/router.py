@@ -31,6 +31,7 @@ from app.core.permissions import (
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
+from app.modules.projects.models import Project
 from app.modules.srm.models import (
     Contract,
     Customer,
@@ -595,7 +596,8 @@ logger = logging.getLogger(__name__)
 ISSUE_TRANSITIONS = {
     "picking": ({"submitted"}, "srm.receipt.write", "взята в комплектацию"),
     "issued": ({"picking"}, "srm.receipt.write", "выдана монтажникам"),
-    "shipped": ({"issued"}, "srm.receipt.write", "отгружена"),
+    "accepted": ({"issued"}, "srm.issues.installer", "принято в работу монтажником"),
+    "shipped": ({"accepted"}, "srm.receipt.write", "отгружена"),
     "written_off": ({"shipped"}, "srm.receipt.write", "списана"),
     "cancelled": ({"submitted", "picking"}, "srm.issues.pto", "отменена"),
 }
@@ -653,6 +655,7 @@ async def _notify_issue_users(
         status_text = {
             "picking": "взята в комплектацию кладовщиком",
             "issued": "выдана монтажникам",
+            "accepted": "принято в работу монтажником",
             "shipped": "отгружена",
             "written_off": "списана",
             "cancelled": "отменена",
@@ -727,9 +730,16 @@ async def create_issue_request(
         if not assignee:
             raise HTTPException(status_code=404, detail="Исполнитель не найден")
         assignee_name = assignee.full_name or assignee.username or "—"
+    project_name = None
+    if payload.project_id:
+        project = await db.get(Project, payload.project_id)
+        if not project:
+            raise HTTPException(status_code=404, detail="Проект не найден")
+        project_name = project.name
     item = IssueRequest(
         number=f"ЗВ-{year}-{seq:04d}",
-        project_name=payload.project_name,
+        project_id=payload.project_id,
+        project_name=project_name,
         assignee_id=payload.assignee_id,
         assignee_name=assignee_name,
         comment=payload.comment,
@@ -758,8 +768,12 @@ async def update_issue_request(
             status_code=status.HTTP_409_CONFLICT,
             detail="Редактировать можно только заявку в статусе «Подана»",
         )
-    if payload.project_name is not None:
-        issue.project_name = payload.project_name
+    if payload.project_id is not None:
+        project = await db.get(Project, payload.project_id)
+        if not project:
+            raise HTTPException(status_code=404, detail="Проект не найден")
+        issue.project_id = payload.project_id
+        issue.project_name = project.name
     if "assignee_id" in payload.model_fields_set:
         issue.assignee_id = payload.assignee_id
         issue.assignee_name = None
@@ -801,10 +815,19 @@ async def transition_issue_request(
     if not has_permission(current_user, required_perm):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Это действие доступно только кладовщику",
+            detail="Недостаточно прав для этого перехода",
         )
     now = datetime.utcnow()
-    if payload.status == "issued":
+    if payload.status == "accepted":
+        # Приёмку подтверждает только назначенный исполнитель (монтажник)
+        is_admin = current_user.role == "admin"
+        if not is_admin and issue.assignee_id != current_user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Подтвердить приёмку может только назначенный монтажник",
+            )
+        issue.accepted_at = now
+    elif payload.status == "issued":
         issue.issued_at = now
         # Автоматическое списание со склада: блокируем, если остатков не хватает
         actor = current_user.full_name or current_user.username or "—"

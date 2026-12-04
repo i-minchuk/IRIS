@@ -348,7 +348,8 @@ class InvoiceResponse(InvoiceBase):
 # ---------- IssueRequest (выдача оборудования) ----------
 
 IssueRequestStatus = Literal[
-    "submitted", "picking", "issued", "shipped", "written_off", "cancelled"
+    "submitted", "picking", "issued", "accepted", "shipped", "written_off",
+    "cancelled"
 ]
 
 
@@ -372,7 +373,7 @@ class IssueItemResponse(IssueItemBase):
 class IssueRequestBase(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    project_name: Optional[str] = Field(None, max_length=255)
+    project_id: Optional[int] = None  # ссылка на справочник проектов
     assignee_id: Optional[int] = None
     comment: Optional[str] = None
 
@@ -384,7 +385,7 @@ class IssueRequestCreate(IssueRequestBase):
 class IssueRequestUpdate(BaseModel):
     """Редактирование заявки ПТО (только в статусе submitted)."""
 
-    project_name: Optional[str] = Field(None, max_length=255)
+    project_id: Optional[int] = None
     assignee_id: Optional[int] = None
     comment: Optional[str] = None
     items: Optional[list[IssueItemCreate]] = None
@@ -393,11 +394,13 @@ class IssueRequestUpdate(BaseModel):
 class IssueRequestResponse(IssueRequestBase):
     id: int
     number: str
+    project_name: Optional[str] = None  # снапшот имени проекта на момент заявки
     assignee_name: Optional[str] = None
     status: IssueRequestStatus
     created_by: int
     created_by_name: str
     issued_at: Optional[datetime] = None
+    accepted_at: Optional[datetime] = None
     shipped_at: Optional[datetime] = None
     written_off_at: Optional[datetime] = None
     created_at: datetime

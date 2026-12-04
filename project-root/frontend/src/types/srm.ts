@@ -105,6 +105,7 @@ export type IssueRequestStatus =
   | 'submitted'
   | 'picking'
   | 'issued'
+  | 'accepted'
   | 'shipped'
   | 'written_off'
   | 'cancelled';
@@ -120,6 +121,7 @@ export interface IssueItem {
 export interface IssueRequest {
   id: number;
   number: string;
+  project_id?: number | null;
   project_name?: string | null;
   assignee_id?: number | null;
   assignee_name?: string | null;
@@ -128,6 +130,7 @@ export interface IssueRequest {
   created_by: number;
   created_by_name: string;
   issued_at?: string | null;
+  accepted_at?: string | null;
   shipped_at?: string | null;
   written_off_at?: string | null;
   created_at: string;
@@ -135,7 +138,7 @@ export interface IssueRequest {
 }
 
 export type IssueRequestCreatePayload = {
-  project_name?: string;
+  project_id?: number | null;
   assignee_id?: number | null;
   comment?: string;
   items: { name: string; quantity: number; unit: string }[];

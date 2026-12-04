@@ -223,7 +223,7 @@ class ImportChecker:
             "integrations": {"auth"},  # External integrations require authenticated user
             "releases": {"auth"},  # Release management
             "support": {"auth"},  # Support tickets, incidents, KB
-            "srm": {"auth", "projects"},  # Procurement linked to projects
+            "srm": {"auth", "projects", "gamification"},  # Procurement linked to projects; user notifications on issue requests
             "production": {"auth", "operations", "projects", "remarks", "tenders", "time_tracking"},  # Production process strategy: BPMN scheme + real KPI from time tracking, tenders, remarks, operations
             "employees": {"auth"},  # Employee cards linked to user accounts
             "references": {"auth", "documents", "projects"},  # Glossary and reference data linked to documents/projects
