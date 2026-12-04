@@ -10,6 +10,7 @@ from app.modules.analytics import router as analytics_router
 from app.modules.audit import router as audit_router
 from app.modules.auth import router as auth_router
 from app.modules.calendar import router as calendar_router
+from app.modules.chat import router as chat_router
 from app.modules.collaboration import router as collaboration_router
 from app.modules.documents.router import router as documents_router
 from app.modules.employees.router import router as employees_router
@@ -123,6 +124,9 @@ api_router.include_router(
 )
 api_router.include_router(
     calendar_router, prefix=f"{settings.API_V1_STR}/calendar", tags=["Calendar"]
+)
+api_router.include_router(
+    chat_router, prefix=f"{settings.API_V1_STR}/chat", tags=["Chat"]
 )
 api_router.include_router(
     reports_router,

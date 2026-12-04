@@ -128,3 +128,4 @@ from app.modules.production.models import (  # noqa
 )
 from app.modules.employees.models import EmployeeProfile  # noqa
 from app.modules.references.models import GlossaryTerm, Standard  # noqa
+from app.modules.chat.models import ChatMessage  # noqa

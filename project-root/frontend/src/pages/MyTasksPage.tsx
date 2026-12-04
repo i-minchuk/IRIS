@@ -16,8 +16,10 @@ import {
   Filter,
   Briefcase,
   CheckSquare,
+  MessageSquare,
 } from 'lucide-react';
 import { workflowApi, type MyTask } from '@/features/workflow/api/workflowApi';
+import ChatPanel from '@/features/chat/components/ChatPanel';
 import { getUsers } from '@/features/users/api/users';
 import { getProjects } from '@/features/projects/api/projects';
 import { useCan } from '@/lib/useCan';
@@ -45,7 +47,7 @@ const ASSIGNMENT_TYPE: Record<string, string> = {
 
 type ActionKind = 'approve' | 'reject' | 'delegate' | null;
 type ViewMode = 'kanban' | 'list';
-type MainTab = 'approval' | 'tasks';
+type MainTab = 'approval' | 'tasks' | 'chat';
 
 interface ColumnDef {
   key: string;
@@ -466,13 +468,15 @@ export default function MyTasksPage() {
         tabs={[
           { key: 'approval', label: 'На согласовании', icon: <CheckSquare size={15} />, count: tasks.length || undefined },
           { key: 'tasks', label: 'Поручения', icon: <Briefcase size={15} /> },
+          { key: 'chat', label: 'Чат', icon: <MessageSquare size={15} /> },
         ]}
         active={mainTab}
         onChange={(tab) => setMainTab(tab as MainTab)}
         color="#0EA5E9"
       />
 
-      {mainTab === 'approval' ? renderApprovalContent() : (
+      {mainTab === 'approval' && renderApprovalContent()}
+      {mainTab === 'tasks' && (
         <TasksKanban
           currentUserId={user?.id}
           users={users}
@@ -480,6 +484,7 @@ export default function MyTasksPage() {
           canEdit={can('tasks.create')}
         />
       )}
+      {mainTab === 'chat' && <ChatPanel />}
 
       {/* Модальное окно действия согласования */}
       <Modal

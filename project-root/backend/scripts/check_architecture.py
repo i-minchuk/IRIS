@@ -227,6 +227,7 @@ class ImportChecker:
             "production": {"auth", "operations", "projects", "remarks", "tenders", "time_tracking"},  # Production process strategy: BPMN scheme + real KPI from time tracking, tenders, remarks, operations
             "employees": {"auth"},  # Employee cards linked to user accounts
             "references": {"auth", "documents", "projects"},  # Glossary and reference data linked to documents/projects
+            "chat": {"auth"},  # Employee-to-employee direct messages
         }
         
         has_violations = False
