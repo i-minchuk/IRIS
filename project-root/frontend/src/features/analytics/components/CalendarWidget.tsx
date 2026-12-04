@@ -10,16 +10,20 @@ import {
   Cog,
   FileText,
   User,
+  Plus,
+  X,
 } from 'lucide-react';
 import {
   getCalendarEvents,
   getCalendarEventsMock,
   getCalendarBirthdays,
+  createCalendarEvent,
   type CalendarEvent,
   type CalendarEventType,
   type BirthdayEvent,
 } from '@/features/calendar/api/calendar';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 
 type ViewMode = 'month' | 'week';
 
@@ -183,6 +187,13 @@ export function CalendarWidget({ isDark = false }: CalendarWidgetProps) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  // Форма добавления задачи/события прямо из виджета
+  const [showForm, setShowForm] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newDescription, setNewDescription] = useState('');
+  const [newDateISO, setNewDateISO] = useState('');
+  const [newType, setNewType] = useState<CalendarEventType>('task');
+  const [saving, setSaving] = useState(false);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth() + 1;
@@ -275,6 +286,41 @@ export function CalendarWidget({ isDark = false }: CalendarWidgetProps) {
     }
   };
 
+  const openForm = () => {
+    setNewTitle('');
+    setNewDescription('');
+    setNewDateISO(toISODate(selectedDate ?? new Date()));
+    setNewType('task');
+    setShowForm(true);
+  };
+
+  const handleAddEvent = async () => {
+    if (!newTitle.trim() || !newDateISO) {
+      toast.error('Укажите название и дату задачи');
+      return;
+    }
+    setSaving(true);
+    try {
+      const created = await createCalendarEvent({
+        title: newTitle.trim(),
+        date: newDateISO,
+        type: newType,
+        description: newDescription.trim() || undefined,
+      });
+      setEvents((prev) => [...prev, created]);
+      // Показываем месяц с новой задачей и выделяем день
+      const [y, m, d] = newDateISO.split('-').map(Number);
+      setCurrentDate(new Date(y, m - 1, 1));
+      setSelectedDate(new Date(y, m - 1, d));
+      setShowForm(false);
+      toast.success('Задача добавлена в календарь');
+    } catch {
+      toast.error('Не удалось добавить задачу');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="rounded-xl p-3 md:p-4" style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)' }}>
       {/* Header */}
@@ -306,8 +352,106 @@ export function CalendarWidget({ isDark = false }: CalendarWidgetProps) {
           >
             Неделя
           </button>
+          <button
+            onClick={openForm}
+            title="Добавить задачу в календарь"
+            className="ml-1 flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors"
+            style={{ background: '#059669', color: '#fff' }}
+          >
+            <Plus size={14} /> Задача
+          </button>
         </div>
       </div>
+
+      {/* Форма добавления задачи */}
+      {showForm && (
+        <div
+          className="mb-3 p-3 rounded-xl space-y-2"
+          style={{ background: 'var(--card-elevated)', border: '1px solid var(--border-color)' }}
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+              Новая задача в календаре
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <input
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            placeholder="Название задачи (например: Инвентаризация склада)"
+            autoFocus
+            className="w-full text-sm px-3 py-2 rounded-md border"
+            style={{
+              background: 'var(--bg-surface)',
+              borderColor: 'var(--border-color)',
+              color: 'var(--text-primary)',
+            }}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              type="date"
+              value={newDateISO}
+              onChange={(e) => setNewDateISO(e.target.value)}
+              className="w-full text-sm px-3 py-2 rounded-md border"
+              style={{
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--border-color)',
+                color: 'var(--text-primary)',
+              }}
+            />
+            <select
+              value={newType}
+              onChange={(e) => setNewType(e.target.value as CalendarEventType)}
+              className="w-full text-sm px-3 py-2 rounded-md border"
+              style={{
+                background: 'var(--bg-surface)',
+                borderColor: 'var(--border-color)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <option value="task">Задача</option>
+              <option value="personal">Личное</option>
+              <option value="operation">Операция</option>
+            </select>
+          </div>
+          <input
+            value={newDescription}
+            onChange={(e) => setNewDescription(e.target.value)}
+            placeholder="Комментарий (необязательно)"
+            className="w-full text-sm px-3 py-2 rounded-md border"
+            style={{
+              background: 'var(--bg-surface)',
+              borderColor: 'var(--border-color)',
+              color: 'var(--text-primary)',
+            }}
+          />
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="px-3 py-1.5 rounded-md text-xs border transition-colors"
+              style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+            >
+              Отмена
+            </button>
+            <button
+              type="button"
+              onClick={handleAddEvent}
+              disabled={saving}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
+              style={{ background: '#059669', color: '#fff', opacity: saving ? 0.6 : 1 }}
+            >
+              <Plus size={13} /> {saving ? 'Сохранение…' : 'Добавить'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Navigation */}
       <div className="flex items-center justify-between mb-3">
