@@ -36,6 +36,7 @@ export default function WarehousePanel() {
     | null
   >(null);
   const [name, setName] = useState('');
+  const [article, setArticle] = useState('');
   const [unit, setUnit] = useState('шт.');
   const [qty, setQty] = useState('0');
   const [comment, setComment] = useState('');
@@ -60,10 +61,12 @@ export default function WarehousePanel() {
     setComment('');
     if (m.kind === 'create') {
       setName('');
+      setArticle('');
       setUnit('шт.');
       setQty('0');
     } else if (m.kind === 'edit') {
       setName(m.item.name);
+      setArticle(m.item.article ?? '');
       setUnit(m.item.unit);
       setQty(String(m.item.quantity));
     } else {
@@ -80,6 +83,7 @@ export default function WarehousePanel() {
         try {
           await updateWarehouseItem(modal.item.id, {
             name: name.trim(),
+            article: article.trim() || null,
             unit: unit.trim() || 'шт.',
           });
           toast.success('Позиция обновлена');
@@ -97,7 +101,12 @@ export default function WarehousePanel() {
     setSaving(true);
     try {
       if (modal.kind === 'create') {
-        await createWarehouseItem({ name: name.trim(), unit: unit.trim() || 'шт.', quantity });
+        await createWarehouseItem({
+          name: name.trim(),
+          article: article.trim() || undefined,
+          unit: unit.trim() || 'шт.',
+          quantity,
+        });
         toast.success(`Позиция «${name.trim()}» заведена на складе`);
       } else if (modal.kind === 'receipt') {
         if (quantity <= 0) {
@@ -134,7 +143,13 @@ export default function WarehousePanel() {
   const totalUnits = items.reduce((s, i) => s + Number(i.quantity), 0);
 
   const filtered = query.trim()
-    ? items.filter((it) => it.name.toLowerCase().includes(query.trim().toLowerCase()))
+    ? items.filter((it) => {
+        const q = query.trim().toLowerCase();
+        return (
+          it.name.toLowerCase().includes(q) ||
+          (it.article ?? '').toLowerCase().includes(q)
+        );
+      })
     : items;
 
   return (
@@ -196,6 +211,7 @@ export default function WarehousePanel() {
             <thead>
               <tr style={{ backgroundColor: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>
                 <th className="text-left px-3 py-2 font-medium">Наименование</th>
+                <th className="text-left px-3 py-2 font-medium w-32">Артикул</th>
                 <th className="text-left px-3 py-2 font-medium w-20">Ед.</th>
                 <th className="text-right px-3 py-2 font-medium w-32">Остаток</th>
                 <th className="text-right px-3 py-2 font-medium w-44">Действия</th>
@@ -205,6 +221,12 @@ export default function WarehousePanel() {
               {filtered.map((it) => (
                 <tr key={it.id} style={{ borderTop: '1px solid var(--border-color)' }}>
                   <td className="px-3 py-2" style={{ color: 'var(--text-primary)' }}>{it.name}</td>
+                  <td
+                    className="px-3 py-2 text-xs"
+                    style={{ color: it.article ? 'var(--text-secondary)' : 'var(--text-tertiary)' }}
+                  >
+                    {it.article ?? '—'}
+                  </td>
                   <td className="px-3 py-2" style={{ color: 'var(--text-secondary)' }}>{it.unit}</td>
                   <td
                     className="px-3 py-2 text-right font-semibold"
@@ -274,10 +296,13 @@ export default function WarehousePanel() {
             </div>
             <div className="px-4 py-4 space-y-3">
               {modal.kind !== 'receipt' && modal.kind !== 'adjust' && (
-                <div className="grid grid-cols-2 gap-3">
+                <>
                   <Input label="Наименование" value={name} onChange={(e) => setName(e.target.value)} placeholder="Кабель ВВГнг 3x2.5" />
-                  <Input label="Единица" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="шт." />
-                </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input label="Артикул" value={article} onChange={(e) => setArticle(e.target.value)} placeholder="ВВГнг-3х2.5" />
+                    <Input label="Единица" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="шт." />
+                  </div>
+                </>
               )}
               {modal.kind !== 'edit' && (
                 <Input

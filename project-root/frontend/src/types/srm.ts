@@ -154,6 +154,7 @@ export type StockMoveReason = 'create' | 'receipt' | 'issue' | 'adjust';
 export interface WarehouseItem {
   id: number;
   name: string;
+  article?: string | null;
   unit: string;
   quantity: number;
 }
@@ -180,8 +181,9 @@ export interface StockAvailability {
 
 export type WarehouseItemCreatePayload = {
   name: string;
+  article?: string;
   unit: string;
   quantity: number;
 };
 
-export type WarehouseItemUpdatePayload = Partial<Pick<WarehouseItem, 'name' | 'unit'>>;
+export type WarehouseItemUpdatePayload = Partial<Pick<WarehouseItem, 'name' | 'article' | 'unit'>>;

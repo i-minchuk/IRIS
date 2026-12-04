@@ -313,6 +313,7 @@ class WarehouseItem(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(500))
+    article: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     unit: Mapped[str] = mapped_column(String(20), default="шт.")
     quantity: Mapped[float] = mapped_column(Numeric(15, 3), default=0)
     created_at: Mapped[datetime] = mapped_column(

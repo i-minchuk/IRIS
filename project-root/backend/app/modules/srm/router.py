@@ -943,7 +943,10 @@ async def create_warehouse_item(
             detail=f"Позиция «{payload.name} ({payload.unit})» уже заведена на складе",
         )
     item = WarehouseItem(
-        name=payload.name, unit=payload.unit, quantity=payload.quantity
+        name=payload.name,
+        article=payload.article,
+        unit=payload.unit,
+        quantity=payload.quantity,
     )
     db.add(item)
     await db.flush()
@@ -973,6 +976,8 @@ async def update_warehouse_item(
     item = await _get_or_404(db, WarehouseItem, item_id, "Позиция не найдена")
     if payload.name is not None:
         item.name = payload.name
+    if "article" in payload.model_fields_set:
+        item.article = payload.article
     if payload.unit is not None:
         item.unit = payload.unit
     await db.commit()

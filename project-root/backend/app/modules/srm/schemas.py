@@ -421,12 +421,14 @@ STOCK_MOVE_REASON = Literal["create", "receipt", "issue", "adjust"]
 
 class WarehouseItemCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=500)
+    article: Optional[str] = Field(None, max_length=100)
     unit: str = Field("шт.", min_length=1, max_length=20)
     quantity: float = Field(0, ge=0)
 
 
 class WarehouseItemUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=500)
+    article: Optional[str] = Field(None, max_length=100)
     unit: Optional[str] = Field(None, min_length=1, max_length=20)
 
 
@@ -435,6 +437,7 @@ class WarehouseItemResponse(BaseModel):
 
     id: int
     name: str
+    article: Optional[str] = None
     unit: str
     quantity: float
 
