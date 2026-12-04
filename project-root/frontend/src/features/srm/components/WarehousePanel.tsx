@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Warehouse, Plus, PackagePlus, Pencil, History, X } from 'lucide-react';
+import { Warehouse, Plus, PackagePlus, Pencil, History, X, Search } from 'lucide-react';
 
 import { Card, EmptyState, Input } from '@/components/ui';
 import type { WarehouseItem, StockMove } from '@/types/srm';
@@ -25,6 +25,7 @@ export default function WarehousePanel() {
   const [loading, setLoading] = useState(true);
   const [movesFor, setMovesFor] = useState<WarehouseItem | null>(null);
   const [moves, setMoves] = useState<StockMove[]>([]);
+  const [query, setQuery] = useState('');
 
   // create / edit / receipt / adjust modals
   const [modal, setModal] = useState<
@@ -132,6 +133,10 @@ export default function WarehousePanel() {
   const totalPositions = items.length;
   const totalUnits = items.reduce((s, i) => s + Number(i.quantity), 0);
 
+  const filtered = query.trim()
+    ? items.filter((it) => it.name.toLowerCase().includes(query.trim().toLowerCase()))
+    : items;
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -139,6 +144,25 @@ export default function WarehousePanel() {
           <span>Позиций: <b>{totalPositions}</b></span>
           <span>Единиц суммарно: <b>{totalUnits.toLocaleString('ru-RU')}</b></span>
         </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div
+            className="flex items-center gap-2 px-3 py-2 rounded-lg border"
+            style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-surface)' }}
+          >
+            <Search size={15} style={{ color: 'var(--text-tertiary)' }} />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Поиск оборудования…"
+              className="bg-transparent text-sm outline-none w-48"
+              style={{ color: 'var(--text-primary)' }}
+            />
+            {query && (
+              <button type="button" onClick={() => setQuery('')} style={{ color: 'var(--text-tertiary)' }}>
+                <X size={14} />
+              </button>
+            )}
+          </div>
         <button
           type="button"
           onClick={() => openModal({ kind: 'create' })}
@@ -147,7 +171,14 @@ export default function WarehousePanel() {
         >
           <Plus size={16} /> Завести позицию
         </button>
+        </div>
       </div>
+
+      {query.trim() && filtered.length === 0 && (
+        <p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>
+          По запросу «{query.trim()}» ничего не найдено на складе.
+        </p>
+      )}
 
       {loading ? (
         <Card padding="md"><p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>Загрузка…</p></Card>
@@ -171,7 +202,7 @@ export default function WarehousePanel() {
               </tr>
             </thead>
             <tbody>
-              {items.map((it) => (
+              {filtered.map((it) => (
                 <tr key={it.id} style={{ borderTop: '1px solid var(--border-color)' }}>
                   <td className="px-3 py-2" style={{ color: 'var(--text-primary)' }}>{it.name}</td>
                   <td className="px-3 py-2" style={{ color: 'var(--text-secondary)' }}>{it.unit}</td>
