@@ -1,8 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.v1.endpoints import archive as archive_router
 from app.core.config import settings
-from app.core.permissions import require_permission
+from app.core.permissions import has_permission, require_permission
+from app.modules.auth.deps import get_current_active_user
+from app.modules.auth.models import User
 from app.modules.ai.router import router as ai_chatbot_router
 from app.modules.analytics import router as analytics_router
 from app.modules.audit import router as audit_router
@@ -152,11 +154,26 @@ api_router.include_router(
 api_router.include_router(
     support_router, prefix=f"{settings.API_V1_STR}/support", tags=["Support"]
 )
+async def _require_srm_access(current_user: User = Depends(get_current_active_user)) -> User:
+    """Доступ к SRM: полный — с srm.read; заявки на выдачу — у ПТО/кладовщика/монтажника."""
+    if (
+        has_permission(current_user, "srm.read")
+        or has_permission(current_user, "srm.issues.pto")
+        or has_permission(current_user, "srm.receipt.write")
+        or has_permission(current_user, "srm.issues.installer")
+    ):
+        return current_user
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Недостаточно прав доступа для этого раздела",
+    )
+
+
 api_router.include_router(
     srm_router,
     prefix=f"{settings.API_V1_STR}/srm",
     tags=["SRM"],
-    dependencies=[Depends(require_permission("srm.read"))],
+    dependencies=[Depends(_require_srm_access)],
 )
 api_router.include_router(
     production_router,

@@ -592,6 +592,15 @@ ISSUE_TRANSITIONS = {
 
 
 def _can_read_issues(user: User) -> bool:
+    return (
+        has_permission(user, "srm.issues.pto")
+        or has_permission(user, "srm.receipt.write")
+        or has_permission(user, "srm.issues.installer")
+    )
+
+
+def _is_full_issue_access(user: User) -> bool:
+    """ПТО и кладовщик видят все заявки; монтажник — только свои."""
     return has_permission(user, "srm.issues.pto") or has_permission(
         user, "srm.receipt.write"
     )
@@ -670,6 +679,9 @@ async def list_issue_requests(
     query = select(IssueRequest).order_by(IssueRequest.created_at.desc())
     if status:
         query = query.where(IssueRequest.status == status)
+    if not _is_full_issue_access(current_user):
+        # Монтажник видит только заявки, где он исполнитель
+        query = query.where(IssueRequest.assignee_id == current_user.id)
     result = await db.execute(query)
     return list(result.scalars().unique().all())
 

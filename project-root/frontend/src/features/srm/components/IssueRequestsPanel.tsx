@@ -7,8 +7,8 @@ import {
 
 import { Card, Badge, EmptyState, Input } from '@/components/ui';
 import { useCan } from '@/shared/hooks/useCan';
-import { getUsers } from '@/features/users/api/users';
-import type { User } from '@/types';
+import { getEmployeeDirectory } from '@/features/users/api/users';
+import type { EmployeeContact } from '@/features/users/api/users';
 import type { IssueRequest, IssueRequestStatus } from '@/types/srm';
 import {
   getIssueRequests,
@@ -58,7 +58,7 @@ export default function IssueRequestsPanel() {
   const [requests, setRequests] = useState<IssueRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<EmployeeContact[]>([]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<IssueRequest | null>(null);
@@ -80,7 +80,7 @@ export default function IssueRequestsPanel() {
 
   useEffect(() => {
     load();
-    getUsers().then(setUsers).catch(() => setUsers([]));
+    getEmployeeDirectory().then(setUsers).catch(() => setUsers([]));
   }, []);
 
   const installers = useMemo(
@@ -358,8 +358,8 @@ export default function IssueRequestsPanel() {
                   >
                     <option value="">— не назначен —</option>
                     {installers.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.full_name || u.username}
+                      <option key={u.user_id} value={u.user_id}>
+                        {u.full_name}
                       </option>
                     ))}
                   </select>
