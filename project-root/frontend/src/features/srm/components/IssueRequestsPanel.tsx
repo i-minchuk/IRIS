@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Package, Plus, ChevronDown, ChevronUp, X, Pencil, Trash2,
-  CheckCircle2, Truck, Archive, ClipboardList, Wrench,
+  CheckCircle2, Truck, Archive, ClipboardList, Wrench, Search,
 } from 'lucide-react';
 
 import { Card, Badge, EmptyState } from '@/components/ui';
@@ -52,6 +52,31 @@ interface ItemDraft {
   unit: string;
 }
 
+type SortMode = 'new' | 'old' | 'status';
+
+const SORT_OPTIONS: { value: SortMode; label: string }[] = [
+  { value: 'new', label: 'Сначала новые' },
+  { value: 'old', label: 'Сначала старые' },
+  { value: 'status', label: 'По статусу' },
+];
+
+/** Порядок статусов для сортировки «по статусу» (этапы маршрута). */
+const STATUS_ORDER: IssueRequestStatus[] = [
+  'submitted', 'picking', 'issued', 'accepted', 'shipped', 'written_off', 'cancelled',
+];
+
+/** Чипы фильтра по статусу: ключ -> подпись. */
+const STATUS_FILTERS: { key: IssueRequestStatus | 'all'; label: string }[] = [
+  { key: 'all', label: 'Все' },
+  { key: 'submitted', label: 'Подана' },
+  { key: 'picking', label: 'Комплектация' },
+  { key: 'issued', label: 'Выдана' },
+  { key: 'accepted', label: 'Принято' },
+  { key: 'shipped', label: 'Отгружена' },
+  { key: 'written_off', label: 'Списана' },
+  { key: 'cancelled', label: 'Отменена' },
+];
+
 function formatDate(value?: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
@@ -80,6 +105,10 @@ export default function IssueRequestsPanel() {
   const [comment, setComment] = useState('');
   const [items, setItems] = useState<ItemDraft[]>([{ name: '', quantity: '1', unit: 'шт.' }]);
   const [saving, setSaving] = useState(false);
+  // Поиск, фильтр по статусу и сортировка
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<IssueRequestStatus | 'all'>('all');
+  const [sortMode, setSortMode] = useState<SortMode>('new');
 
   const load = async () => {
     try {
@@ -107,6 +136,42 @@ export default function IssueRequestsPanel() {
     () => users.filter((u) => u.role === 'installer' || u.role === 'site_manager'),
     [users],
   );
+
+  // Отфильтрованный и отсортированный список заявок
+  const visibleRequests = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const filtered = requests.filter((req) => {
+      if (statusFilter !== 'all' && req.status !== statusFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        req.number,
+        req.project_name ?? '',
+        req.assignee_name ?? '',
+        req.created_by_name ?? '',
+        req.comment ?? '',
+        ...req.items.map((it) => it.name),
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+    const ts = (s?: string | null) => {
+      if (!s) return 0;
+      const t = new Date(s).getTime();
+      return isNaN(t) ? 0 : t;
+    };
+    const sorted = [...filtered];
+    if (sortMode === 'new') sorted.sort((a, b) => ts(b.created_at) - ts(a.created_at));
+    else if (sortMode === 'old') sorted.sort((a, b) => ts(a.created_at) - ts(b.created_at));
+    else sorted.sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
+    return sorted;
+  }, [requests, search, statusFilter, sortMode]);
+
+  const statusCounts = useMemo(() => {
+    const counts: Partial<Record<IssueRequestStatus, number>> = {};
+    for (const req of requests) counts[req.status] = (counts[req.status] ?? 0) + 1;
+    return counts;
+  }, [requests]);
 
   const openCreate = () => {
     setEditing(null);
@@ -239,6 +304,65 @@ export default function IssueRequestsPanel() {
         )}
       </div>
 
+      {/* Поиск, фильтр по статусу и сортировка */}
+      {requests.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative flex-1 min-w-56 max-w-md">
+              <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-tertiary)' }} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Поиск: номер, объект, монтажник, позиция…"
+                className="w-full text-sm pl-8 pr-3 py-1.5 rounded-md border outline-none"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-color)',
+                  color: 'var(--text-primary)',
+                }}
+              />
+            </div>
+            <select
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as SortMode)}
+              className="text-xs px-2 py-1.5 rounded-md border cursor-pointer"
+              style={{
+                backgroundColor: 'var(--bg-surface-2)',
+                borderColor: 'var(--border-default)',
+                color: 'var(--text-secondary)',
+              }}
+              title="Сортировка заявок"
+            >
+              {SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-1 flex-wrap">
+            {STATUS_FILTERS.map((f) => {
+              const active = statusFilter === f.key;
+              const count = f.key === 'all' ? requests.length : statusCounts[f.key] ?? 0;
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setStatusFilter(f.key)}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all"
+                  style={{
+                    color: active ? '#0EA5E9' : 'var(--text-secondary)',
+                    backgroundColor: active ? 'rgba(14, 165, 233, 0.15)' : 'var(--bg-surface-2)',
+                    border: active ? '2px solid #0EA5E9' : '2px solid transparent',
+                  }}
+                >
+                  {f.label}
+                  <span style={{ color: 'var(--text-tertiary)' }}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <Card padding="md"><p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>Загрузка…</p></Card>
       ) : requests.length === 0 ? (
@@ -251,7 +375,14 @@ export default function IssueRequestsPanel() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {requests.map((req) => {
+          {visibleRequests.length === 0 && (
+            <Card padding="md">
+              <p className="text-sm text-center py-4" style={{ color: 'var(--text-tertiary)' }}>
+                По вашему запросу заявок не найдено
+              </p>
+            </Card>
+          )}
+          {visibleRequests.map((req) => {
             const cfg = STATUS_CONFIG[req.status];
             const action = canStore ? STOREKEEPER_ACTIONS[req.status] : undefined;
             const canEdit = canPto && req.status === 'submitted';
