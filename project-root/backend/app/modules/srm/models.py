@@ -214,8 +214,8 @@ class Invoice(Base):
         ForeignKey("srm_orders.id"), nullable=True
     )
     status: Mapped[str] = mapped_column(
-        String(50), default="received"
-    )  # received, verified, approved, paid, overdue, cancelled
+        String(50), default="draft"
+    )  # draft, on_approval, to_pay, paid + legacy: received, verified, approved, overdue, cancelled
     amount: Mapped[float] = mapped_column(Numeric(15, 2))
     currency: Mapped[str] = mapped_column(String(3), default="RUB")
     issue_date: Mapped[Optional[datetime]] = mapped_column(
@@ -238,6 +238,35 @@ class Invoice(Base):
     __table_args__ = (
         Index("ix_srm_invoices_contract_id", "contract_id"),
         Index("ix_srm_invoices_status", "status"),
+    )
+
+    items: Mapped[list["InvoiceItem"]] = relationship(
+        back_populates="invoice",
+        cascade="all, delete-orphan",
+        order_by="InvoiceItem.position",
+    )
+
+
+class InvoiceItem(Base):
+    """Позиция счёта поставщика (забивает МТО при регистрации счёта)."""
+
+    __tablename__ = "srm_invoice_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    invoice_id: Mapped[int] = mapped_column(
+        ForeignKey("srm_invoices.id", ondelete="CASCADE")
+    )
+    position: Mapped[int] = mapped_column(default=0)
+    name: Mapped[str] = mapped_column(String(255))
+    article: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    quantity: Mapped[float] = mapped_column(default=1)
+    unit: Mapped[str] = mapped_column(String(20), default="шт")
+    price: Mapped[Optional[float]] = mapped_column(Numeric(15, 2), nullable=True)
+
+    invoice: Mapped["Invoice"] = relationship(back_populates="items")
+
+    __table_args__ = (
+        Index("ix_srm_invoice_items_invoice_id", "invoice_id"),
     )
 
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Paperclip } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
@@ -34,6 +34,8 @@ interface SrmFormModalProps {
   /** Связанные поля: например, выбор поставщика подставляет supplier_name */
   onFieldChange?: (key: string, value: string, setValue: (key: string, value: string) => void) => void;
   onSubmit: (values: Record<string, string>, files: Record<string, File>) => Promise<void>;
+  /** Дополнительный блок под полями (например, редактор позиций счёта) */
+  extraContent?: ReactNode;
 }
 
 /** Универсальная модалка создания сущности раздела «Закупка/МТО». */
@@ -45,6 +47,7 @@ export default function SrmFormModal({
   fields,
   onFieldChange,
   onSubmit,
+  extraContent,
 }: SrmFormModalProps) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [files, setFiles] = useState<Record<string, File>>({});
@@ -183,6 +186,7 @@ export default function SrmFormModal({
           );
         })}
       </div>
+      {extraContent && <div className="mt-4">{extraContent}</div>}
       <div className="flex items-center justify-end gap-2 mt-6">
         <Button variant="secondary" size="sm" onClick={onClose} disabled={submitting}>
           Отмена

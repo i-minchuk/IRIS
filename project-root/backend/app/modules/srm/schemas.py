@@ -59,7 +59,16 @@ OrderStatus = Literal[
     "completed",
 ]
 InvoiceStatus = Literal[
-    "received", "verified", "approved", "paid", "overdue", "cancelled"
+    "draft",
+    "on_approval",
+    "to_pay",
+    "paid",
+    # legacy-статусы (старые данные)
+    "received",
+    "verified",
+    "approved",
+    "overdue",
+    "cancelled",
 ]
 
 
@@ -299,6 +308,31 @@ class PurchaseOrderResponse(PurchaseOrderBase):
 # ---------- Invoice ----------
 
 
+class InvoiceItemBase(BaseModel):
+    """Позиция счёта (забивает МТО при регистрации)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    position: int = 0
+    name: str = Field(..., min_length=1, max_length=255)
+    article: Optional[str] = Field(None, max_length=100)
+    quantity: float = Field(1, gt=0)
+    unit: str = Field("шт", max_length=20)
+    # Скрывается (None) для ролей без finance.read
+    price: Optional[float] = Field(None, ge=0)
+
+
+class InvoiceItemCreate(InvoiceItemBase):
+    """Schema for creating invoice item."""
+
+
+class InvoiceItemResponse(InvoiceItemBase):
+    """Invoice item response schema."""
+
+    id: int
+    invoice_id: int
+
+
 class InvoiceBase(BaseModel):
     """Shared invoice fields."""
 
@@ -308,7 +342,7 @@ class InvoiceBase(BaseModel):
     supplier_name: str = Field(..., max_length=255)
     contract_id: int
     order_id: Optional[int] = None
-    status: InvoiceStatus = "received"
+    status: InvoiceStatus = "draft"
     amount: float = Field(..., ge=0)
     currency: str = Field("RUB", min_length=3, max_length=3)
     issue_date: Optional[datetime] = None
@@ -318,6 +352,8 @@ class InvoiceBase(BaseModel):
 
 class InvoiceCreate(InvoiceBase):
     """Schema for creating an invoice."""
+
+    items: list[InvoiceItemCreate] = []
 
 
 class InvoiceUpdate(BaseModel):
@@ -343,6 +379,7 @@ class InvoiceResponse(InvoiceBase):
     id: int
     # Скрывается (None) для ролей без finance.read
     amount: Optional[float] = None
+    items: list[InvoiceItemResponse] = []
 
 
 # ---------- IssueRequest (выдача оборудования) ----------

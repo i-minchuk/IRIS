@@ -82,7 +82,28 @@ export interface PurchaseOrder {
   project_name: string;
 }
 
-export type InvoiceStatus = 'received' | 'verified' | 'approved' | 'paid' | 'overdue' | 'cancelled';
+export type InvoiceStatus =
+  | 'draft'
+  | 'on_approval'
+  | 'to_pay'
+  | 'paid'
+  // legacy-статусы (старые данные)
+  | 'received'
+  | 'verified'
+  | 'approved'
+  | 'overdue'
+  | 'cancelled';
+
+export interface InvoiceItem {
+  id?: number;
+  invoice_id?: number;
+  position: number;
+  name: string;
+  article?: string | null;
+  quantity: number;
+  unit: string;
+  price?: number | null;
+}
 
 export interface Invoice {
   id: number;
@@ -96,6 +117,7 @@ export interface Invoice {
   issue_date: string;
   due_date: string;
   paid_date?: string;
+  items?: InvoiceItem[];
 }
 
 

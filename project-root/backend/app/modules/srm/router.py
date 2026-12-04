@@ -19,6 +19,7 @@ from fastapi import (
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.permissions import (
@@ -36,6 +37,7 @@ from app.modules.srm.models import (
     Contract,
     Customer,
     Invoice,
+    InvoiceItem,
     IssueItem,
     IssueRequest,
     PurchaseOrder,
@@ -522,6 +524,14 @@ async def delete_order(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def _redact_invoice_items(invoice, current_user: User) -> None:
+    """Цены позиций скрываем вместе с суммой счёта (роли без finance.read)."""
+    if has_permission(current_user, "finance.read"):
+        return
+    for item in getattr(invoice, "items", []):
+        item.price = None
+
+
 # ---------- Invoices ----------
 
 
@@ -532,13 +542,16 @@ async def list_invoices(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    query = select(Invoice)
+    query = select(Invoice).options(selectinload(Invoice.items))
     if status:
         query = query.where(Invoice.status == status)
     if contract_id is not None:
         query = query.where(Invoice.contract_id == contract_id)
     result = await db.execute(query.order_by(Invoice.created_at.desc()))
-    return redact_finance(result.scalars().all(), InvoiceResponse, current_user)
+    invoices = result.scalars().all()
+    for invoice in invoices:
+        _redact_invoice_items(invoice, current_user)
+    return redact_finance(invoices, InvoiceResponse, current_user)
 
 
 @router.get("/invoices/{invoice_id}", response_model=InvoiceResponse)
@@ -547,7 +560,15 @@ async def get_invoice(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    item = await _get_or_404(db, Invoice, invoice_id, "Invoice not found")
+    result = await db.execute(
+        select(Invoice)
+        .where(Invoice.id == invoice_id)
+        .options(selectinload(Invoice.items))
+    )
+    item = result.scalar_one_or_none()
+    if not item:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    _redact_invoice_items(item, current_user)
     return redact_finance(item, InvoiceResponse, current_user)
 
 
@@ -559,10 +580,20 @@ async def create_invoice(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_permission("srm.invoices.write")),
 ):
-    invoice = Invoice(**data.model_dump())
+    payload = data.model_dump(exclude={"items"})
+    invoice = Invoice(**payload)
+    invoice.items = [
+        InvoiceItem(**item.model_dump()) for item in data.items
+    ]
     db.add(invoice)
     await db.commit()
-    await db.refresh(invoice)
+    result = await db.execute(
+        select(Invoice)
+        .where(Invoice.id == invoice.id)
+        .options(selectinload(Invoice.items))
+    )
+    invoice = result.scalar_one()
+    _redact_invoice_items(invoice, current_user)
     return invoice
 
 
@@ -576,8 +607,14 @@ async def update_invoice(
     invoice = await _get_or_404(db, Invoice, invoice_id, "Invoice not found")
     _apply_update(invoice, data)
     await db.commit()
-    await db.refresh(invoice)
-    return invoice
+    result = await db.execute(
+        select(Invoice)
+        .where(Invoice.id == invoice_id)
+        .options(selectinload(Invoice.items))
+    )
+    invoice = result.scalar_one()
+    _redact_invoice_items(invoice, current_user)
+    return redact_finance(invoice, InvoiceResponse, current_user)
 
 
 @router.delete("/invoices/{invoice_id}", status_code=status.HTTP_204_NO_CONTENT)

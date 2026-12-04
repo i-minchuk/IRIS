@@ -3,29 +3,38 @@ import { Badge } from '@/components/ui';
 import { useSRMStore } from '@/stores/srmStore';
 import { useCan } from '@/shared/hooks/useCan';
 import SrmFormModal, { type SrmField } from '@/features/srm/components/SrmFormModal';
+import InvoiceItemsEditor, { type InvoiceItemDraft, emptyItem } from '@/features/srm/components/InvoiceItemsEditor';
 import { createInvoice, updateInvoice, type InvoiceCreatePayload } from '@/features/srm/api/srmApi';
 import type { Invoice, InvoiceStatus } from '@/types/srm';
-import { FileText, Calendar, AlertCircle, TrendingUp, Plus, Send } from 'lucide-react';
+import { FileText, PencilLine, AlertCircle, Wallet, Banknote, Plus, Send, ChevronDown, ChevronRight } from 'lucide-react';
 import { EmptyState } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 const STATUS_CONFIG: Record<InvoiceStatus, { label: string; variant: 'success' | 'warning' | 'error' | 'info' | 'neutral' }> = {
+  draft: { label: 'Черновик', variant: 'neutral' },
+  on_approval: { label: 'На согласовании', variant: 'info' },
+  to_pay: { label: 'В оплате', variant: 'warning' },
+  paid: { label: 'Оплачен', variant: 'success' },
+  // legacy-статусы (старые данные)
   received: { label: 'Получен', variant: 'neutral' },
   verified: { label: 'Проверен', variant: 'info' },
   approved: { label: 'Утверждён', variant: 'success' },
-  paid: { label: 'Оплачен', variant: 'success' },
   overdue: { label: 'Просрочен', variant: 'error' },
   cancelled: { label: 'Отменён', variant: 'error' },
 };
 
 /** Цветовая маркировка карточки по статусу счёта. */
 const STATUS_BORDER: Record<InvoiceStatus, string> = {
+  draft: 'var(--text-tertiary)',
+  on_approval: '#0EA5E9',
+  to_pay: 'var(--warning)',
+  paid: 'var(--success)',
+  // legacy
   received: 'var(--text-tertiary)',
   verified: 'var(--brand-iris)',
   approved: 'var(--warning)',
-  paid: 'var(--success)',
   overdue: 'var(--error)',
   cancelled: '#9CA3AF',
 };
@@ -37,8 +46,12 @@ function formatDate(iso?: string): string {
   return isNaN(d.getTime()) ? iso : d.toLocaleDateString('ru-RU');
 }
 
-/** Маршрут движения счёта: какой статус следующий и как называется действие. */
+/** Маршрут движения счёта: Черновик → На согласовании → В оплате → Оплачен. */
 const NEXT_ACTION: Partial<Record<InvoiceStatus, { next: InvoiceStatus; label: string }>> = {
+  draft: { next: 'on_approval', label: 'На согласование' },
+  on_approval: { next: 'to_pay', label: 'Согласован' },
+  to_pay: { next: 'paid', label: 'Оплатить' },
+  // legacy-маршрут для старых данных
   received: { next: 'verified', label: 'Проверить' },
   verified: { next: 'approved', label: 'Утвердить' },
   approved: { next: 'paid', label: 'Оплатить' },
@@ -63,12 +76,17 @@ export default function InvoicesPage() {
   const fetchPurchaseRequests = useSRMStore(s => s.fetchPurchaseRequests);
   // Write-guard (RBAC этап 3): счета ведёт МТО
   const canWrite = useCan('srm.invoices.write');
-  // Финансовые суммы видят только роли с finance.read (остальным бэкенд шлёт null)
-  const canSeeFinance = useCan('finance.read');
   const [isCreateOpen, setCreateOpen] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('issue_desc');
   const [searchParams, setSearchParams] = useSearchParams();
   const [prefillRequestId, setPrefillRequestId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [itemDrafts, setItemDrafts] = useState<InvoiceItemDraft[]>([emptyItem()]);
+
+  // Сброс позиций при открытии формы нового счёта
+  useEffect(() => {
+    if (isCreateOpen) setItemDrafts([emptyItem()]);
+  }, [isCreateOpen]);
 
   useEffect(() => {
     fetchInvoices();
@@ -106,7 +124,7 @@ export default function InvoicesPage() {
       defaultValue: prefillRequestId ?? undefined,
       options: purchaseRequests.map(r => ({ value: String(r.id), label: `${r.number || `#${r.id}`} — ${r.title}` })),
     },
-    { key: 'amount', label: 'Сумма', type: 'number', required: true, placeholder: '0' },
+    { key: 'amount', label: 'Сумма', type: 'number', placeholder: '0 — заполнится из позиций' },
     {
       key: 'currency', label: 'Валюта', type: 'select', required: true, defaultValue: 'RUB',
       options: [
@@ -152,32 +170,46 @@ export default function InvoicesPage() {
   };
 
   const handleCreate = async (values: Record<string, string>) => {
+    const items = itemDrafts
+      .map((d, i) => ({
+        position: i + 1,
+        name: d.name.trim(),
+        article: d.article.trim() || null,
+        quantity: parseFloat(d.quantity) || 1,
+        unit: d.unit.trim() || 'шт',
+        price: d.price.trim() ? parseFloat(d.price) : null,
+      }))
+      .filter((it) => it.name);
+    const itemsTotal = items.reduce((s, it) => s + (it.price ?? 0) * it.quantity, 0);
     const payload = {
       number: values.number.trim(),
       supplier_name: values.supplier_name ?? '',
       contract_id: Number(values.contract_id),
-      status: 'received',
-      amount: parseFloat(values.amount) || 0,
+      status: 'draft',
+      amount: parseFloat(values.amount) || itemsTotal || 0,
       currency: values.currency || 'RUB',
+      items,
       ...(values.order_id ? { order_id: Number(values.order_id) } : {}),
       ...(values.issue_date ? { issue_date: values.issue_date } : {}),
       ...(values.due_date ? { due_date: values.due_date } : {}),
     } as InvoiceCreatePayload;
     await createInvoice(payload);
     await fetchInvoices();
-    toast.success('Счёт создан');
+    toast.success('Счёт создан (черновик)');
   };
 
-  // Use useMemo to avoid recalculating on every render and prevent infinite loops
+  // Счётчики по статусам маршрута (legacy-статусы попадают в ближайшие этапы)
   const stats = useMemo(() => {
-    const totalInvoices = invoices.length;
-    const totalPayable = invoices
-      .filter(i => ['received', 'verified', 'approved', 'overdue'].includes(i.status))
-      .reduce((sum, i) => sum + (i.amount ?? 0), 0);
-    const overdueInvoices = invoices.filter(i => i.status === 'overdue').length;
-    const approvedCount = invoices.filter(i => i.status === 'approved').length;
-    const overdue = invoices.filter(i => i.status === 'overdue');
-    return { totalInvoices, totalPayable, overdueInvoices, approvedCount, overdue };
+    const count = (...statuses: InvoiceStatus[]) =>
+      invoices.filter((i) => statuses.includes(i.status)).length;
+    const overdue = invoices.filter((i) => i.status === 'overdue');
+    return {
+      draft: count('draft'),
+      onApproval: count('on_approval', 'received', 'verified'),
+      toPay: count('to_pay', 'approved'),
+      paid: count('paid'),
+      overdue,
+    };
   }, [invoices]);
 
   // Сортировка списка счетов по датам
@@ -216,43 +248,39 @@ export default function InvoicesPage() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card padding="sm" className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'var(--bg-surface-2)' }}>
-            <FileText size={18} style={{ color: 'var(--brand-iris)' }} />
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, #6B7280 12%, var(--bg-surface))' }}>
+            <PencilLine size={18} style={{ color: '#6B7280' }} />
           </div>
           <div>
-            <div className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>{stats.totalInvoices}</div>
-            <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Всего счетов</div>
+            <div className="text-lg font-bold" style={{ color: '#6B7280' }}>{stats.draft}</div>
+            <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Черновик</div>
           </div>
         </Card>
         <Card padding="sm" className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--success) 10%, var(--bg-surface))' }}>
-            <TrendingUp size={18} style={{ color: 'var(--success)' }} />
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, #0EA5E9 12%, var(--bg-surface))' }}>
+            <FileText size={18} style={{ color: '#0EA5E9' }} />
           </div>
           <div>
-            <div className="text-lg font-bold" style={{ color: 'var(--success)' }}>
-              {canSeeFinance ? `${(stats.totalPayable / 1000000).toFixed(1)}M` : '—'}
-            </div>
-            <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>К оплате</div>
+            <div className="text-lg font-bold" style={{ color: '#0EA5E9' }}>{stats.onApproval}</div>
+            <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>На согласовании</div>
           </div>
         </Card>
         <Card padding="sm" className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--error) 10%, var(--bg-surface))' }}>
-            <AlertCircle size={18} style={{ color: 'var(--error)' }} />
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--warning) 12%, var(--bg-surface))' }}>
+            <Wallet size={18} style={{ color: 'var(--warning)' }} />
           </div>
           <div>
-            <div className="text-lg font-bold" style={{ color: 'var(--error)' }}>{stats.overdueInvoices}</div>
-            <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Просрочено</div>
+            <div className="text-lg font-bold" style={{ color: 'var(--warning)' }}>{stats.toPay}</div>
+            <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>В оплате</div>
           </div>
         </Card>
         <Card padding="sm" className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--warning) 10%, var(--bg-surface))' }}>
-            <Calendar size={18} style={{ color: 'var(--warning)' }} />
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'color-mix(in srgb, var(--success) 12%, var(--bg-surface))' }}>
+            <Banknote size={18} style={{ color: 'var(--success)' }} />
           </div>
           <div>
-            <div className="text-lg font-bold" style={{ color: 'var(--warning)' }}>
-              {stats.approvedCount}
-            </div>
-            <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>На оплату</div>
+            <div className="text-lg font-bold" style={{ color: 'var(--success)' }}>{stats.paid}</div>
+            <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>Оплачен</div>
           </div>
         </Card>
       </div>
@@ -321,6 +349,7 @@ export default function InvoicesPage() {
             key={invoice.id}
             padding="md"
             className="hover:opacity-90 transition-opacity cursor-pointer"
+            onClick={() => setExpandedId(expandedId === invoice.id ? null : invoice.id)}
             style={{
               borderLeftWidth: '4px',
               borderLeftColor: STATUS_BORDER[invoice.status],
@@ -328,6 +357,9 @@ export default function InvoicesPage() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
+                {expandedId === invoice.id
+                  ? <ChevronDown size={16} style={{ color: 'var(--text-tertiary)' }} />
+                  : <ChevronRight size={16} style={{ color: 'var(--text-tertiary)' }} />}
                 <FileText size={16} style={{ color: STATUS_BORDER[invoice.status] }} />
                 <div>
                   <div className="flex items-center gap-2">
@@ -337,7 +369,7 @@ export default function InvoicesPage() {
                     </Badge>
                     {NEXT_ACTION[invoice.status] && canWrite && (
                       <button
-                        onClick={() => handleAdvance(invoice)}
+                        onClick={(e) => { e.stopPropagation(); handleAdvance(invoice); }}
                         className="flex items-center gap-1 text-xs px-2 py-1 rounded-md transition-opacity hover:opacity-80 cursor-pointer"
                         style={{ color: 'var(--brand-iris)', backgroundColor: 'var(--bg-surface-2)' }}
                       >
@@ -359,6 +391,49 @@ export default function InvoicesPage() {
                 )}
               </div>
             </div>
+            {expandedId === invoice.id && (
+              <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border-default)' }}>
+                <div className="text-xs font-medium mb-2" style={{ color: 'var(--text-tertiary)' }}>
+                  Позиции заказа ({invoice.items?.length ?? 0})
+                </div>
+                {invoice.items && invoice.items.length > 0 ? (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left" style={{ color: 'var(--text-tertiary)' }}>
+                        <th className="py-1 pr-3 font-medium w-8">№</th>
+                        <th className="py-1 pr-3 font-medium">Наименование</th>
+                        <th className="py-1 pr-3 font-medium">Артикул</th>
+                        <th className="py-1 pr-3 font-medium text-right">Кол-во</th>
+                        <th className="py-1 pr-3 font-medium">Ед.</th>
+                        <th className="py-1 pr-3 font-medium text-right">Цена</th>
+                        <th className="py-1 font-medium text-right">Сумма</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invoice.items.map((item, idx) => (
+                        <tr key={item.id ?? idx} style={{ borderTop: '1px solid var(--border-default)' }}>
+                          <td className="py-1.5 pr-3" style={{ color: 'var(--text-tertiary)' }}>{idx + 1}</td>
+                          <td className="py-1.5 pr-3" style={{ color: 'var(--text-primary)' }}>{item.name}</td>
+                          <td className="py-1.5 pr-3" style={{ color: 'var(--text-secondary)' }}>{item.article ?? '—'}</td>
+                          <td className="py-1.5 pr-3 text-right" style={{ color: 'var(--text-primary)' }}>{item.quantity}</td>
+                          <td className="py-1.5 pr-3" style={{ color: 'var(--text-secondary)' }}>{item.unit}</td>
+                          <td className="py-1.5 pr-3 text-right" style={{ color: 'var(--text-primary)' }}>
+                            {item.price != null ? item.price.toLocaleString('ru-RU') : '—'}
+                          </td>
+                          <td className="py-1.5 text-right" style={{ color: 'var(--text-primary)' }}>
+                            {item.price != null ? (item.price * item.quantity).toLocaleString('ru-RU') : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                    Позиции не указаны — счёт заведён без детализации заказа.
+                  </p>
+                )}
+              </div>
+            )}
           </Card>
         ))}
       </div>
@@ -372,6 +447,9 @@ export default function InvoicesPage() {
         fields={invoiceFields}
         onFieldChange={handleFieldChange}
         onSubmit={handleCreate}
+        extraContent={
+          <InvoiceItemsEditor items={itemDrafts} onChange={setItemDrafts} />
+        }
       />
     </div>
   );

@@ -112,6 +112,7 @@ from app.modules.srm.models import (  # noqa
     Contract,
     PurchaseOrder,
     Invoice,
+    InvoiceItem,
     IssueRequest,
     IssueItem,
     WarehouseItem,

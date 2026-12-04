@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { FileText, Package, Warehouse, Undo2 } from 'lucide-react';
 
 import { PageHeader } from '@/shared/components/PageHeader';
+import { PageTabs } from '@/shared/components/PageTabs';
 import { useCan } from '@/shared/hooks/useCan';
 import InvoicesPage from '@/pages/srm/Invoices';
 import IssueRequestsPanel from '@/features/srm/components/IssueRequestsPanel';
@@ -56,25 +57,17 @@ export default function MtoPage() {
         subtitle="Счета поставщиков, приёмка и выдача оборудования"
       />
 
-      <div
-        className="flex items-center gap-1 mb-4 border-b overflow-x-auto"
-        style={{ borderColor: 'var(--border-color)' }}
-      >
-        {tabs.map(({ key, label, icon: Icon }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => switchTab(key)}
-            className="flex items-center gap-2 px-3 py-2 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors"
-            style={{
-              borderColor: tab === key ? 'var(--brand-iris)' : 'transparent',
-              color: tab === key ? 'var(--brand-iris)' : 'var(--text-secondary)',
-            }}
-          >
-            <Icon size={15} /> {label}
-          </button>
-        ))}
-      </div>
+      <PageTabs
+        className="mb-4"
+        tabs={tabs.map(({ key, label, icon: Icon }) => ({
+          key,
+          label,
+          icon: <Icon size={15} />,
+        }))}
+        active={tab}
+        onChange={(next) => switchTab(next as MtoTab)}
+        color="#0EA5E9"
+      />
 
       {tab === 'invoices' && <InvoicesPage />}
       {tab === 'issues' && <IssueRequestsPanel />}
