@@ -796,6 +796,13 @@ async def transition_issue_request(
     now = datetime.utcnow()
     if payload.status == "issued":
         issue.issued_at = now
+        # Кладовщик может прямо при выдаче назначить другого получателя
+        if payload.assignee_id is not None:
+            assignee = await db.get(User, payload.assignee_id)
+            if not assignee:
+                raise HTTPException(status_code=404, detail="Исполнитель не найден")
+            issue.assignee_id = assignee.id
+            issue.assignee_name = assignee.full_name or assignee.username or "—"
     elif payload.status == "shipped":
         issue.shipped_at = now
     elif payload.status == "written_off":

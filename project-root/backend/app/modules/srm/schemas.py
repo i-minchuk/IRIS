@@ -406,3 +406,6 @@ class IssueRequestResponse(IssueRequestBase):
 
 class IssueRequestTransition(BaseModel):
     status: IssueRequestStatus
+    # Кладовщик при выдаче может сменить получателя (монтажника)
+    # без запроса новой заявки от ПТО
+    assignee_id: Optional[int] = None

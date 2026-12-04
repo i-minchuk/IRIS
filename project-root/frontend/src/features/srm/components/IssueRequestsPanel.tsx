@@ -62,6 +62,9 @@ export default function IssueRequestsPanel() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<IssueRequest | null>(null);
+  // Окно выдачи: кладовщик отмечает выдачу и при необходимости меняет получателя
+  const [issuing, setIssuing] = useState<IssueRequest | null>(null);
+  const [issueAssigneeId, setIssueAssigneeId] = useState<string>('');
   const [projectName, setProjectName] = useState('');
   const [assigneeId, setAssigneeId] = useState<string>('');
   const [comment, setComment] = useState('');
@@ -146,9 +149,13 @@ export default function IssueRequestsPanel() {
     }
   };
 
-  const doTransition = async (req: IssueRequest, target: IssueRequestStatus) => {
+  const doTransition = async (
+    req: IssueRequest,
+    target: IssueRequestStatus,
+    assigneeId?: number | null,
+  ) => {
     try {
-      const updated = await transitionIssueRequest(req.id, target);
+      const updated = await transitionIssueRequest(req.id, target, assigneeId);
       toast.success(`Заявка ${req.number}: статус «${STATUS_CONFIG[target].label}»`);
       setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
     } catch (e) {
@@ -156,6 +163,21 @@ export default function IssueRequestsPanel() {
         (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
       toast.error(typeof msg === 'string' ? msg : 'Не удалось сменить статус');
     }
+  };
+
+  const openIssuance = (req: IssueRequest) => {
+    setIssuing(req);
+    setIssueAssigneeId(req.assignee_id ? String(req.assignee_id) : '');
+  };
+
+  const confirmIssuance = async () => {
+    if (!issuing) return;
+    await doTransition(
+      issuing,
+      'issued',
+      issueAssigneeId ? Number(issueAssigneeId) : null,
+    );
+    setIssuing(null);
   };
 
   const toggleExpand = (id: number) => {
@@ -260,7 +282,11 @@ export default function IssueRequestsPanel() {
                     {action && (
                       <button
                         type="button"
-                        onClick={() => doTransition(req, action.target)}
+                        onClick={() =>
+                          action.target === 'issued'
+                            ? openIssuance(req)
+                            : doTransition(req, action.target)
+                        }
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
                         style={{ backgroundColor: 'var(--brand-iris)', color: '#fff' }}
                       >
@@ -474,6 +500,101 @@ export default function IssueRequestsPanel() {
                 style={{ backgroundColor: 'var(--brand-iris)', color: '#fff', opacity: saving ? 0.6 : 1 }}
               >
                 {saving ? 'Сохранение…' : editing ? 'Сохранить' : 'Создать заявку'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {issuing && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+          onClick={() => setIssuing(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border shadow-xl"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="flex items-center justify-between px-4 py-3 border-b"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
+              <h3 className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                Выдача оборудования: {issuing.number}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIssuing(null)}
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="px-4 py-4 space-y-3">
+              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                Отметьте выдачу и при необходимости укажите получателя. Получателя можно
+                изменить без новой заявки от ПТО — монтажник увидит заявку у себя
+                в разделе «Мне выдано».
+              </p>
+              <div>
+                <label className="mb-1 block text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                  Получатель (монтажник)
+                </label>
+                <select
+                  value={issueAssigneeId}
+                  onChange={(e) => setIssueAssigneeId(e.target.value)}
+                  className="w-full text-sm px-3 py-2 rounded-md border"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-color)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <option value="">— не назначен —</option>
+                  {installers.map((u) => (
+                    <option key={u.user_id} value={u.user_id}>
+                      {u.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {issuing.items.length > 0 && (
+                <div
+                  className="rounded-lg border px-3 py-2 text-xs space-y-1"
+                  style={{ borderColor: 'var(--border-color)' }}
+                >
+                  {issuing.items.map((it) => (
+                    <div key={it.id} className="flex justify-between gap-2">
+                      <span style={{ color: 'var(--text-primary)' }}>{it.name}</span>
+                      <span style={{ color: 'var(--text-secondary)' }}>
+                        {Number(it.quantity).toLocaleString('ru-RU')} {it.unit}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div
+              className="flex items-center justify-end gap-2 px-4 py-3 border-t"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
+              <button
+                type="button"
+                onClick={() => setIssuing(null)}
+                className="px-3 py-2 rounded-lg text-sm border transition-colors"
+                style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={confirmIssuance}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                style={{ backgroundColor: 'var(--brand-iris)', color: '#fff' }}
+              >
+                <CheckCircle2 size={15} /> Выдано монтажникам
               </button>
             </div>
           </div>

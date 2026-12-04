@@ -262,7 +262,10 @@ export async function updateIssueRequest(id: number, payload: IssueRequestUpdate
   return data;
 }
 
-export async function transitionIssueRequest(id: number, status: IssueRequestStatus): Promise<IssueRequest> {
-  const { data } = await apiClient.post<IssueRequest>(`/srm/issue-requests/${id}/transition`, { status });
+export async function transitionIssueRequest(id: number, status: IssueRequestStatus, assigneeId?: number | null): Promise<IssueRequest> {
+  const { data } = await apiClient.post<IssueRequest>(`/srm/issue-requests/${id}/transition`, {
+    status,
+    ...(assigneeId != null ? { assignee_id: assigneeId } : {}),
+  });
   return data;
 }
