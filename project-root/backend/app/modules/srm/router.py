@@ -11,6 +11,7 @@ from fastapi import (
     Depends,
     File,
     HTTPException,
+    Query,
     Response,
     UploadFile,
     status,
@@ -38,7 +39,9 @@ from app.modules.srm.models import (
     IssueRequest,
     PurchaseOrder,
     PurchaseRequest,
+    StockMove,
     Supplier,
+    WarehouseItem,
 )
 from app.modules.srm.schemas import (
     ContractCreate,
@@ -60,9 +63,16 @@ from app.modules.srm.schemas import (
     PurchaseRequestCreate,
     PurchaseRequestResponse,
     PurchaseRequestUpdate,
+    StockAdjust,
+    StockAvailability,
+    StockMoveResponse,
+    StockReceipt,
     SupplierCreate,
     SupplierResponse,
     SupplierUpdate,
+    WarehouseItemCreate,
+    WarehouseItemResponse,
+    WarehouseItemUpdate,
 )
 
 router = APIRouter(tags=["srm"])
@@ -796,6 +806,49 @@ async def transition_issue_request(
     now = datetime.utcnow()
     if payload.status == "issued":
         issue.issued_at = now
+        # Автоматическое списание со склада: блокируем, если остатков не хватает
+        actor = current_user.full_name or current_user.username or "—"
+        shortages: list[str] = []
+        for it in issue.items:
+            need = float(it.quantity)
+            result = await db.execute(
+                select(WarehouseItem)
+                .where(WarehouseItem.name == it.name)
+                .with_for_update()
+            )
+            wh_items = list(result.scalars().all())
+            if not wh_items:
+                shortages.append(f"«{it.name}» — позиция не заведена на складе")
+                continue
+            total = sum(float(w.quantity) for w in wh_items)
+            if total < need:
+                shortages.append(
+                    f"«{it.name}»: нужно {need:g}, на складе {total:g} {wh_items[0].unit}"
+                )
+                continue
+            remaining = need
+            for w in wh_items:
+                if remaining <= 0:
+                    break
+                take = min(float(w.quantity), remaining)
+                w.quantity = float(w.quantity) - take
+                db.add(
+                    StockMove(
+                        item_id=w.id,
+                        change=-take,
+                        balance_after=float(w.quantity),
+                        reason="issue",
+                        request_id=issue.id,
+                        request_number=issue.number,
+                        created_by=actor,
+                    )
+                )
+                remaining -= take
+        if shortages:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Недостаточно остатков на складе: " + "; ".join(shortages),
+            )
         # Кладовщик может прямо при выдаче назначить другого получателя
         if payload.assignee_id is not None:
             assignee = await db.get(User, payload.assignee_id)
@@ -816,3 +869,186 @@ async def transition_issue_request(
         kind="storekeeper" if required_perm == "srm.receipt.write" else "pto",
     )
     return issue
+
+
+# ---------- Warehouse (остатки склада) ----------
+
+
+def _can_read_stock(user: User) -> bool:
+    """Остатки видят кладовщик и ПТО (при подаче заявок)."""
+    return has_permission(user, "srm.receipt.write") or has_permission(
+        user, "srm.issues.pto"
+    )
+
+
+def _actor_name(user: User) -> str:
+    return user.full_name or user.username or "—"
+
+
+@router.get("/warehouse/items", response_model=list[WarehouseItemResponse])
+async def list_warehouse_items(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    if not _can_read_stock(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостаточно прав доступа для этого раздела",
+        )
+    result = await db.execute(select(WarehouseItem).order_by(WarehouseItem.name))
+    return list(result.scalars().all())
+
+
+@router.post(
+    "/warehouse/items",
+    response_model=WarehouseItemResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_warehouse_item(
+    payload: WarehouseItemCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.receipt.write")),
+):
+    result = await db.execute(
+        select(WarehouseItem).where(
+            WarehouseItem.name == payload.name, WarehouseItem.unit == payload.unit
+        )
+    )
+    if result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Позиция «{payload.name} ({payload.unit})» уже заведена на складе",
+        )
+    item = WarehouseItem(
+        name=payload.name, unit=payload.unit, quantity=payload.quantity
+    )
+    db.add(item)
+    await db.flush()
+    if payload.quantity > 0:
+        db.add(
+            StockMove(
+                item_id=item.id,
+                change=payload.quantity,
+                balance_after=payload.quantity,
+                reason="create",
+                comment="Начальный остаток",
+                created_by=_actor_name(current_user),
+            )
+        )
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.patch("/warehouse/items/{item_id}", response_model=WarehouseItemResponse)
+async def update_warehouse_item(
+    item_id: int,
+    payload: WarehouseItemUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.receipt.write")),
+):
+    item = await _get_or_404(db, WarehouseItem, item_id, "Позиция не найдена")
+    if payload.name is not None:
+        item.name = payload.name
+    if payload.unit is not None:
+        item.unit = payload.unit
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.post("/warehouse/items/{item_id}/receipt", response_model=WarehouseItemResponse)
+async def warehouse_receipt(
+    item_id: int,
+    payload: StockReceipt,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.receipt.write")),
+):
+    item = await _get_or_404(db, WarehouseItem, item_id, "Позиция не найдена")
+    item.quantity = float(item.quantity) + payload.quantity
+    db.add(
+        StockMove(
+            item_id=item.id,
+            change=payload.quantity,
+            balance_after=float(item.quantity),
+            reason="receipt",
+            comment=payload.comment,
+            created_by=_actor_name(current_user),
+        )
+    )
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.post("/warehouse/items/{item_id}/adjust", response_model=WarehouseItemResponse)
+async def warehouse_adjust(
+    item_id: int,
+    payload: StockAdjust,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.receipt.write")),
+):
+    """Корректировка остатка до фактического значения (инвентаризация)."""
+    item = await _get_or_404(db, WarehouseItem, item_id, "Позиция не найдена")
+    old = float(item.quantity)
+    item.quantity = payload.quantity
+    db.add(
+        StockMove(
+            item_id=item.id,
+            change=payload.quantity - old,
+            balance_after=payload.quantity,
+            reason="adjust",
+            comment=payload.comment,
+            created_by=_actor_name(current_user),
+        )
+    )
+    await db.commit()
+    await db.refresh(item)
+    return item
+
+
+@router.get("/warehouse/moves", response_model=list[StockMoveResponse])
+async def list_stock_moves(
+    item_id: Optional[int] = None,
+    limit: int = Query(100, le=500),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    if not _can_read_stock(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостаточно прав доступа для этого раздела",
+        )
+    query = select(StockMove).order_by(StockMove.created_at.desc()).limit(limit)
+    if item_id is not None:
+        query = query.where(StockMove.item_id == item_id)
+    result = await db.execute(query)
+    return list(result.scalars().all())
+
+
+@router.get("/warehouse/availability", response_model=list[StockAvailability])
+async def stock_availability(
+    names: list[str] = Query(default=[]),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Остатки по наименованиям позиций (для окна выдачи и формы заявки)."""
+    if not _can_read_stock(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостаточно прав доступа для этого раздела",
+        )
+    result: list[StockAvailability] = []
+    for name in names:
+        rows = (
+            await db.execute(select(WarehouseItem).where(WarehouseItem.name == name))
+        ).scalars().all()
+        result.append(
+            StockAvailability(
+                name=name,
+                unit=rows[0].unit if rows else None,
+                quantity=sum(float(r.quantity) for r in rows),
+                matches=len(rows),
+            )
+        )
+    return result

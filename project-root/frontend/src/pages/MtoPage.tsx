@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileText, Package } from 'lucide-react';
+import { FileText, Package, Warehouse } from 'lucide-react';
 
 import { PageHeader } from '@/shared/components/PageHeader';
+import { useCan } from '@/shared/hooks/useCan';
 import InvoicesPage from '@/pages/srm/Invoices';
 import IssueRequestsPanel from '@/features/srm/components/IssueRequestsPanel';
+import WarehousePanel from '@/features/srm/components/WarehousePanel';
 
-type MtoTab = 'invoices' | 'issues';
+type MtoTab = 'invoices' | 'issues' | 'warehouse';
 
 /**
  * Вкладка «МТО» для кладовщика: счета поставщиков и выдача оборудования
@@ -15,12 +17,15 @@ type MtoTab = 'invoices' | 'issues';
  */
 export default function MtoPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const canStore = useCan('srm.receipt.write');
   const [tab, setTab] = useState<MtoTab>('invoices');
 
   useEffect(() => {
     const t = searchParams.get('tab');
-    if (t === 'issues' || t === 'invoices') setTab(t as MtoTab);
-  }, [searchParams]);
+    if (t === 'issues' || t === 'invoices' || (t === 'warehouse' && canStore)) {
+      setTab(t as MtoTab);
+    }
+  }, [searchParams, canStore]);
 
   const switchTab = (next: MtoTab) => {
     setTab(next);
@@ -30,6 +35,9 @@ export default function MtoPage() {
   const tabs: { key: MtoTab; label: string; icon: typeof FileText }[] = [
     { key: 'invoices', label: 'Счета', icon: FileText },
     { key: 'issues', label: 'Выдача оборудования', icon: Package },
+    ...(canStore
+      ? [{ key: 'warehouse' as MtoTab, label: 'Склад', icon: Warehouse }]
+      : []),
   ];
 
   return (
@@ -59,7 +67,9 @@ export default function MtoPage() {
         ))}
       </div>
 
-      {tab === 'invoices' ? <InvoicesPage /> : <IssueRequestsPanel />}
+      {tab === 'invoices' && <InvoicesPage />}
+      {tab === 'issues' && <IssueRequestsPanel />}
+      {tab === 'warehouse' && <WarehousePanel />}
     </div>
   );
 }

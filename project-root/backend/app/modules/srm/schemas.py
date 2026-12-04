@@ -409,3 +409,62 @@ class IssueRequestTransition(BaseModel):
     # Кладовщик при выдаче может сменить получателя (монтажника)
     # без запроса новой заявки от ПТО
     assignee_id: Optional[int] = None
+
+
+# ---------- Warehouse (склад) ----------
+
+STOCK_MOVE_REASON = Literal["create", "receipt", "issue", "adjust"]
+
+
+class WarehouseItemCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=500)
+    unit: str = Field("шт.", min_length=1, max_length=20)
+    quantity: float = Field(0, ge=0)
+
+
+class WarehouseItemUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=500)
+    unit: Optional[str] = Field(None, min_length=1, max_length=20)
+
+
+class WarehouseItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    unit: str
+    quantity: float
+
+
+class StockReceipt(BaseModel):
+    quantity: float = Field(..., gt=0)
+    comment: Optional[str] = None
+
+
+class StockAdjust(BaseModel):
+    quantity: float = Field(..., ge=0)
+    comment: Optional[str] = None
+
+
+class StockMoveResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    item_id: int
+    change: float
+    balance_after: float
+    reason: STOCK_MOVE_REASON
+    request_id: Optional[int] = None
+    request_number: Optional[str] = None
+    comment: Optional[str] = None
+    created_by: str
+    created_at: datetime
+
+
+class StockAvailability(BaseModel):
+    """Остаток склада для позиции заявки (по наименованию)."""
+
+    name: str
+    unit: Optional[str] = None
+    quantity: float
+    matches: int  # сколько складских позиций совпало по наименованию

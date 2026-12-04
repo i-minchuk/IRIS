@@ -15,7 +15,9 @@ import {
   createIssueRequest,
   updateIssueRequest,
   transitionIssueRequest,
+  getStockAvailability,
 } from '@/features/srm/api/srmApi';
+import type { StockAvailability } from '@/types/srm';
 
 /** Статусы заявки: подписи, цвета и следующее действие кладовщика. */
 const STATUS_CONFIG: Record<
@@ -65,6 +67,7 @@ export default function IssueRequestsPanel() {
   // Окно выдачи: кладовщик отмечает выдачу и при необходимости меняет получателя
   const [issuing, setIssuing] = useState<IssueRequest | null>(null);
   const [issueAssigneeId, setIssueAssigneeId] = useState<string>('');
+  const [availability, setAvailability] = useState<Record<string, StockAvailability>>({});
   const [projectName, setProjectName] = useState('');
   const [assigneeId, setAssigneeId] = useState<string>('');
   const [comment, setComment] = useState('');
@@ -168,6 +171,12 @@ export default function IssueRequestsPanel() {
   const openIssuance = (req: IssueRequest) => {
     setIssuing(req);
     setIssueAssigneeId(req.assignee_id ? String(req.assignee_id) : '');
+    setAvailability({});
+    getStockAvailability(req.items.map((it) => it.name))
+      .then((rows) =>
+        setAvailability(Object.fromEntries(rows.map((r) => [r.name, r]))),
+      )
+      .catch(() => setAvailability({}));
   };
 
   const confirmIssuance = async () => {
@@ -179,6 +188,14 @@ export default function IssueRequestsPanel() {
     );
     setIssuing(null);
   };
+
+  // Позиции, по которым не хватает остатков (выдача будет заблокирована)
+  const insufficientItems = issuing
+    ? issuing.items.filter((it) => {
+        const a = availability[it.name];
+        return !a || a.matches === 0 || a.quantity < Number(it.quantity);
+      })
+    : [];
 
   const toggleExpand = (id: number) => {
     setExpanded((prev) => {
@@ -565,14 +582,33 @@ export default function IssueRequestsPanel() {
                   className="rounded-lg border px-3 py-2 text-xs space-y-1"
                   style={{ borderColor: 'var(--border-color)' }}
                 >
-                  {issuing.items.map((it) => (
-                    <div key={it.id} className="flex justify-between gap-2">
-                      <span style={{ color: 'var(--text-primary)' }}>{it.name}</span>
-                      <span style={{ color: 'var(--text-secondary)' }}>
-                        {Number(it.quantity).toLocaleString('ru-RU')} {it.unit}
-                      </span>
-                    </div>
-                  ))}
+                  {issuing.items.map((it) => {
+                    const a = availability[it.name];
+                    const lack = !a || a.matches === 0 || a.quantity < Number(it.quantity);
+                    return (
+                      <div key={it.id} className="flex justify-between gap-2">
+                        <span style={{ color: 'var(--text-primary)' }}>{it.name}</span>
+                        <span
+                          style={{
+                            color: lack ? 'var(--error)' : 'var(--text-secondary)',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          нужно {Number(it.quantity).toLocaleString('ru-RU')} {it.unit}
+                          {' · '}
+                          {a && a.matches > 0
+                            ? `на складе ${a.quantity.toLocaleString('ru-RU')} ${a.unit ?? ''}`
+                            : 'на складе нет'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {insufficientItems.length > 0 && (
+                    <p className="pt-1" style={{ color: 'var(--error)' }}>
+                      Не хватает: {insufficientItems.map((it) => it.name).join(', ')}.
+                      Выдача невозможна — заведите позиции на складе или сделайте приход.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -591,8 +627,14 @@ export default function IssueRequestsPanel() {
               <button
                 type="button"
                 onClick={confirmIssuance}
+                disabled={insufficientItems.length > 0}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors"
-                style={{ backgroundColor: 'var(--brand-iris)', color: '#fff' }}
+                style={{
+                  backgroundColor: 'var(--brand-iris)',
+                  color: '#fff',
+                  opacity: insufficientItems.length > 0 ? 0.5 : 1,
+                }}
+                title={insufficientItems.length > 0 ? 'Недостаточно остатков на складе' : undefined}
               >
                 <CheckCircle2 size={15} /> Выдано монтажникам
               </button>

@@ -11,6 +11,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -296,3 +297,49 @@ class IssueItem(Base):
     unit: Mapped[str] = mapped_column(String(20), default="шт.")
 
     __table_args__ = (Index("ix_srm_issue_items_request_id", "request_id"),)
+
+
+class WarehouseItem(Base):
+    """Остаток оборудования/материалов на складе (одна складская позиция)."""
+
+    __tablename__ = "srm_warehouse_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(500))
+    unit: Mapped[str] = mapped_column(String(20), default="шт.")
+    quantity: Mapped[float] = mapped_column(Numeric(15, 3), default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    __table_args__ = (UniqueConstraint("name", "unit", name="uq_warehouse_item"),)
+
+
+class StockMove(Base):
+    """Движение по складу: приход, списание на выдачу, корректировка."""
+
+    __tablename__ = "srm_stock_moves"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int] = mapped_column(
+        ForeignKey("srm_warehouse_items.id", ondelete="CASCADE")
+    )
+    change: Mapped[float] = mapped_column(Numeric(15, 3))  # +приход / -списание
+    balance_after: Mapped[float] = mapped_column(Numeric(15, 3))
+    reason: Mapped[str] = mapped_column(
+        String(50)
+    )  # create, receipt, issue, adjust
+    request_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("srm_issue_requests.id", ondelete="SET NULL"), nullable=True
+    )
+    request_number: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
+
+    __table_args__ = (Index("ix_srm_stock_moves_item_id", "item_id"),)

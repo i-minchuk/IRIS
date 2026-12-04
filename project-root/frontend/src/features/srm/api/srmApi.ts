@@ -1,5 +1,5 @@
 import apiClient from '@/shared/api/client';
-import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice, IssueRequest, IssueRequestCreatePayload, IssueRequestUpdatePayload, IssueRequestStatus } from '@/types/srm';
+import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice, IssueRequest, IssueRequestCreatePayload, IssueRequestUpdatePayload, IssueRequestStatus, WarehouseItem, WarehouseItemCreatePayload, WarehouseItemUpdatePayload, StockMove, StockAvailability } from '@/types/srm';
 
 /** Ответы backend /srm/* совпадают с типами из @/types/srm,
  * но date-поля могут прийти null — нормализуем в ''. */
@@ -266,6 +266,50 @@ export async function transitionIssueRequest(id: number, status: IssueRequestSta
   const { data } = await apiClient.post<IssueRequest>(`/srm/issue-requests/${id}/transition`, {
     status,
     ...(assigneeId != null ? { assignee_id: assigneeId } : {}),
+  });
+  return data;
+}
+
+// ---------- Warehouse (склад) ----------
+
+export async function getWarehouseItems(): Promise<WarehouseItem[]> {
+  const { data } = await apiClient.get<WarehouseItem[]>('/srm/warehouse/items');
+  return data;
+}
+
+export async function createWarehouseItem(payload: WarehouseItemCreatePayload): Promise<WarehouseItem> {
+  const { data } = await apiClient.post<WarehouseItem>('/srm/warehouse/items', payload);
+  return data;
+}
+
+export async function updateWarehouseItem(id: number, payload: WarehouseItemUpdatePayload): Promise<WarehouseItem> {
+  const { data } = await apiClient.patch<WarehouseItem>(`/srm/warehouse/items/${id}`, payload);
+  return data;
+}
+
+export async function warehouseReceipt(id: number, payload: { quantity: number; comment?: string }): Promise<WarehouseItem> {
+  const { data } = await apiClient.post<WarehouseItem>(`/srm/warehouse/items/${id}/receipt`, payload);
+  return data;
+}
+
+export async function warehouseAdjust(id: number, payload: { quantity: number; comment?: string }): Promise<WarehouseItem> {
+  const { data } = await apiClient.post<WarehouseItem>(`/srm/warehouse/items/${id}/adjust`, payload);
+  return data;
+}
+
+export async function getStockMoves(itemId?: number): Promise<StockMove[]> {
+  const { data } = await apiClient.get<StockMove[]>('/srm/warehouse/moves', {
+    params: itemId ? { item_id: itemId } : {},
+  });
+  return data;
+}
+
+export async function getStockAvailability(names: string[]): Promise<StockAvailability[]> {
+  // FastAPI ожидает повторяющийся параметр ?names=...&names=...
+  const params = new URLSearchParams();
+  names.forEach((n) => params.append('names', n));
+  const { data } = await apiClient.get<StockAvailability[]>('/srm/warehouse/availability', {
+    params,
   });
   return data;
 }

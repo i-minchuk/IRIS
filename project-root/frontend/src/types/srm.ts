@@ -142,3 +142,43 @@ export type IssueRequestCreatePayload = {
 };
 
 export type IssueRequestUpdatePayload = Partial<IssueRequestCreatePayload>;
+
+
+// ---------- Warehouse (склад) ----------
+
+export type StockMoveReason = 'create' | 'receipt' | 'issue' | 'adjust';
+
+export interface WarehouseItem {
+  id: number;
+  name: string;
+  unit: string;
+  quantity: number;
+}
+
+export interface StockMove {
+  id: number;
+  item_id: number;
+  change: number;
+  balance_after: number;
+  reason: StockMoveReason;
+  request_id?: number | null;
+  request_number?: string | null;
+  comment?: string | null;
+  created_by: string;
+  created_at: string;
+}
+
+export interface StockAvailability {
+  name: string;
+  unit?: string | null;
+  quantity: number;
+  matches: number;
+}
+
+export type WarehouseItemCreatePayload = {
+  name: string;
+  unit: string;
+  quantity: number;
+};
+
+export type WarehouseItemUpdatePayload = Partial<Pick<WarehouseItem, 'name' | 'unit'>>;
