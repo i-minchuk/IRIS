@@ -97,3 +97,48 @@ export interface Invoice {
   due_date: string;
   paid_date?: string;
 }
+
+
+// ---------- Issue requests (выдача оборудования) ----------
+
+export type IssueRequestStatus =
+  | 'submitted'
+  | 'picking'
+  | 'issued'
+  | 'shipped'
+  | 'written_off'
+  | 'cancelled';
+
+export interface IssueItem {
+  id: number;
+  request_id: number;
+  name: string;
+  quantity: number;
+  unit: string;
+}
+
+export interface IssueRequest {
+  id: number;
+  number: string;
+  project_name?: string | null;
+  assignee_id?: number | null;
+  assignee_name?: string | null;
+  status: IssueRequestStatus;
+  comment?: string | null;
+  created_by: number;
+  created_by_name: string;
+  issued_at?: string | null;
+  shipped_at?: string | null;
+  written_off_at?: string | null;
+  created_at: string;
+  items: IssueItem[];
+}
+
+export type IssueRequestCreatePayload = {
+  project_name?: string;
+  assignee_id?: number | null;
+  comment?: string;
+  items: { name: string; quantity: number; unit: string }[];
+};
+
+export type IssueRequestUpdatePayload = Partial<IssueRequestCreatePayload>;

@@ -155,6 +155,7 @@ ROLE_PERMISSIONS: dict[str, FrozenSet[str]] = {
             "dashboard.read",
             "analytics.read",
             "srm.read",
+            "srm.issues.pto",
             "projects.read",
             "documents.read",
             "documents.write",

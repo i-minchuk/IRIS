@@ -21,6 +21,7 @@ const AdminPage = lazy(() => import('@/pages/AdminPage'));
 const AchievementsPage = lazy(() => import('@/pages/Achievements'));
 const PortfolioPage = lazy(() => import('@/pages/PortfolioPage'));
 const MtoPage = lazy(() => import('@/pages/MtoPage'));
+const IssuesPage = lazy(() => import('@/pages/IssuesPage'));
 const ProfileSettingsPage = lazy(() => import('@/pages/ProfileSettingsPage'));
 const TwoFactorSettingsPage = lazy(() => import('@/pages/TwoFactorSettingsPage'));
 const ReferencePage = lazy(() => import('@/pages/ReferencePage'));
@@ -95,6 +96,7 @@ export const router = createBrowserRouter([
           { path: '/portfolio', element: <SuspenseWrapper><PermRoute perm="tenders.read"><PortfolioPage /></PermRoute></SuspenseWrapper> },
           { path: '/portfolio/*', element: <SuspenseWrapper><PermRoute perm="tenders.read"><PortfolioPage /></PermRoute></SuspenseWrapper> },
           { path: '/mto', element: <SuspenseWrapper><PermRoute perm="srm.read"><MtoPage /></PermRoute></SuspenseWrapper> },
+          { path: '/issues', element: <SuspenseWrapper><PermRoute perm="srm.issues.pto"><IssuesPage /></PermRoute></SuspenseWrapper> },
           /* ── Redirects from old standalone pages ── */
           { path: '/tenders', element: <Navigate to="/portfolio?tab=tenders" replace /> },
           { path: '/project-portfolio', element: <Navigate to="/portfolio?tab=projects" replace /> },

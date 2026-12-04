@@ -1,7 +1,9 @@
 """SRM (procurement) API router: suppliers, purchase requests, contracts, orders, invoices."""
 
+import logging
 import os
 import uuid
+from datetime import datetime
 from typing import Optional
 
 from fastapi import (
@@ -14,7 +16,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -32,6 +34,8 @@ from app.modules.srm.models import (
     Contract,
     Customer,
     Invoice,
+    IssueItem,
+    IssueRequest,
     PurchaseOrder,
     PurchaseRequest,
     Supplier,
@@ -46,6 +50,10 @@ from app.modules.srm.schemas import (
     InvoiceCreate,
     InvoiceResponse,
     InvoiceUpdate,
+    IssueRequestCreate,
+    IssueRequestResponse,
+    IssueRequestTransition,
+    IssueRequestUpdate,
     PurchaseOrderCreate,
     PurchaseOrderResponse,
     PurchaseOrderUpdate,
@@ -567,3 +575,225 @@ async def delete_invoice(
     await db.delete(invoice)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# ---------- Issue requests (выдача оборудования: ПТО -> кладовщик -> монтажники -> списание) ----------
+
+logger = logging.getLogger(__name__)
+
+# Целевой статус -> (допустимые исходные статусы, требуемое право, текст для уведомления)
+ISSUE_TRANSITIONS = {
+    "picking": ({"submitted"}, "srm.receipt.write", "взята в комплектацию"),
+    "issued": ({"picking"}, "srm.receipt.write", "выдана монтажникам"),
+    "shipped": ({"issued"}, "srm.receipt.write", "отгружена"),
+    "written_off": ({"shipped"}, "srm.receipt.write", "списана"),
+    "cancelled": ({"submitted", "picking"}, "srm.issues.pto", "отменена"),
+}
+
+
+def _can_read_issues(user: User) -> bool:
+    return has_permission(user, "srm.issues.pto") or has_permission(
+        user, "srm.receipt.write"
+    )
+
+
+async def _load_issue(db: AsyncSession, issue_id: int) -> IssueRequest:
+    item = await db.get(IssueRequest, issue_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Заявка не найдена")
+    return item
+
+
+async def _notify_issue_users(
+    db: AsyncSession,
+    issue: IssueRequest,
+    kind: str,
+) -> None:
+    """Уведомления по заявке: кладовщики при создании, автор/исполнитель при переходах."""
+    try:
+        from app.modules.gamification.repository import NotificationRepository
+
+        repo = NotificationRepository(db)
+        now_str = datetime.utcnow().strftime("%d.%m.%Y %H:%M")
+        if kind == "created":
+            result = await db.execute(
+                select(User).where(User.role == "storekeeper", User.is_active.is_(True))
+            )
+            for user in result.scalars().all():
+                await repo.create(
+                    user_id=user.id,
+                    type="issue_request",
+                    title="Новая заявка на выдачу оборудования",
+                    message=(
+                        f"Заявка {issue.number} от {issue.created_by_name}: "
+                        f"{len(issue.items)} поз. Ожидает комплектации."
+                    ),
+                    meta={"link": "/mto?tab=issues"},
+                )
+            return
+        status_text = {
+            "picking": "взята в комплектацию кладовщиком",
+            "issued": "выдана монтажникам",
+            "shipped": "отгружена",
+            "written_off": "списана",
+            "cancelled": "отменена",
+        }.get(issue.status, issue.status)
+        title = f"Заявка {issue.number}: {status_text}"
+        message = f"Заявка {issue.number} {status_text}. ({now_str})"
+        targets = {issue.created_by}
+        if issue.assignee_id:
+            targets.add(issue.assignee_id)
+        link = "/mto?tab=issues" if kind == "storekeeper" else "/issues"
+        for uid in targets:
+            await repo.create(
+                user_id=uid,
+                type="issue_request",
+                title=title,
+                message=message,
+                meta={"link": link},
+            )
+    except Exception as exc:  # noqa: BLE001 — уведомления не должны ломать API
+        logger.warning("Failed to notify issue users: %s", exc)
+
+
+@router.get("/issue-requests", response_model=list[IssueRequestResponse])
+async def list_issue_requests(
+    status: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    if not _can_read_issues(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостаточно прав доступа для этого раздела",
+        )
+    query = select(IssueRequest).order_by(IssueRequest.created_at.desc())
+    if status:
+        query = query.where(IssueRequest.status == status)
+    result = await db.execute(query)
+    return list(result.scalars().unique().all())
+
+
+@router.get("/issue-requests/{issue_id}", response_model=IssueRequestResponse)
+async def get_issue_request(
+    issue_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    if not _can_read_issues(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостаточно прав доступа для этого раздела",
+        )
+    return await _load_issue(db, issue_id)
+
+
+@router.post(
+    "/issue-requests", response_model=IssueRequestResponse, status_code=status.HTTP_201_CREATED
+)
+async def create_issue_request(
+    payload: IssueRequestCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.issues.pto")),
+):
+    year = datetime.now().year
+    count_result = await db.execute(select(func.count(IssueRequest.id)))
+    seq = count_result.scalar_one() + 1
+    assignee_name = None
+    if payload.assignee_id:
+        assignee = await db.get(User, payload.assignee_id)
+        if not assignee:
+            raise HTTPException(status_code=404, detail="Исполнитель не найден")
+        assignee_name = assignee.full_name or assignee.username or "—"
+    item = IssueRequest(
+        number=f"ЗВ-{year}-{seq:04d}",
+        project_name=payload.project_name,
+        assignee_id=payload.assignee_id,
+        assignee_name=assignee_name,
+        comment=payload.comment,
+        created_by=current_user.id,
+        created_by_name=current_user.full_name or current_user.username or "—",
+        status="submitted",
+        items=[IssueItem(**it.model_dump()) for it in payload.items],
+    )
+    db.add(item)
+    await db.commit()
+    item = await _load_issue(db, item.id)
+    await _notify_issue_users(db, item, kind="created")
+    return item
+
+
+@router.patch("/issue-requests/{issue_id}", response_model=IssueRequestResponse)
+async def update_issue_request(
+    issue_id: int,
+    payload: IssueRequestUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.issues.pto")),
+):
+    issue = await _load_issue(db, issue_id)
+    if issue.status != "submitted":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Редактировать можно только заявку в статусе «Подана»",
+        )
+    if payload.project_name is not None:
+        issue.project_name = payload.project_name
+    if "assignee_id" in payload.model_fields_set:
+        issue.assignee_id = payload.assignee_id
+        issue.assignee_name = None
+        if payload.assignee_id:
+            assignee = await db.get(User, payload.assignee_id)
+            if not assignee:
+                raise HTTPException(status_code=404, detail="Исполнитель не найден")
+            issue.assignee_name = assignee.full_name or assignee.username or "—"
+    if payload.comment is not None:
+        issue.comment = payload.comment
+    if payload.items is not None:
+        issue.items = [IssueItem(**it.model_dump()) for it in payload.items]
+    await db.commit()
+    return await _load_issue(db, issue_id)
+
+
+@router.post("/issue-requests/{issue_id}/transition", response_model=IssueRequestResponse)
+async def transition_issue_request(
+    issue_id: int,
+    payload: IssueRequestTransition,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    if not _can_read_issues(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостаточно прав доступа для этого раздела",
+        )
+    rule = ISSUE_TRANSITIONS.get(payload.status)
+    if not rule:
+        raise HTTPException(status_code=400, detail="Недопустимый целевой статус")
+    allowed_from, required_perm, _ = rule
+    issue = await _load_issue(db, issue_id)
+    if issue.status not in allowed_from:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Переход из статуса «{issue.status}» в «{payload.status}» невозможен",
+        )
+    if not has_permission(current_user, required_perm):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Это действие доступно только кладовщику",
+        )
+    now = datetime.utcnow()
+    if payload.status == "issued":
+        issue.issued_at = now
+    elif payload.status == "shipped":
+        issue.shipped_at = now
+    elif payload.status == "written_off":
+        issue.written_off_at = now
+    issue.status = payload.status
+    await db.commit()
+    issue = await _load_issue(db, issue.id)
+    await _notify_issue_users(
+        db,
+        issue,
+        kind="storekeeper" if required_perm == "srm.receipt.write" else "pto",
+    )
+    return issue

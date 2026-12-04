@@ -343,3 +343,66 @@ class InvoiceResponse(InvoiceBase):
     id: int
     # Скрывается (None) для ролей без finance.read
     amount: Optional[float] = None
+
+
+# ---------- IssueRequest (выдача оборудования) ----------
+
+IssueRequestStatus = Literal[
+    "submitted", "picking", "issued", "shipped", "written_off", "cancelled"
+]
+
+
+class IssueItemBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str = Field(..., min_length=1, max_length=500)
+    quantity: float = Field(..., gt=0)
+    unit: str = Field("шт.", min_length=1, max_length=20)
+
+
+class IssueItemCreate(IssueItemBase):
+    pass
+
+
+class IssueItemResponse(IssueItemBase):
+    id: int
+    request_id: int
+
+
+class IssueRequestBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    project_name: Optional[str] = Field(None, max_length=255)
+    assignee_id: Optional[int] = None
+    comment: Optional[str] = None
+
+
+class IssueRequestCreate(IssueRequestBase):
+    items: list[IssueItemCreate] = Field(default_factory=list)
+
+
+class IssueRequestUpdate(BaseModel):
+    """Редактирование заявки ПТО (только в статусе submitted)."""
+
+    project_name: Optional[str] = Field(None, max_length=255)
+    assignee_id: Optional[int] = None
+    comment: Optional[str] = None
+    items: Optional[list[IssueItemCreate]] = None
+
+
+class IssueRequestResponse(IssueRequestBase):
+    id: int
+    number: str
+    assignee_name: Optional[str] = None
+    status: IssueRequestStatus
+    created_by: int
+    created_by_name: str
+    issued_at: Optional[datetime] = None
+    shipped_at: Optional[datetime] = None
+    written_off_at: Optional[datetime] = None
+    created_at: datetime
+    items: list[IssueItemResponse] = Field(default_factory=list)
+
+
+class IssueRequestTransition(BaseModel):
+    status: IssueRequestStatus

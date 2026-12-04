@@ -12,7 +12,7 @@ from sqlalchemy import (
     String,
     Text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
@@ -238,3 +238,61 @@ class Invoice(Base):
         Index("ix_srm_invoices_contract_id", "contract_id"),
         Index("ix_srm_invoices_status", "status"),
     )
+
+
+class IssueRequest(Base):
+    """Заявка на выдачу оборудования (ПТО -> кладовщик -> монтажники -> списание)."""
+
+    __tablename__ = "srm_issue_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(50))  # ЗВ-2026-0001
+    project_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    # Монтажник/бригада, которой выдают оборудование
+    assignee_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    assignee_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(50), default="submitted"
+    )  # submitted, picking, issued, shipped, written_off, cancelled
+    comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_by_name: Mapped[str] = mapped_column(String(255))
+    issued_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    shipped_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    written_off_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    __table_args__ = (Index("ix_srm_issue_requests_status", "status"),)
+
+    items: Mapped[list["IssueItem"]] = relationship(
+        "IssueItem", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class IssueItem(Base):
+    """Позиция заявки на выдачу: наименование оборудования и количество."""
+
+    __tablename__ = "srm_issue_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    request_id: Mapped[int] = mapped_column(
+        ForeignKey("srm_issue_requests.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(String(500))
+    quantity: Mapped[float] = mapped_column(Numeric(15, 3))
+    unit: Mapped[str] = mapped_column(String(20), default="шт.")
+
+    __table_args__ = (Index("ix_srm_issue_items_request_id", "request_id"),)

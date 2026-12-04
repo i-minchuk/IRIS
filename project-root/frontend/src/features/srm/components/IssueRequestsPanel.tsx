@@ -1,0 +1,484 @@
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import {
+  Package, Plus, ChevronDown, ChevronUp, X, Pencil, Trash2,
+  CheckCircle2, Truck, Archive, ClipboardList,
+} from 'lucide-react';
+
+import { Card, Badge, EmptyState, Input } from '@/components/ui';
+import { useCan } from '@/shared/hooks/useCan';
+import { getUsers } from '@/features/users/api/users';
+import type { User } from '@/types';
+import type { IssueRequest, IssueRequestStatus } from '@/types/srm';
+import {
+  getIssueRequests,
+  createIssueRequest,
+  updateIssueRequest,
+  transitionIssueRequest,
+} from '@/features/srm/api/srmApi';
+
+/** Статусы заявки: подписи, цвета и следующее действие кладовщика. */
+const STATUS_CONFIG: Record<
+  IssueRequestStatus,
+  { label: string; variant: 'info' | 'warning' | 'success' | 'neutral' | 'error'; }
+> = {
+  submitted: { label: 'Подана', variant: 'info' },
+  picking: { label: 'Комплектация', variant: 'warning' },
+  issued: { label: 'Выдана монтажникам', variant: 'success' },
+  shipped: { label: 'Отгружена', variant: 'success' },
+  written_off: { label: 'Списана', variant: 'neutral' },
+  cancelled: { label: 'Отменена', variant: 'error' },
+};
+
+/** Действия кладовщика: текущий статус -> (целевой статус, подпись, иконка). */
+const STOREKEEPER_ACTIONS: Partial<
+  Record<IssueRequestStatus, { target: IssueRequestStatus; label: string }>
+> = {
+  submitted: { target: 'picking', label: 'В комплектацию' },
+  picking: { target: 'issued', label: 'Выдано монтажникам' },
+  issued: { target: 'shipped', label: 'Отгружено' },
+  shipped: { target: 'written_off', label: 'Списать' },
+};
+
+interface ItemDraft {
+  name: string;
+  quantity: string;
+  unit: string;
+}
+
+function formatDate(value?: string | null): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('ru-RU');
+}
+
+export default function IssueRequestsPanel() {
+  const canPto = useCan('srm.issues.pto');
+  const canStore = useCan('srm.receipt.write');
+  const [requests, setRequests] = useState<IssueRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const [users, setUsers] = useState<User[]>([]);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<IssueRequest | null>(null);
+  const [projectName, setProjectName] = useState('');
+  const [assigneeId, setAssigneeId] = useState<string>('');
+  const [comment, setComment] = useState('');
+  const [items, setItems] = useState<ItemDraft[]>([{ name: '', quantity: '1', unit: 'шт.' }]);
+  const [saving, setSaving] = useState(false);
+
+  const load = async () => {
+    try {
+      setRequests(await getIssueRequests());
+    } catch {
+      toast.error('Не удалось загрузить заявки на выдачу');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+    getUsers().then(setUsers).catch(() => setUsers([]));
+  }, []);
+
+  const installers = useMemo(
+    () => users.filter((u) => u.role === 'installer' || u.role === 'site_manager'),
+    [users],
+  );
+
+  const openCreate = () => {
+    setEditing(null);
+    setProjectName('');
+    setAssigneeId('');
+    setComment('');
+    setItems([{ name: '', quantity: '1', unit: 'шт.' }]);
+    setModalOpen(true);
+  };
+
+  const openEdit = (req: IssueRequest) => {
+    setEditing(req);
+    setProjectName(req.project_name ?? '');
+    setAssigneeId(req.assignee_id ? String(req.assignee_id) : '');
+    setComment(req.comment ?? '');
+    setItems(
+      req.items.map((it) => ({
+        name: it.name,
+        quantity: String(it.quantity),
+        unit: it.unit,
+      })),
+    );
+    setModalOpen(true);
+  };
+
+  const save = async () => {
+    const cleanItems = items.filter((it) => it.name.trim());
+    if (cleanItems.length === 0) {
+      toast.error('Добавьте хотя бы одну позицию оборудования');
+      return;
+    }
+    const payload = {
+      project_name: projectName.trim() || undefined,
+      assignee_id: assigneeId ? Number(assigneeId) : null,
+      comment: comment.trim() || undefined,
+      items: cleanItems.map((it) => ({
+        name: it.name.trim(),
+        quantity: parseFloat(it.quantity.replace(',', '.')) || 0,
+        unit: it.unit.trim() || 'шт.',
+      })),
+    };
+    setSaving(true);
+    try {
+      if (editing) {
+        await updateIssueRequest(editing.id, payload);
+        toast.success(`Заявка ${editing.number} обновлена`);
+      } else {
+        const created = await createIssueRequest(payload);
+        toast.success(`Заявка ${created.number} создана и отправлена кладовщику`);
+      }
+      setModalOpen(false);
+      await load();
+    } catch {
+      toast.error('Не удалось сохранить заявку');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const doTransition = async (req: IssueRequest, target: IssueRequestStatus) => {
+    try {
+      const updated = await transitionIssueRequest(req.id, target);
+      toast.success(`Заявка ${req.number}: статус «${STATUS_CONFIG[target].label}»`);
+      setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    } catch (e) {
+      const msg =
+        (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
+      toast.error(typeof msg === 'string' ? msg : 'Не удалось сменить статус');
+    }
+  };
+
+  const toggleExpand = (id: number) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+          ПТО подаёт заявку → кладовщик комплектует и выдаёт монтажникам → после
+          отгрузки заявка списывается.
+        </p>
+        {canPto && (
+          <button
+            type="button"
+            onClick={openCreate}
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+            style={{ backgroundColor: 'var(--brand-iris)', color: '#fff' }}
+          >
+            <Plus size={16} /> Новая заявка
+          </button>
+        )}
+      </div>
+
+      {loading ? (
+        <Card padding="md"><p className="text-sm" style={{ color: 'var(--text-tertiary)' }}>Загрузка…</p></Card>
+      ) : requests.length === 0 ? (
+        <Card padding="md">
+          <EmptyState
+            icon={Package}
+            title="Заявок на выдачу пока нет"
+            description={canPto ? 'Создайте первую заявку — кладовщик получит уведомление.' : 'Ожидайте заявки от ПТО.'}
+          />
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {requests.map((req) => {
+            const cfg = STATUS_CONFIG[req.status];
+            const action = canStore ? STOREKEEPER_ACTIONS[req.status] : undefined;
+            const canEdit = canPto && req.status === 'submitted';
+            const canCancel = canPto && (req.status === 'submitted' || req.status === 'picking');
+            const isOpen = expanded.has(req.id);
+            return (
+              <Card key={req.id} padding="md">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(req.id)}
+                        className="flex items-center gap-1 font-semibold text-sm"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                        {req.number}
+                      </button>
+                      <Badge variant={cfg.variant}>{cfg.label}</Badge>
+                      <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                        {req.items.length} поз.
+                      </span>
+                    </div>
+                    <div className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                      {req.project_name ? `Объект: ${req.project_name} • ` : ''}
+                      Исполнитель: {req.assignee_name ?? '—'} • Подал: {req.created_by_name}
+                    </div>
+                    <div className="mt-0.5 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                      Выдана: {formatDate(req.issued_at)} • Отгружена: {formatDate(req.shipped_at)} • Списана: {formatDate(req.written_off_at)}
+                    </div>
+                    {req.comment && (
+                      <div className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                        Комментарий: {req.comment}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => openEdit(req)}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs border transition-colors"
+                        style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+                      >
+                        <Pencil size={13} /> Изменить
+                      </button>
+                    )}
+                    {canCancel && (
+                      <button
+                        type="button"
+                        onClick={() => doTransition(req, 'cancelled')}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs border transition-colors"
+                        style={{ borderColor: 'var(--error)', color: 'var(--error)' }}
+                      >
+                        <Trash2 size={13} /> Отменить
+                      </button>
+                    )}
+                    {action && (
+                      <button
+                        type="button"
+                        onClick={() => doTransition(req, action.target)}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors"
+                        style={{ backgroundColor: 'var(--brand-iris)', color: '#fff' }}
+                      >
+                        {action.target === 'issued' && <CheckCircle2 size={13} />}
+                        {action.target === 'shipped' && <Truck size={13} />}
+                        {action.target === 'written_off' && <Archive size={13} />}
+                        {action.target === 'picking' && <ClipboardList size={13} />}
+                        {action.label}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {isOpen && (
+                  <div
+                    className="mt-3 rounded-lg border overflow-hidden"
+                    style={{ borderColor: 'var(--border-color)' }}
+                  >
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr style={{ backgroundColor: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>
+                          <th className="text-left px-3 py-2 font-medium">Наименование</th>
+                          <th className="text-right px-3 py-2 font-medium w-28">Количество</th>
+                          <th className="text-left px-3 py-2 font-medium w-20">Ед.</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {req.items.map((it) => (
+                          <tr key={it.id} style={{ borderTop: '1px solid var(--border-color)' }}>
+                            <td className="px-3 py-2" style={{ color: 'var(--text-primary)' }}>{it.name}</td>
+                            <td className="px-3 py-2 text-right" style={{ color: 'var(--text-primary)' }}>
+                              {Number(it.quantity).toLocaleString('ru-RU')}
+                            </td>
+                            <td className="px-3 py-2" style={{ color: 'var(--text-secondary)' }}>{it.unit}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-xl border shadow-xl max-h-[90vh] overflow-y-auto"
+            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-color)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              className="flex items-center justify-between px-4 py-3 border-b"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
+              <h3 className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                {editing ? `Заявка ${editing.number}` : 'Новая заявка на выдачу оборудования'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="px-4 py-4 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Input
+                  label="Объект / проект"
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                  placeholder="ЖК Северный"
+                />
+                <div>
+                  <label className="mb-1 block text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                    Исполнитель (монтажник)
+                  </label>
+                  <select
+                    value={assigneeId}
+                    onChange={(e) => setAssigneeId(e.target.value)}
+                    className="w-full text-sm px-3 py-2 rounded-md border"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-color)',
+                      color: 'var(--text-primary)',
+                    }}
+                  >
+                    <option value="">— не назначен —</option>
+                    {installers.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.full_name || u.username}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                  Комментарий
+                </label>
+                <textarea
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  rows={2}
+                  className="w-full text-sm px-3 py-2 rounded-md border"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-color)',
+                    color: 'var(--text-primary)',
+                  }}
+                  placeholder="Куда и на какие работы выдаётся"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                    Позиции оборудования
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setItems((prev) => [...prev, { name: '', quantity: '1', unit: 'шт.' }])}
+                    className="flex items-center gap-1 text-xs px-2 py-1 rounded-md border transition-colors"
+                    style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+                  >
+                    <Plus size={12} /> Добавить позицию
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {items.map((it, idx) => (
+                    <div key={idx} className="flex gap-2 items-center">
+                      <input
+                        value={it.name}
+                        onChange={(e) =>
+                          setItems((prev) => prev.map((p, i) => (i === idx ? { ...p, name: e.target.value } : p)))
+                        }
+                        placeholder="Наименование"
+                        className="flex-1 text-sm px-3 py-2 rounded-md border"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-color)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                      <input
+                        value={it.quantity}
+                        onChange={(e) =>
+                          setItems((prev) => prev.map((p, i) => (i === idx ? { ...p, quantity: e.target.value } : p)))
+                        }
+                        placeholder="Кол-во"
+                        className="w-20 text-sm px-2 py-2 rounded-md border text-right"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-color)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                      <input
+                        value={it.unit}
+                        onChange={(e) =>
+                          setItems((prev) => prev.map((p, i) => (i === idx ? { ...p, unit: e.target.value } : p)))
+                        }
+                        placeholder="Ед."
+                        className="w-16 text-sm px-2 py-2 rounded-md border"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-color)',
+                          color: 'var(--text-primary)',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                        disabled={items.length === 1}
+                        style={{ color: 'var(--error)', opacity: items.length === 1 ? 0.3 : 1 }}
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="flex items-center justify-end gap-2 px-4 py-3 border-t"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="px-3 py-2 rounded-lg text-sm border transition-colors"
+                style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={save}
+                disabled={saving}
+                className="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                style={{ backgroundColor: 'var(--brand-iris)', color: '#fff', opacity: saving ? 0.6 : 1 }}
+              >
+                {saving ? 'Сохранение…' : editing ? 'Сохранить' : 'Создать заявку'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

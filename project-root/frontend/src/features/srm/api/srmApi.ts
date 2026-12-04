@@ -1,5 +1,5 @@
 import apiClient from '@/shared/api/client';
-import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice } from '@/types/srm';
+import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice, IssueRequest, IssueRequestCreatePayload, IssueRequestUpdatePayload, IssueRequestStatus } from '@/types/srm';
 
 /** Ответы backend /srm/* совпадают с типами из @/types/srm,
  * но date-поля могут прийти null — нормализуем в ''. */
@@ -236,4 +236,33 @@ export async function updateInvoice(id: number, payload: InvoiceUpdatePayload): 
 
 export async function deleteInvoice(id: number): Promise<void> {
   await apiClient.delete(`/srm/invoices/${id}`);
+}
+
+// ---------- Issue requests (выдача оборудования) ----------
+
+export async function getIssueRequests(status?: string): Promise<IssueRequest[]> {
+  const { data } = await apiClient.get<IssueRequest[]>('/srm/issue-requests', {
+    params: status ? { status } : {},
+  });
+  return data;
+}
+
+export async function getIssueRequest(id: number): Promise<IssueRequest> {
+  const { data } = await apiClient.get<IssueRequest>(`/srm/issue-requests/${id}`);
+  return data;
+}
+
+export async function createIssueRequest(payload: IssueRequestCreatePayload): Promise<IssueRequest> {
+  const { data } = await apiClient.post<IssueRequest>('/srm/issue-requests', payload);
+  return data;
+}
+
+export async function updateIssueRequest(id: number, payload: IssueRequestUpdatePayload): Promise<IssueRequest> {
+  const { data } = await apiClient.patch<IssueRequest>(`/srm/issue-requests/${id}`, payload);
+  return data;
+}
+
+export async function transitionIssueRequest(id: number, status: IssueRequestStatus): Promise<IssueRequest> {
+  const { data } = await apiClient.post<IssueRequest>(`/srm/issue-requests/${id}/transition`, { status });
+  return data;
 }
