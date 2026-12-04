@@ -116,7 +116,7 @@ export default function SessionList() {
                       {session.project_id && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-500 text-xs">
                           <Briefcase size={10} />
-                          Проект #{session.project_id}
+                          {session.project_id ? `Проект #${session.project_id}` : '—'}
                         </span>
                       )}
                       {!session.document_id && !session.project_id && (

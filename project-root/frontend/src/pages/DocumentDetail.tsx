@@ -504,7 +504,7 @@ export default function DocumentDetailPage() {
           </h1>
           <div className="flex items-center gap-2 mt-1">
             {doc && <DocumentStatusBadge status={mapStatus(doc.status)} />}
-            <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>Проект: {project?.name || (doc ? `Проект #${doc.project_id}` : '—')}</span>
+            <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>Проект: {project?.name || (doc?.project_id ? `Проект #${doc.project_id}` : '—')}</span>
             <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>Дисциплина: {doc?.discipline || doc?.doc_type || '—'}</span>
             {doc && (
               doc.has_file ? (
@@ -668,7 +668,7 @@ export default function DocumentDetailPage() {
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span style={{ color: 'var(--text-secondary)' }}>Проект:</span>
-                  <span style={{ color: 'var(--text-primary)' }}>{project?.name || (doc ? `Проект #${doc.project_id}` : '—')}</span>
+                  <span style={{ color: 'var(--text-primary)' }}>{project?.name || (doc?.project_id ? `Проект #${doc.project_id}` : '—')}</span>
                 </div>
                 <div className="flex justify-between">
                   <span style={{ color: 'var(--text-secondary)' }}>Руководитель:</span>

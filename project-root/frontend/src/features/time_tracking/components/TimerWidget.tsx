@@ -197,7 +197,7 @@ export default function TimerWidget({
                       {(projectName || projectId) && (
                         <div className="flex items-center gap-1.5">
                           <Briefcase size={12} />
-                          <span className="truncate">{projectName || `Проект #${projectId}`}</span>
+                          <span className="truncate">{projectName || (projectId ? `Проект #${projectId}` : '—')}</span>
                         </div>
                       )}
                     </div>

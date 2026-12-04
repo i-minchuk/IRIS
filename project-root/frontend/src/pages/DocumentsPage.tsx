@@ -482,7 +482,7 @@ function RegistryView() {
       const projectsList = extractItems<ProjectListItem>(projectsData);
       const projectNamesMap = new Map(projectsList.map(p => [p.id, p.name]));
       setAllProjects(projectsList);
-      setDocs(extractItems<DocumentItem>(apiDocs).map(d => mapApiDocument(d, projectNamesMap.get(d.project_id) || `Проект #${d.project_id}`)));
+      setDocs(extractItems<DocumentItem>(apiDocs).map(d => mapApiDocument(d, projectNamesMap.get(d.project_id) || (d.project_id ? `Проект #${d.project_id}` : '—'))));
       setEmployees(extractItems<LeaderboardEntry>(leaderboard).map((l, i) => ({
         id: String(l.user_id),
         name: l.full_name,
@@ -2160,7 +2160,7 @@ function WorkflowView() {
       const projectsList = extractItems<{ id: number; name: string; status?: string }>(projectsData);
       const projectNames = new Map(projectsList.map(p => [p.id, p.name]));
       setAllProjects(projectsList);
-      setDocs(docsList.map((d: DocumentItem) => mapApiDocument(d, projectNames.get(d.project_id) || `Проект #${d.project_id}`)));
+      setDocs(docsList.map((d: DocumentItem) => mapApiDocument(d, projectNames.get(d.project_id) || (d.project_id ? `Проект #${d.project_id}` : '—'))));
       setLoaded(true);
       setLoading(false);
     });
