@@ -1,48 +1,53 @@
-:begin
 @echo off
-chcp 65001 >nul
-title DokPotok IRIS - Stop
-color 0C
+setlocal
+title ДокПоток IRIS - Остановка
 
-set "SILENT=0"
-if "%~1"=="--silent" set "SILENT=1"
+rem ============================================================
+rem  ДокПоток IRIS - остановка:
+rem  1. Backend (порт 8000)   2. Frontend (порт 5173)
+rem  3. По желанию - PostgreSQL
+rem ============================================================
 
-if %SILENT% equ 0 (
-    echo.
-    echo ============================================
-    echo    DokPotok IRIS v4.9.1 - Stop System
-    echo ============================================
-    echo.
-)
-
-echo [1/2] Checking port 8000...
-netstat -ano | findstr ":8000.*LISTENING" >nul 2>&1
-if %errorlevel% equ 0 (
-    for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":8000.*LISTENING"') do (
-        taskkill /F /PID %%a >nul 2>&1
-        if %SILENT% equ 0 echo    OK: Port 8000 freed (PID %%a)
-    )
-) else (
-    if %SILENT% equ 0 echo    OK: Port 8000 is free
-)
-
+echo ============================================
+echo   ДокПоток IRIS - остановка
+echo ============================================
 echo.
-echo [2/2] Checking port 5173...
-netstat -ano | findstr ":5173.*LISTENING" >nul 2>&1
-if %errorlevel% equ 0 (
-    for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":5173.*LISTENING"') do (
-        taskkill /F /PID %%a >nul 2>&1
-        if %SILENT% equ 0 echo    OK: Port 5173 freed (PID %%a)
-    )
-) else (
-    if %SILENT% equ 0 echo    OK: Port 5173 is free
-)
 
-if %SILENT% equ 0 (
-    echo.
-    echo ============================================
-    echo    System stopped
-    echo ============================================
-    echo.
-    pause
+rem ---------- Backend (порт 8000) ----------
+echo [1/3] Остановка backend (порт 8000)...
+set "FOUND=0"
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:":8000 .*LISTENING"') do (
+    taskkill /PID %%p /T /F >nul 2>&1
+    set "FOUND=1"
 )
+if "%FOUND%"=="1" (echo      Backend остановлен.) else echo      Backend не был запущен.
+
+rem ---------- Frontend (порт 5173) ----------
+echo [2/3] Остановка frontend (порт 5173)...
+set "FOUND=0"
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:":5173 .*LISTENING"') do (
+    taskkill /PID %%p /T /F >nul 2>&1
+    set "FOUND=1"
+)
+if "%FOUND%"=="1" (echo      Frontend остановлен.) else echo      Frontend не был запущен.
+
+rem ---------- PostgreSQL (по желанию) ----------
+echo [3/3] PostgreSQL...
+net session >nul 2>&1
+if %errorlevel% neq 0 (
+    echo      Пропуск: остановка PostgreSQL требует прав администратора.
+    goto done
+)
+choice /c YN /t 10 /d N /m "      Остановить службу PostgreSQL"
+if errorlevel 2 goto done
+echo      Остановка службы PostgreSQL...
+net stop postgresql-x64-16 >nul 2>&1
+if errorlevel 1 net stop PostgreSQL >nul 2>&1
+if errorlevel 1 (echo      [ПРЕДУПРЕЖДЕНИЕ] Не удалось остановить PostgreSQL.) else echo      PostgreSQL остановлен.
+
+:done
+echo.
+echo ============================================
+echo   Остановка завершена.
+echo ============================================
+endlocal
