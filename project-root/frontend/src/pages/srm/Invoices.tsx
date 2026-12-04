@@ -63,6 +63,8 @@ export default function InvoicesPage() {
   const fetchPurchaseRequests = useSRMStore(s => s.fetchPurchaseRequests);
   // Write-guard (RBAC этап 3): счета ведёт МТО
   const canWrite = useCan('srm.invoices.write');
+  // Финансовые суммы видят только роли с finance.read (остальным бэкенд шлёт null)
+  const canSeeFinance = useCan('finance.read');
   const [isCreateOpen, setCreateOpen] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('issue_desc');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -171,7 +173,7 @@ export default function InvoicesPage() {
     const totalInvoices = invoices.length;
     const totalPayable = invoices
       .filter(i => ['received', 'verified', 'approved', 'overdue'].includes(i.status))
-      .reduce((sum, i) => sum + i.amount, 0);
+      .reduce((sum, i) => sum + (i.amount ?? 0), 0);
     const overdueInvoices = invoices.filter(i => i.status === 'overdue').length;
     const approvedCount = invoices.filter(i => i.status === 'approved').length;
     const overdue = invoices.filter(i => i.status === 'overdue');
@@ -228,7 +230,7 @@ export default function InvoicesPage() {
           </div>
           <div>
             <div className="text-lg font-bold" style={{ color: 'var(--success)' }}>
-              {(stats.totalPayable / 1000000).toFixed(1)}M
+              {canSeeFinance ? `${(stats.totalPayable / 1000000).toFixed(1)}M` : '—'}
             </div>
             <div className="text-xs" style={{ color: 'var(--text-tertiary)' }}>К оплате</div>
           </div>
@@ -268,7 +270,7 @@ export default function InvoicesPage() {
                   <span className="text-base md:text-lg font-medium leading-relaxed mt-1" style={{ color: 'var(--text-secondary)' }}>{inv.supplier_name}</span>
                 </div>
                 <div className="text-sm font-medium" style={{ color: 'var(--error)' }}>
-                  {inv.amount.toLocaleString('ru-RU')} {inv.currency}
+                  {inv.amount != null ? `${inv.amount.toLocaleString('ru-RU')} ${inv.currency}` : '—'}
                 </div>
               </div>
             ))}
@@ -350,7 +352,7 @@ export default function InvoicesPage() {
               </div>
               <div className="text-right">
                 <div className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>
-                  {invoice.amount.toLocaleString('ru-RU')} {invoice.currency}
+                  {invoice.amount != null ? `${invoice.amount.toLocaleString('ru-RU')} ${invoice.currency}` : '—'}
                 </div>
                 {invoice.paid_date && (
                   <div className="text-xs" style={{ color: 'var(--success)' }}>Оплачен: {formatDate(invoice.paid_date)}</div>

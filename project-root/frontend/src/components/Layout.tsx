@@ -9,7 +9,7 @@ import {
   BarChart3, FileText, Archive,
   Shield, Briefcase, Factory,
   BookOpen, Settings, MessageSquareWarning,
-  ImagePlus, X, GitBranch,
+  ImagePlus, X, GitBranch, ShoppingCart,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -31,6 +31,7 @@ const ALL_NAV_ITEMS = [
   { to: '/portfolio', label: 'Портфель заказов', shortLabel: 'Портфель', iconOnly: false, icon: <Briefcase size={16} />, color: '#7C3AED', bgActive: 'rgba(124, 58, 237, 0.15)', perm: 'tenders.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'manager', 'engineer', 'site_manager', 'norm_controller', 'admin'] },
   { to: '/documents', label: 'Документация', shortLabel: 'Документы', iconOnly: false, icon: <FileText size={16} />, color: '#4F7A4C', bgActive: 'rgba(79, 122, 76, 0.15)', perm: 'documents.read', roles: ['department_head', 'gip', 'site_manager', 'engineer', 'norm_controller', 'manager', 'admin'] },
   { to: '/my-tasks', label: 'Мои задачи', shortLabel: 'Задачи', iconOnly: false, icon: <GitBranch size={16} />, color: '#0EA5E9', bgActive: 'rgba(14, 165, 233, 0.15)', perm: 'tasks.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'site_manager', 'engineer', 'norm_controller', 'manager', 'admin'] },
+  { to: '/mto', label: 'МТО', shortLabel: 'МТО', iconOnly: false, icon: <ShoppingCart size={16} />, color: '#B45309', bgActive: 'rgba(180, 83, 9, 0.15)', perm: 'srm.receipt.write', roles: ['storekeeper'] },
   { to: '/production', label: 'Производственный контроль', shortLabel: 'Пр-во', iconOnly: false, icon: <Factory size={16} />, color: '#F59E0B', bgActive: 'rgba(245, 158, 11, 0.15)', perm: 'production.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'manager', 'engineer', 'site_manager', 'norm_controller', 'admin'] },
   { to: '/archive', label: 'Архив', shortLabel: 'Архив', iconOnly: false, icon: <Archive size={16} />, color: '#6B7280', bgActive: 'rgba(107, 114, 128, 0.15)', perm: 'archive.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'site_manager', 'engineer', 'norm_controller', 'manager', 'admin'] },
   { to: '/admin', label: 'Администрирование', shortLabel: 'Админ', iconOnly: false, icon: <Shield size={16} />, color: '#FF6B6B', bgActive: 'rgba(255, 107, 107, 0.15)', perm: null, roles: ['admin'] },

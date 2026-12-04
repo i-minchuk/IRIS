@@ -222,7 +222,6 @@ ROLE_PERMISSIONS: dict[str, FrozenSet[str]] = {
             "srm.read",
             "srm.write",
             "srm.receipt.write",
-            "documents.read",
             "tasks.read",
             "time_tracking.read",
             "time_tracking.write",
