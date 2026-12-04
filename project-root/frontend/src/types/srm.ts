@@ -149,7 +149,7 @@ export type IssueRequestUpdatePayload = Partial<IssueRequestCreatePayload>;
 
 // ---------- Warehouse (склад) ----------
 
-export type StockMoveReason = 'create' | 'receipt' | 'issue' | 'adjust';
+export type StockMoveReason = 'create' | 'receipt' | 'issue' | 'adjust' | 'return';
 
 export interface WarehouseItem {
   id: number;
@@ -187,3 +187,34 @@ export type WarehouseItemCreatePayload = {
 };
 
 export type WarehouseItemUpdatePayload = Partial<Pick<WarehouseItem, 'name' | 'article' | 'unit'>>;
+
+
+// ---------- Returns (возврат оборудования на склад) ----------
+
+export type ReturnStatus = 'submitted' | 'accepted' | 'cancelled';
+
+export interface ReturnItem {
+  id: number;
+  return_id: number;
+  name: string;
+  quantity: number;
+  unit: string;
+}
+
+export interface ReturnRequest {
+  id: number;
+  number: string;
+  installer_id: number;
+  installer_name: string;
+  status: ReturnStatus;
+  reason?: string | null;
+  accepted_at?: string | null;
+  accepted_by_name?: string | null;
+  created_at: string;
+  items: ReturnItem[];
+}
+
+export type ReturnRequestCreatePayload = {
+  items: { name: string; quantity: number; unit: string }[];
+  reason?: string;
+};

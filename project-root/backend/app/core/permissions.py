@@ -236,6 +236,7 @@ ROLE_PERMISSIONS: dict[str, FrozenSet[str]] = {
             "documents.read",
             "documents.scoped",
             "srm.issues.installer",
+            "srm.returns.installer",
             "workflow.read",
             "remarks.read",
             "remarks.write",

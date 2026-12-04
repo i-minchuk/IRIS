@@ -40,6 +40,8 @@ from app.modules.srm.models import (
     IssueRequest,
     PurchaseOrder,
     PurchaseRequest,
+    ReturnItem,
+    ReturnRequest,
     StockMove,
     Supplier,
     WarehouseItem,
@@ -64,6 +66,8 @@ from app.modules.srm.schemas import (
     PurchaseRequestCreate,
     PurchaseRequestResponse,
     PurchaseRequestUpdate,
+    ReturnRequestCreate,
+    ReturnRequestResponse,
     StockAdjust,
     StockAvailability,
     StockMoveResponse,
@@ -1080,3 +1084,203 @@ async def stock_availability(
             )
         )
     return result
+
+
+# ---------- Returns (возврат оборудования на склад: монтажник -> кладовщик) ----------
+
+RETURN_STATUS_TEXT = {
+    "submitted": "ожидает приёмки",
+    "accepted": "принят на склад",
+    "cancelled": "отменён",
+}
+
+
+def _can_read_returns(user: User) -> bool:
+    return has_permission(user, "srm.returns.installer") or has_permission(
+        user, "srm.receipt.write"
+    )
+
+
+async def _load_return(db: AsyncSession, return_id: int) -> ReturnRequest:
+    result = await db.execute(select(ReturnRequest).where(ReturnRequest.id == return_id))
+    item = result.scalar_one_or_none()
+    if not item:
+        raise HTTPException(status_code=404, detail="Возврат не найден")
+    return item
+
+
+async def _notify_return_users(
+    db: AsyncSession, ret: ReturnRequest, kind: str
+) -> None:
+    """Уведомления по возврату: кладовщики при создании, монтажник при приёмке/отмене."""
+    try:
+        from app.modules.gamification.repository import NotificationRepository
+
+        repo = NotificationRepository(db)
+        now_str = datetime.utcnow().strftime("%d.%m.%Y %H:%M")
+        if kind == "created":
+            result = await db.execute(
+                select(User).where(User.role == "storekeeper", User.is_active.is_(True))
+            )
+            for user in result.scalars().all():
+                await repo.create(
+                    user_id=user.id,
+                    type="return_request",
+                    title="Новый возврат оборудования на склад",
+                    message=(
+                        f"Возврат {ret.number} от {ret.installer_name}: "
+                        f"{len(ret.items)} поз. Ожидает приёмки."
+                    ),
+                    meta={"link": "/mto?tab=returns"},
+                )
+            return
+        status_text = RETURN_STATUS_TEXT.get(ret.status, ret.status)
+        title = f"Возврат {ret.number}: {status_text}"
+        message = (
+            f"Возврат {ret.number} {status_text}"
+            f"{' кладовщиком ' + (ret.accepted_by_name or '') if ret.status == 'accepted' else ''}. "
+            f"({now_str})"
+        )
+        await repo.create(
+            user_id=ret.installer_id,
+            type="return_request",
+            title=title,
+            message=message,
+            meta={"link": "/my-issues"},
+        )
+    except Exception as exc:  # noqa: BLE001 — уведомления не должны ломать API
+        logger.warning("Failed to notify return users: %s", exc)
+
+
+@router.get("/returns", response_model=list[ReturnRequestResponse])
+async def list_return_requests(
+    status: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    if not _can_read_returns(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостаточно прав доступа для этого раздела",
+        )
+    query = select(ReturnRequest).order_by(ReturnRequest.created_at.desc())
+    if status:
+        query = query.where(ReturnRequest.status == status)
+    if not has_permission(current_user, "srm.receipt.write"):
+        # Монтажник видит только свои возвраты
+        query = query.where(ReturnRequest.installer_id == current_user.id)
+    result = await db.execute(query)
+    return list(result.scalars().unique().all())
+
+
+@router.post(
+    "/returns", response_model=ReturnRequestResponse, status_code=status.HTTP_201_CREATED
+)
+async def create_return_request(
+    payload: ReturnRequestCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.returns.installer")),
+):
+    year = datetime.now().year
+    count_result = await db.execute(select(func.count(ReturnRequest.id)))
+    seq = count_result.scalar_one() + 1
+    item = ReturnRequest(
+        number=f"ВЗ-{year}-{seq:04d}",
+        installer_id=current_user.id,
+        installer_name=current_user.full_name or current_user.username or "—",
+        status="submitted",
+        reason=payload.reason,
+        items=[ReturnItem(**it.model_dump()) for it in payload.items],
+    )
+    db.add(item)
+    await db.commit()
+    item = await _load_return(db, item.id)
+    await _notify_return_users(db, item, kind="created")
+    return item
+
+
+@router.post("/returns/{return_id}/accept", response_model=ReturnRequestResponse)
+async def accept_return_request(
+    return_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.receipt.write")),
+):
+    """Кладовщик принимает возврат: остаток возвращается на склад."""
+    item = await _load_return(db, return_id)
+    if item.status != "submitted":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Принять можно только возврат в статусе «Ожидает приёмки»",
+        )
+    actor = _actor_name(current_user)
+    now = datetime.utcnow()
+    for it in item.items:
+        qty = float(it.quantity)
+        result = await db.execute(
+            select(WarehouseItem)
+            .where(WarehouseItem.name == it.name)
+            .with_for_update()
+        )
+        wh_items = list(result.scalars().all())
+        if wh_items:
+            wh = wh_items[0]
+            wh.quantity = float(wh.quantity) + qty
+            db.add(
+                StockMove(
+                    item_id=wh.id,
+                    change=qty,
+                    balance_after=float(wh.quantity),
+                    reason="return",
+                    request_number=item.number,
+                    comment="Возврат от монтажника",
+                    created_by=actor,
+                )
+            )
+        else:
+            # Позиции не было на складе — заводим автоматически
+            wh = WarehouseItem(name=it.name, unit=it.unit, quantity=qty)
+            db.add(wh)
+            await db.flush()
+            db.add(
+                StockMove(
+                    item_id=wh.id,
+                    change=qty,
+                    balance_after=qty,
+                    reason="return",
+                    request_number=item.number,
+                    comment="Возврат от монтажника (позиция заведена автоматически)",
+                    created_by=actor,
+                )
+            )
+    item.status = "accepted"
+    item.accepted_at = now
+    item.accepted_by_name = actor
+    await db.commit()
+    item = await _load_return(db, item.id)
+    await _notify_return_users(db, item, kind="accepted")
+    return item
+
+
+@router.post("/returns/{return_id}/cancel", response_model=ReturnRequestResponse)
+async def cancel_return_request(
+    return_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.returns.installer")),
+):
+    """Монтажник отменяет свой возврат, пока его не приняли."""
+    item = await _load_return(db, return_id)
+    if item.status != "submitted":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Отменить можно только возврат в статусе «Ожидает приёмки»",
+        )
+    if item.installer_id != current_user.id and current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Отменить можно только свой возврат",
+        )
+    item.status = "cancelled"
+    await db.commit()
+    item = await _load_return(db, item.id)
+    await _notify_return_users(db, item, kind="cancelled")
+    return item

@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileText, Package, Warehouse } from 'lucide-react';
+import { FileText, Package, Warehouse, Undo2 } from 'lucide-react';
 
 import { PageHeader } from '@/shared/components/PageHeader';
 import { useCan } from '@/shared/hooks/useCan';
 import InvoicesPage from '@/pages/srm/Invoices';
 import IssueRequestsPanel from '@/features/srm/components/IssueRequestsPanel';
 import WarehousePanel from '@/features/srm/components/WarehousePanel';
+import ReturnsPanel from '@/features/srm/components/ReturnsPanel';
 
-type MtoTab = 'invoices' | 'issues' | 'warehouse';
+type MtoTab = 'invoices' | 'issues' | 'warehouse' | 'returns';
 
 /**
  * Вкладка «МТО» для кладовщика: счета поставщиков и выдача оборудования
@@ -22,7 +23,12 @@ export default function MtoPage() {
 
   useEffect(() => {
     const t = searchParams.get('tab');
-    if (t === 'issues' || t === 'invoices' || (t === 'warehouse' && canStore)) {
+    if (
+      t === 'issues' ||
+      t === 'invoices' ||
+      (t === 'warehouse' && canStore) ||
+      (t === 'returns' && canStore)
+    ) {
       setTab(t as MtoTab);
     }
   }, [searchParams, canStore]);
@@ -36,7 +42,10 @@ export default function MtoPage() {
     { key: 'invoices', label: 'Счета', icon: FileText },
     { key: 'issues', label: 'Выдача оборудования', icon: Package },
     ...(canStore
-      ? [{ key: 'warehouse' as MtoTab, label: 'Склад', icon: Warehouse }]
+      ? [
+          { key: 'warehouse' as MtoTab, label: 'Склад', icon: Warehouse },
+          { key: 'returns' as MtoTab, label: 'Возвраты', icon: Undo2 },
+        ]
       : []),
   ];
 
@@ -70,6 +79,7 @@ export default function MtoPage() {
       {tab === 'invoices' && <InvoicesPage />}
       {tab === 'issues' && <IssueRequestsPanel />}
       {tab === 'warehouse' && <WarehousePanel />}
+      {tab === 'returns' && <ReturnsPanel />}
     </div>
   );
 }

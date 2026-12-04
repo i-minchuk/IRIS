@@ -416,7 +416,7 @@ class IssueRequestTransition(BaseModel):
 
 # ---------- Warehouse (склад) ----------
 
-STOCK_MOVE_REASON = Literal["create", "receipt", "issue", "adjust"]
+STOCK_MOVE_REASON = Literal["create", "receipt", "issue", "adjust", "return"]
 
 
 class WarehouseItemCreate(BaseModel):
@@ -474,3 +474,43 @@ class StockAvailability(BaseModel):
     unit: Optional[str] = None
     quantity: float
     matches: int  # сколько складских позиций совпало по наименованию
+
+
+# ---------- Returns (возврат оборудования на склад) ----------
+
+ReturnStatus = Literal["submitted", "accepted", "cancelled"]
+
+
+class ReturnItemCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=500)
+    quantity: float = Field(..., gt=0)
+    unit: str = Field("шт.", min_length=1, max_length=20)
+
+
+class ReturnItemResponse(ReturnItemCreate):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    return_id: int
+
+
+class ReturnRequestCreate(BaseModel):
+    """Монтажник оформляет возврат: брак, пересорт, неизрасходованный остаток."""
+
+    items: list[ReturnItemCreate] = Field(..., min_length=1)
+    reason: Optional[str] = Field(None, max_length=1000)
+
+
+class ReturnRequestResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    number: str
+    installer_id: int
+    installer_name: str
+    status: ReturnStatus
+    reason: Optional[str] = None
+    accepted_at: Optional[datetime] = None
+    accepted_by_name: Optional[str] = None
+    created_at: datetime
+    items: list[ReturnItemResponse] = Field(default_factory=list)

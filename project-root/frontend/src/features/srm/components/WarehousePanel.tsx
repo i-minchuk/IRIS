@@ -18,6 +18,7 @@ const MOVE_LABELS: Record<string, string> = {
   receipt: 'Приход',
   issue: 'Выдача',
   adjust: 'Корректировка',
+  return: 'Возврат от монтажника',
 };
 
 export default function WarehousePanel() {

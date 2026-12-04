@@ -1,5 +1,6 @@
 import { PageHeader } from '@/shared/components/PageHeader';
 import IssueRequestsPanel from '@/features/srm/components/IssueRequestsPanel';
+import ReturnsPanel from '@/features/srm/components/ReturnsPanel';
 
 /**
  * Страница «Мне выдано» для монтажника: заявки на выдачу оборудования,
@@ -13,6 +14,13 @@ export default function InstallerIssuesPage() {
         subtitle="Оборудование, выданное по заявкам ПТО: позиции, статусы и даты"
       />
       <IssueRequestsPanel />
+      <div className="mt-8">
+        <PageHeader
+          title="Возвраты на склад"
+          subtitle="Возврат оборудования при браке, пересорте или неизрасходованном остатке"
+        />
+        <ReturnsPanel />
+      </div>
     </div>
   );
 }

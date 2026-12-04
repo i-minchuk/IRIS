@@ -1,5 +1,5 @@
 import apiClient from '@/shared/api/client';
-import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice, IssueRequest, IssueRequestCreatePayload, IssueRequestUpdatePayload, IssueRequestStatus, WarehouseItem, WarehouseItemCreatePayload, WarehouseItemUpdatePayload, StockMove, StockAvailability } from '@/types/srm';
+import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice, IssueRequest, IssueRequestCreatePayload, IssueRequestUpdatePayload, IssueRequestStatus, WarehouseItem, WarehouseItemCreatePayload, WarehouseItemUpdatePayload, StockMove, StockAvailability, ReturnRequest, ReturnRequestCreatePayload } from '@/types/srm';
 
 /** Ответы backend /srm/* совпадают с типами из @/types/srm,
  * но date-поля могут прийти null — нормализуем в ''. */
@@ -311,5 +311,32 @@ export async function getStockAvailability(names: string[]): Promise<StockAvaila
   const { data } = await apiClient.get<StockAvailability[]>('/srm/warehouse/availability', {
     params,
   });
+  return data;
+}
+
+
+// ---------- Returns (возврат оборудования на склад) ----------
+
+export async function getReturnRequests(status?: string): Promise<ReturnRequest[]> {
+  const { data } = await apiClient.get<ReturnRequest[]>('/srm/returns', {
+    params: status ? { status } : {},
+  });
+  return data;
+}
+
+export async function createReturnRequest(
+  payload: ReturnRequestCreatePayload,
+): Promise<ReturnRequest> {
+  const { data } = await apiClient.post<ReturnRequest>('/srm/returns', payload);
+  return data;
+}
+
+export async function acceptReturnRequest(id: number): Promise<ReturnRequest> {
+  const { data } = await apiClient.post<ReturnRequest>(`/srm/returns/${id}/accept`);
+  return data;
+}
+
+export async function cancelReturnRequest(id: number): Promise<ReturnRequest> {
+  const { data } = await apiClient.post<ReturnRequest>(`/srm/returns/${id}/cancel`);
   return data;
 }

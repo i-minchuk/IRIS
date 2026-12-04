@@ -351,3 +351,53 @@ class StockMove(Base):
     )
 
     __table_args__ = (Index("ix_srm_stock_moves_item_id", "item_id"),)
+
+
+class ReturnRequest(Base):
+    """Возврат оборудования на склад (монтажник -> кладовщик).
+
+    Оформляется при браке, пересорте или возврате неизрасходованных
+    остатков. Кладовщик подтверждает приём — остаток возвращается на склад.
+    """
+
+    __tablename__ = "srm_return_requests"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(50))  # ВЗ-2026-0001
+    # Монтажник/бригада, которая возвращает оборудование
+    installer_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    installer_name: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(
+        String(50), default="submitted"
+    )  # submitted, accepted, cancelled
+    reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # брак, остаток, ...
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
+    accepted_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    accepted_by_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow
+    )
+
+    __table_args__ = (Index("ix_srm_return_requests_status", "status"),)
+
+    items: Mapped[list["ReturnItem"]] = relationship(
+        "ReturnItem", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class ReturnItem(Base):
+    """Позиция возврата: наименование оборудования и количество."""
+
+    __tablename__ = "srm_return_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    return_id: Mapped[int] = mapped_column(
+        ForeignKey("srm_return_requests.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(String(500))
+    quantity: Mapped[float] = mapped_column(Numeric(15, 3))
+    unit: Mapped[str] = mapped_column(String(20), default="шт.")
