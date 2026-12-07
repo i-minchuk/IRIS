@@ -117,7 +117,32 @@ export interface Invoice {
   issue_date: string;
   due_date: string;
   paid_date?: string;
+  project_id?: number | null;
+  project_name?: string | null;
   items?: InvoiceItem[];
+}
+
+/** Выигранный тендер как вариант проекта для счёта. */
+export interface WonProject {
+  id: number;
+  name: string;
+}
+
+/** Позиция прихода по оплаченному счёту. */
+export interface StockArrival {
+  id: number;
+  invoice_id: number;
+  invoice_number: string;
+  position: number;
+  item_name: string;
+  article?: string | null;
+  quantity: number;
+  unit: string;
+  project_id?: number | null;
+  project_name?: string | null;
+  status: 'expected' | 'received';
+  received_at?: string | null;
+  created_at: string;
 }
 
 
@@ -179,6 +204,8 @@ export interface WarehouseItem {
   article?: string | null;
   unit: string;
   quantity: number;
+  project_id?: number | null;
+  project_name?: string | null;
 }
 
 export interface StockMove {

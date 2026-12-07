@@ -348,6 +348,9 @@ class InvoiceBase(BaseModel):
     issue_date: Optional[datetime] = None
     due_date: Optional[datetime] = None
     paid_date: Optional[datetime] = None
+    # Проект из выигранных тендеров (под который заказан материал)
+    project_id: Optional[int] = None
+    project_name: Optional[str] = Field(None, max_length=255)
 
 
 class InvoiceCreate(InvoiceBase):
@@ -371,6 +374,8 @@ class InvoiceUpdate(BaseModel):
     issue_date: Optional[datetime] = None
     due_date: Optional[datetime] = None
     paid_date: Optional[datetime] = None
+    project_id: Optional[int] = None
+    project_name: Optional[str] = Field(None, max_length=255)
 
 
 class InvoiceResponse(InvoiceBase):
@@ -380,6 +385,29 @@ class InvoiceResponse(InvoiceBase):
     # Скрывается (None) для ролей без finance.read
     amount: Optional[float] = None
     items: list[InvoiceItemResponse] = []
+
+
+# ---------- StockArrival (приход по оплаченному счёту) ----------
+
+
+class StockArrivalResponse(BaseModel):
+    """Позиция прихода: ожидается от поставщика / принята на склад."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    invoice_id: int
+    invoice_number: str
+    position: int
+    item_name: str
+    article: Optional[str] = None
+    quantity: float
+    unit: str
+    project_id: Optional[int] = None
+    project_name: Optional[str] = None
+    status: str  # expected, received
+    received_at: Optional[datetime] = None
+    created_at: datetime
 
 
 # ---------- IssueRequest (выдача оборудования) ----------
@@ -477,6 +505,9 @@ class WarehouseItemResponse(BaseModel):
     article: Optional[str] = None
     unit: str
     quantity: float
+    # Проект, под который заведён остаток (при приходе по счёту с проектом)
+    project_id: Optional[int] = None
+    project_name: Optional[str] = None
 
 
 class StockReceipt(BaseModel):

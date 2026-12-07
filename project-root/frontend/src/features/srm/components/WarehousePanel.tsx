@@ -214,6 +214,7 @@ export default function WarehousePanel() {
                 <th className="text-left px-3 py-2 font-medium">Наименование</th>
                 <th className="text-left px-3 py-2 font-medium w-32">Артикул</th>
                 <th className="text-left px-3 py-2 font-medium w-20">Ед.</th>
+                <th className="text-left px-3 py-2 font-medium">Проект</th>
                 <th className="text-right px-3 py-2 font-medium w-32">Остаток</th>
                 <th className="text-right px-3 py-2 font-medium w-44">Действия</th>
               </tr>
@@ -229,6 +230,12 @@ export default function WarehousePanel() {
                     {it.article ?? '—'}
                   </td>
                   <td className="px-3 py-2" style={{ color: 'var(--text-secondary)' }}>{it.unit}</td>
+                  <td
+                    className="px-3 py-2 text-xs"
+                    style={{ color: it.project_name ? 'var(--text-secondary)' : 'var(--text-tertiary)' }}
+                  >
+                    {it.project_name ?? '—'}
+                  </td>
                   <td
                     className="px-3 py-2 text-right font-semibold"
                     style={{ color: Number(it.quantity) <= 0 ? 'var(--error)' : 'var(--text-primary)' }}

@@ -227,6 +227,10 @@ class Invoice(Base):
     paid_date: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Проект (заказан по выигранному тендеру; снапшот имени — в project_name).
+    # FK намеренно нет: проект выбирается из выигранных тендеров, а не из справочника проектов.
+    project_id: Mapped[Optional[int]] = mapped_column(nullable=True)
+    project_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow
@@ -345,6 +349,9 @@ class WarehouseItem(Base):
     article: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     unit: Mapped[str] = mapped_column(String(20), default="шт.")
     quantity: Mapped[float] = mapped_column(Numeric(15, 3), default=0)
+    # Проект, под который заведён остаток (при приходе по счёту с проектом)
+    project_id: Mapped[Optional[int]] = mapped_column(nullable=True)
+    project_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow
     )
@@ -380,6 +387,44 @@ class StockMove(Base):
     )
 
     __table_args__ = (Index("ix_srm_stock_moves_item_id", "item_id"),)
+
+
+class StockArrival(Base):
+    """Приход по оплаченному счёту: позиции, которые кладовщик ждёт от поставщика.
+
+    Создаётся автоматически при переводе счёта в статус «Оплачен».
+    Кладовщик нажимает «Приход» — позиция уходит на склад (остаток растёт)
+    и сохраняет привязку к проекту, под который заказывалась.
+    """
+
+    __tablename__ = "srm_stock_arrivals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    invoice_id: Mapped[int] = mapped_column(
+        ForeignKey("srm_invoices.id", ondelete="CASCADE")
+    )
+    invoice_number: Mapped[str] = mapped_column(String(100))
+    position: Mapped[int] = mapped_column(default=0)
+    item_name: Mapped[str] = mapped_column(String(500))
+    article: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    quantity: Mapped[float] = mapped_column(Numeric(15, 3))
+    unit: Mapped[str] = mapped_column(String(20), default="шт.")
+    project_id: Mapped[Optional[int]] = mapped_column(nullable=True)
+    project_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(20), default="expected"
+    )  # expected, received
+    received_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=datetime.utcnow
+    )
+
+    __table_args__ = (
+        Index("ix_srm_stock_arrivals_invoice_id", "invoice_id"),
+        Index("ix_srm_stock_arrivals_status", "status"),
+    )
 
 
 class ReturnRequest(Base):

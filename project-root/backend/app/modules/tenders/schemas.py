@@ -376,6 +376,15 @@ class PaginationParams(BaseModel):
     page_size: int = Field(20, ge=1, le=100)
 
 
+class WonProject(BaseModel):
+    """Выигранный тендер как вариант проекта для счетов МТО."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
 class PaginatedTenderList(BaseModel):
     """Paginated list of tenders."""
 

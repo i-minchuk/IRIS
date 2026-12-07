@@ -1,5 +1,5 @@
 import apiClient from '@/shared/api/client';
-import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice, IssueRequest, IssueRequestCreatePayload, IssueRequestUpdatePayload, IssueRequestStatus, WarehouseItem, WarehouseItemCreatePayload, WarehouseItemUpdatePayload, StockMove, StockAvailability, ReturnRequest, ReturnRequestCreatePayload } from '@/types/srm';
+import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice, IssueRequest, IssueRequestCreatePayload, IssueRequestUpdatePayload, IssueRequestStatus, WarehouseItem, WarehouseItemCreatePayload, WarehouseItemUpdatePayload, StockMove, StockAvailability, StockArrival, WonProject, ReturnRequest, ReturnRequestCreatePayload } from '@/types/srm';
 
 /** Ответы backend /srm/* совпадают с типами из @/types/srm,
  * но date-поля могут прийти null — нормализуем в ''. */
@@ -236,6 +236,26 @@ export async function updateInvoice(id: number, payload: InvoiceUpdatePayload): 
 
 export async function deleteInvoice(id: number): Promise<void> {
   await apiClient.delete(`/srm/invoices/${id}`);
+}
+
+// ---------- Arrivals (приход по оплаченным счетам) ----------
+
+export async function getArrivals(status?: string): Promise<StockArrival[]> {
+  const { data } = await apiClient.get<StockArrival[]>('/srm/arrivals', {
+    params: status ? { status } : {},
+  });
+  return data;
+}
+
+export async function receiveArrival(id: number): Promise<StockArrival> {
+  const { data } = await apiClient.post<StockArrival>(`/srm/arrivals/${id}/receive`);
+  return data;
+}
+
+/** Проекты из выигранных тендеров (для поля «Проект» в счёте). */
+export async function getWonProjects(): Promise<WonProject[]> {
+  const { data } = await apiClient.get<WonProject[]>('/srm/won-projects');
+  return data;
 }
 
 // ---------- Issue requests (выдача оборудования) ----------

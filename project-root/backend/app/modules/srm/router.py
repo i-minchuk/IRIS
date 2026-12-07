@@ -44,6 +44,7 @@ from app.modules.srm.models import (
     PurchaseRequest,
     ReturnItem,
     ReturnRequest,
+    StockArrival,
     StockMove,
     Supplier,
     WarehouseItem,
@@ -71,6 +72,7 @@ from app.modules.srm.schemas import (
     ReturnRequestCreate,
     ReturnRequestResponse,
     StockAdjust,
+    StockArrivalResponse,
     StockAvailability,
     StockMoveResponse,
     StockReceipt,
@@ -593,6 +595,8 @@ async def create_invoice(
         .options(selectinload(Invoice.items))
     )
     invoice = result.scalar_one()
+    await _ensure_arrivals(db, invoice)
+    await db.commit()
     _redact_invoice_items(invoice, current_user)
     return invoice
 
@@ -605,6 +609,7 @@ async def update_invoice(
     current_user: User = Depends(require_permission("srm.invoices.write")),
 ):
     invoice = await _get_or_404(db, Invoice, invoice_id, "Invoice not found")
+    prev_status = invoice.status
     _apply_update(invoice, data)
     await db.commit()
     result = await db.execute(
@@ -613,6 +618,9 @@ async def update_invoice(
         .options(selectinload(Invoice.items))
     )
     invoice = result.scalar_one()
+    if invoice.status == "paid" and prev_status != "paid":
+        await _ensure_arrivals(db, invoice)
+        await db.commit()
     _redact_invoice_items(invoice, current_user)
     return redact_finance(invoice, InvoiceResponse, current_user)
 
@@ -632,6 +640,67 @@ async def delete_invoice(
 # ---------- Issue requests (выдача оборудования: ПТО -> кладовщик -> монтажники -> списание) ----------
 
 logger = logging.getLogger(__name__)
+
+
+async def _notify_storekeepers_arrival(
+    db: AsyncSession, invoice: Invoice, count: int
+) -> None:
+    """Кладовщики узнают, что по оплаченному счёту едет оборудование."""
+    try:
+        from app.modules.gamification.repository import NotificationRepository
+
+        repo = NotificationRepository(db)
+        result = await db.execute(
+            select(User).where(User.role == "storekeeper", User.is_active.is_(True))
+        )
+        project = invoice.project_name or "без проекта"
+        for user in result.scalars().all():
+            await repo.create(
+                user_id=user.id,
+                type="stock_arrival",
+                title=f"Ожидается приход по счёту {invoice.number}",
+                message=(
+                    f"Счёт {invoice.number} оплачен — к получению {count} поз. "
+                    f"(проект: {project})"
+                ),
+                meta={"link": "/mto?tab=arrivals"},
+            )
+    except Exception as exc:  # noqa: BLE001 — уведомления не должны ломать API
+        logger.warning("Failed to notify storekeepers about arrival: %s", exc)
+
+
+async def _ensure_arrivals(db: AsyncSession, invoice: Invoice) -> None:
+    """Оплаченный счёт -> позиции прихода, который ждёт кладовщик.
+
+    Идемпотентно: повторный вызов для того же счёта ничего не создаёт.
+    """
+    if invoice.status != "paid":
+        return
+    result = await db.execute(
+        select(func.count(StockArrival.id)).where(
+            StockArrival.invoice_id == invoice.id
+        )
+    )
+    if result.scalar():
+        return
+    items = list(getattr(invoice, "items", []) or [])
+    if not items:
+        return
+    for idx, it in enumerate(items):
+        db.add(
+            StockArrival(
+                invoice_id=invoice.id,
+                invoice_number=invoice.number,
+                position=idx,
+                item_name=it.name,
+                article=it.article,
+                quantity=float(it.quantity),
+                unit=it.unit,
+                project_id=invoice.project_id,
+                project_name=invoice.project_name,
+            )
+        )
+    await _notify_storekeepers_arrival(db, invoice, len(items))
 
 # Целевой статус -> (допустимые исходные статусы, требуемое право, текст для уведомления)
 ISSUE_TRANSITIONS = {
@@ -1121,6 +1190,82 @@ async def stock_availability(
             )
         )
     return result
+
+
+# ---------- Arrivals (приход по оплаченным счетам: кладовщик принимает на склад) ----------
+
+
+@router.get("/arrivals", response_model=list[StockArrivalResponse])
+async def list_arrivals(
+    status: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Ожидаемые и принятые позиции прихода (ожидание — первыми)."""
+    if not _can_read_stock(current_user):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостаточно прав доступа для этого раздела",
+        )
+    query = select(StockArrival)
+    if status:
+        query = query.where(StockArrival.status == status)
+    query = query.order_by(StockArrival.status.asc(), StockArrival.created_at.desc())
+    result = await db.execute(query)
+    return list(result.scalars().all())
+
+
+@router.post("/arrivals/{arrival_id}/receive", response_model=StockArrivalResponse)
+async def receive_arrival(
+    arrival_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("srm.receipt.write")),
+):
+    """Кладовщик нажал «Приход»: позиция уходит на склад с привязкой к проекту."""
+    arrival = await _get_or_404(db, StockArrival, arrival_id, "Позиция прихода не найдена")
+    if arrival.status == "received":
+        return arrival
+    arrival.status = "received"
+    arrival.received_at = datetime.utcnow()
+
+    result = await db.execute(
+        select(WarehouseItem).where(
+            WarehouseItem.name == arrival.item_name,
+            WarehouseItem.unit == arrival.unit,
+        )
+    )
+    item = result.scalar_one_or_none()
+    if item:
+        item.quantity = float(item.quantity) + float(arrival.quantity)
+        if item.article is None and arrival.article:
+            item.article = arrival.article
+        if item.project_id is None and arrival.project_id:
+            item.project_id = arrival.project_id
+            item.project_name = arrival.project_name
+    else:
+        item = WarehouseItem(
+            name=arrival.item_name,
+            article=arrival.article,
+            unit=arrival.unit,
+            quantity=float(arrival.quantity),
+            project_id=arrival.project_id,
+            project_name=arrival.project_name,
+        )
+        db.add(item)
+        await db.flush()
+    db.add(
+        StockMove(
+            item_id=item.id,
+            change=float(arrival.quantity),
+            balance_after=float(item.quantity),
+            reason="receipt",
+            comment=f"Приход по счёту {arrival.invoice_number}",
+            created_by=_actor_name(current_user),
+        )
+    )
+    await db.commit()
+    await db.refresh(arrival)
+    return arrival
 
 
 # ---------- Returns (возврат оборудования на склад: монтажник -> кладовщик) ----------

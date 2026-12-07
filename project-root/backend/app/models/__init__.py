@@ -117,6 +117,7 @@ from app.modules.srm.models import (  # noqa
     IssueItem,
     WarehouseItem,
     StockMove,
+    StockArrival,
     ReturnRequest,
     ReturnItem,
 )

@@ -84,6 +84,17 @@ api_router.include_router(
     tags=["Tenders Extended"],
     dependencies=[Depends(require_permission("tenders.read"))],
 )
+# Проекты из выигранных тендеров для МТО — отдельным префиксом /srm,
+# без гард tenders.read и _require_srm_access: эндпоинт проверяет права сам.
+from app.modules.tenders.router_projects import (  # noqa: E402
+    router as tenders_projects_router,
+)
+
+api_router.include_router(
+    tenders_projects_router,
+    prefix=f"{settings.API_V1_STR}/srm",
+    tags=["SRM"],
+)
 api_router.include_router(
     analytics_router,
     prefix=f"{settings.API_V1_STR}/analytics",

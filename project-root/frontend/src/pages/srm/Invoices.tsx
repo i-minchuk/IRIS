@@ -4,7 +4,8 @@ import { useSRMStore } from '@/stores/srmStore';
 import { useCan } from '@/shared/hooks/useCan';
 import SrmFormModal, { type SrmField } from '@/features/srm/components/SrmFormModal';
 import InvoiceItemsEditor, { type InvoiceItemDraft, emptyItem } from '@/features/srm/components/InvoiceItemsEditor';
-import { createInvoice, updateInvoice, type InvoiceCreatePayload } from '@/features/srm/api/srmApi';
+import { createInvoice, updateInvoice, getWonProjects, type InvoiceCreatePayload } from '@/features/srm/api/srmApi';
+import type { WonProject } from '@/types/srm';
 import type { Invoice, InvoiceStatus } from '@/types/srm';
 import { FileText, PencilLine, AlertCircle, Wallet, Banknote, Plus, Send, ChevronDown, ChevronRight } from 'lucide-react';
 import { EmptyState } from '@/components/ui';
@@ -82,6 +83,7 @@ export default function InvoicesPage() {
   const [prefillRequestId, setPrefillRequestId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [itemDrafts, setItemDrafts] = useState<InvoiceItemDraft[]>([emptyItem()]);
+  const [wonProjects, setWonProjects] = useState<WonProject[]>([]);
 
   // Сброс позиций при открытии формы нового счёта
   useEffect(() => {
@@ -93,6 +95,8 @@ export default function InvoicesPage() {
     fetchContracts();
     fetchOrders();
     fetchPurchaseRequests();
+    // Проекты для счёта — из выигранных тендеров
+    getWonProjects().then(setWonProjects).catch(() => setWonProjects([]));
   }, [fetchInvoices, fetchContracts, fetchOrders, fetchPurchaseRequests]);
 
   // Автооткрытие модалки создания счёта при переходе из МТО
@@ -124,6 +128,10 @@ export default function InvoicesPage() {
       defaultValue: prefillRequestId ?? undefined,
       options: purchaseRequests.map(r => ({ value: String(r.id), label: `${r.number || `#${r.id}`} — ${r.title}` })),
     },
+    {
+      key: 'project_id', label: 'Проект (выигранный тендер)', type: 'select',
+      options: wonProjects.map(p => ({ value: String(p.id), label: p.name })),
+    },
     { key: 'amount', label: 'Сумма', type: 'number', placeholder: '0 — заполнится из позиций' },
     {
       key: 'currency', label: 'Валюта', type: 'select', required: true, defaultValue: 'RUB',
@@ -136,7 +144,7 @@ export default function InvoicesPage() {
     },
     { key: 'issue_date', label: 'Дата выставления', type: 'date' },
     { key: 'due_date', label: 'Оплатить до', type: 'date' },
-  ], [contracts, orders, purchaseRequests, prefillRequestId]);
+  ], [contracts, orders, purchaseRequests, prefillRequestId, wonProjects]);
 
   const handleFieldChange = (key: string, value: string, setValue: (k: string, v: string) => void) => {
     if (key === 'contract_id') {
@@ -181,6 +189,7 @@ export default function InvoicesPage() {
       }))
       .filter((it) => it.name);
     const itemsTotal = items.reduce((s, it) => s + (it.price ?? 0) * it.quantity, 0);
+    const project = wonProjects.find((p) => String(p.id) === values.project_id);
     const payload = {
       number: values.number.trim(),
       supplier_name: values.supplier_name ?? '',
@@ -189,6 +198,7 @@ export default function InvoicesPage() {
       amount: parseFloat(values.amount) || itemsTotal || 0,
       currency: values.currency || 'RUB',
       items,
+      ...(project ? { project_id: project.id, project_name: project.name } : {}),
       ...(values.order_id ? { order_id: Number(values.order_id) } : {}),
       ...(values.issue_date ? { issue_date: values.issue_date } : {}),
       ...(values.due_date ? { due_date: values.due_date } : {}),
@@ -379,6 +389,7 @@ export default function InvoicesPage() {
                   </div>
                   <div className="text-base md:text-lg font-medium leading-relaxed mt-1 mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                     {invoice.supplier_name} • Выставлен: {formatDate(invoice.issue_date)} • Оплата до: {formatDate(invoice.due_date)}
+                    {invoice.project_name ? ` • Проект: ${invoice.project_name}` : ''}
                   </div>
                 </div>
               </div>
