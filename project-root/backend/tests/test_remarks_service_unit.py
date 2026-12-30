@@ -133,7 +133,8 @@ async def test_create_remark_success(svc):
     data = RemarkCreate(title="T", description="D")
     remark = await s.create_remark(data, author_id=1)
     assert remark is not None
-    db.add.assert_called_once()
+    # 1 вызов — само замечание, 2 — событие геймификации remark_created
+    assert db.add.call_count == 2
     db.commit.assert_awaited()
 
 

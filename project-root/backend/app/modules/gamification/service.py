@@ -32,6 +32,77 @@ def calculate_level(score: int) -> tuple[int, str, Optional[int]]:
     return len(LEVELS), LEVELS[-1][1], None
 
 
+# Складские бейджи: (badge_id, название, описание, событие, порог)
+# Начисляются автоматически при достижении порога по количеству событий.
+WAREHOUSE_BADGES = [
+    (
+        "accurate_receiver",
+        "Точный приёмщик",
+        "10 приёмок комплектующих на склад без ошибок",
+        "stock_received",
+        10,
+    ),
+    (
+        "picking_master",
+        "Мастер комплектации",
+        "25 заявок взято в комплектацию по проектам (включая ЗИП)",
+        "issue_picking_started",
+        25,
+    ),
+    (
+        "issue_pro",
+        "Надёжная выдача",
+        "20 выдач оборудования монтажным бригадам",
+        "issue_issued",
+        20,
+    ),
+    (
+        "return_pro",
+        "Приёмщик возвратов",
+        "10 возвратов от монтажников принято обратно на склад",
+        "return_accepted",
+        10,
+    ),
+    (
+        "careful_installer",
+        "Аккуратный монтажник",
+        "5 возвратов оформлено с указанием причины (брак/излишек)",
+        "return_submitted",
+        5,
+    ),
+    (
+        "productive_installer",
+        "Рукастый монтажник",
+        "10 комплектов оборудования принято в работу",
+        "issue_accepted",
+        10,
+    ),
+]
+
+# Прогресс бейджей: badge_id -> (тип события, порог, подпись счётчика).
+# Пороги совпадают с логикой выдачи (WAREHOUSE_BADGES и проверки в коде).
+BADGE_PROGRESS: dict = {
+    # Офисный контур
+    "first_project": ("project_created", 1, "Создано проектов"),
+    "reliable": ("task_completed", 5, "Задач закрыто"),
+    "speedster": ("document_created", 3, "Документов создано"),
+    "quality": ("document_approved", 10, "Документов согласовано"),
+    "marathon": ("time_session_closed", 50, "Дней с учётом времени"),
+    "on_time_approver": (
+        "workflow_step_approved_on_time",
+        10,
+        "Согласований в срок",
+    ),
+    # Складской контур
+    "accurate_receiver": ("stock_received", 10, "Приёмок на склад"),
+    "picking_master": ("issue_picking_started", 25, "Взято в комплектацию"),
+    "issue_pro": ("issue_issued", 20, "Выдано оборудования"),
+    "return_pro": ("return_accepted", 10, "Принято возвратов"),
+    "careful_installer": ("return_submitted", 5, "Возвратов с причиной"),
+    "productive_installer": ("issue_accepted", 10, "Принято в работу"),
+}
+
+
 class GamificationService:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -107,6 +178,11 @@ class GamificationService:
         )
         for i, entry in enumerate(entries, 1):
             entry["rank"] = i
+            # Уровень считаем на лету из суммы баллов — иначе фронт
+            # показывает «Уровень undefined»
+            _level, level_title, _next = calculate_level(entry.get("score") or 0)
+            entry["level"] = _level
+            entry["level_title"] = level_title or ""
         return entries
 
     async def award_event(
@@ -129,4 +205,29 @@ class GamificationService:
             )
         else:
             await self.metric_repo.create_or_update(user_id, total_points=points, xp=xp)
+        await self._maybe_award_warehouse_badges(user_id, event_type)
         return event
+
+    async def _maybe_award_warehouse_badges(
+        self, user_id: int, event_type: str
+    ) -> None:
+        """Выдать складской бейдж при достижении порога (однократно)."""
+        for badge_id, name, description, evt, threshold in WAREHOUSE_BADGES:
+            if evt != event_type:
+                continue
+            existing = {
+                b.badge_id for b in await self.badge_repo.get_user_badges(user_id)
+            }
+            if badge_id in existing:
+                continue
+            count = await self.event_repo.count_by_type(user_id, event_type)
+            if count >= threshold:
+                await self.badge_repo.award_badge(
+                    user_id, badge_id, name, description
+                )
+                await self.notif_repo.create(
+                    user_id,
+                    type="gamification",
+                    title=f"Новый бейдж: {name}",
+                    message=description,
+                )

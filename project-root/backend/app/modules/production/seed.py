@@ -272,7 +272,7 @@ NODES = [
     ),
     dict(
         id="task_kickoff",
-        label="Kick-off совещание",
+        label="Стартовое совещание",
         dept_key="sales",
         x=LX + 680,
         y=28,

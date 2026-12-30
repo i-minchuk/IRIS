@@ -97,7 +97,7 @@ export const ProductionControlPage: React.FC = () => {
     const map: Record<string, ProductionStage> = {
       'Участие в тендере': 'design',
       'Заключение договора': 'design',
-      'Kick-off совещание': 'design',
+      'Стартовое совещание': 'design',
       'Разработка ТЗ': 'kd_development',
       'Электрические схемы': 'kd_development',
       'Спецификация оборудования': 'kd_development',

@@ -14,6 +14,7 @@ import SessionList from '@/features/time_tracking/components/SessionList';
 import AnalyticsPanel from '@/features/time_tracking/components/AnalyticsPanel';
 import { adminApi, type AdminUser } from '@/features/auth/api/adminApi';
 import RegistrationTab from './Registration';
+import UsersRegistry from './UsersRegistry';
 import Achievements from '@/pages/Achievements';
 import type { TicketStatus } from '@/types/support';
 import {
@@ -21,12 +22,13 @@ import {
   MessageSquareWarning, CheckCircle2, CircleDot, Archive, ArchiveRestore, Award,
 } from 'lucide-react';
 
-type AdminTab = 'overview' | 'time' | 'achievements' | 'registration' | 'support';
+type AdminTab = 'overview' | 'users' | 'time' | 'achievements' | 'registration' | 'support';
 
 const TAB_COLOR = '#FF6B6B';
 
 const TABS = [
   { key: 'overview' as AdminTab, label: 'Обзор', icon: <LayoutDashboard size={16} />, color: TAB_COLOR },
+  { key: 'users' as AdminTab, label: 'Пользователи', icon: <Users size={16} />, color: TAB_COLOR },
   { key: 'time' as AdminTab, label: 'Учёт времени', icon: <Timer size={16} />, color: TAB_COLOR },
   { key: 'achievements' as AdminTab, label: 'Достижения', icon: <Award size={16} />, color: TAB_COLOR },
   { key: 'registration' as AdminTab, label: 'Регистрация', icon: <UserPlus size={16} />, color: TAB_COLOR },
@@ -256,7 +258,7 @@ function DashboardOverview() {
 
             {/* Incident severity bars */}
             <div>
-              <p className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>Инциденты по severity</p>
+              <p className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>Инциденты по критичности</p>
               <div className="space-y-1.5">
                 {incidentSeverityData.map(d => (
                   <div key={d.name} className="flex items-center gap-2">
@@ -596,6 +598,7 @@ export default function AdminDashboard() {
       <PageTabs tabs={TABS} active={activeTab} onChange={setActiveTab} color={TAB_COLOR} />
 
       {activeTab === 'overview' && <DashboardOverview />}
+      {activeTab === 'users' && <UsersRegistry />}
       {activeTab === 'time' && (
         <div className="space-y-6">
           <AnalyticsPanel />

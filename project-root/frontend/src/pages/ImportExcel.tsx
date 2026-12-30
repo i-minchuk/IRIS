@@ -165,12 +165,12 @@ async function parseExcelFile(file: File): Promise<{ sheets: ExcelSheet[] }> {
 
         resolve({ sheets });
       } catch (err) {
-        reject(err instanceof Error ? err : new Error('Failed to parse Excel file'));
+        reject(err instanceof Error ? err : new Error('Не удалось разобрать Excel-файл'));
       }
     };
 
     reader.onerror = () => {
-      reject(new Error('Failed to read file'));
+      reject(new Error('Не удалось прочитать файл'));
     };
 
     reader.readAsArrayBuffer(file);

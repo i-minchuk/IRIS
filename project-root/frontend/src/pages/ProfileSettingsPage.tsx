@@ -348,7 +348,7 @@ export default function ProfileSettingsPage() {
                       }}
                     >
                       {avatarUrl ? (
-                        <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                        <img src={avatarUrl} alt="Аватар" className="w-full h-full object-cover" />
                       ) : (
                         (() => {
                           const parts = profile.full_name.trim().split(/\s+/);
@@ -416,7 +416,7 @@ export default function ProfileSettingsPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Input label="Полное имя" value={profile.full_name} onChange={(e) => setProfile((p) => ({ ...p, full_name: e.target.value }))} error={errors.full_name} />
-                  <Input label="Email" type="email" value={profile.email} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} error={errors.email} />
+                  <Input label="Эл. почта" type="email" value={profile.email} onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))} error={errors.email} />
                   <Input label="Телефон" value={profile.phone} onChange={(e) => setProfile((p) => ({ ...p, phone: e.target.value }))} />
                   <Input label="Дата рождения" type="date" value={profile.birthdate} onChange={(e) => setProfile((p) => ({ ...p, birthdate: e.target.value }))} />
                   <Input label="Должность" value={profile.position} onChange={(e) => setProfile((p) => ({ ...p, position: e.target.value }))} />
@@ -459,7 +459,7 @@ export default function ProfileSettingsPage() {
                       style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}
                     >
                       <option value="ru">Русский</option>
-                      <option value="en">English</option>
+                      <option value="en">Английский</option>
                     </select>
                   </div>
 
@@ -472,28 +472,28 @@ export default function ProfileSettingsPage() {
                       className="w-full rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2"
                       style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-default)', color: 'var(--text-primary)' }}
                     >
-                      <option value="UTC">UTC (Coordinated Universal Time)</option>
-                      <option value="Europe/London">GMT — London</option>
-                      <option value="Europe/Paris">CET — Paris, Berlin, Rome</option>
-                      <option value="Europe/Helsinki">EET — Helsinki, Athens, Bucharest</option>
-                      <option value="Europe/Moscow">MSK — Moscow, Minsk</option>
-                      <option value="Asia/Dubai">GST — Dubai</option>
-                      <option value="Asia/Tashkent">UZT — Tashkent</option>
-                      <option value="Asia/Almaty">ALMT — Almaty</option>
-                      <option value="Asia/Tbilisi">GET — Tbilisi</option>
-                      <option value="Asia/Yerevan">AMT — Yerevan</option>
-                      <option value="Asia/Tehran">IRST — Tehran</option>
-                      <option value="Asia/Delhi">IST — Delhi, Mumbai</option>
-                      <option value="Asia/Shanghai">CST — Shanghai, Beijing</option>
-                      <option value="Asia/Tokyo">JST — Tokyo, Seoul</option>
-                      <option value="Asia/Singapore">SGT — Singapore</option>
-                      <option value="Australia/Sydney">AEST — Sydney, Melbourne</option>
-                      <option value="America/New_York">EST — New York, Miami</option>
-                      <option value="America/Chicago">CST — Chicago, Dallas</option>
-                      <option value="America/Denver">MST — Denver, Phoenix</option>
-                      <option value="America/Los_Angeles">PST — Los Angeles, Seattle</option>
-                      <option value="America/Toronto">EST — Toronto</option>
-                      <option value="America/Sao_Paulo">BRT — São Paulo</option>
+                      <option value="UTC">UTC (всемирное координированное время)</option>
+                      <option value="Europe/London">GMT — Лондон</option>
+                      <option value="Europe/Paris">CET — Париж, Берлин, Рим</option>
+                      <option value="Europe/Helsinki">EET — Хельсинки, Афины, Бухарест</option>
+                      <option value="Europe/Moscow">MSK — Москва, Минск</option>
+                      <option value="Asia/Dubai">GST — Дубай</option>
+                      <option value="Asia/Tashkent">UZT — Ташкент</option>
+                      <option value="Asia/Almaty">ALMT — Алматы</option>
+                      <option value="Asia/Tbilisi">GET — Тбилиси</option>
+                      <option value="Asia/Yerevan">AMT — Ереван</option>
+                      <option value="Asia/Tehran">IRST — Тегеран</option>
+                      <option value="Asia/Delhi">IST — Дели, Мумбаи</option>
+                      <option value="Asia/Shanghai">CST — Шанхай, Пекин</option>
+                      <option value="Asia/Tokyo">JST — Токио, Сеул</option>
+                      <option value="Asia/Singapore">SGT — Сингапур</option>
+                      <option value="Australia/Sydney">AEST — Сидней, Мельбурн</option>
+                      <option value="America/New_York">EST — Нью-Йорк, Майами</option>
+                      <option value="America/Chicago">CST — Чикаго, Даллас</option>
+                      <option value="America/Denver">MST — Денвер, Финикс</option>
+                      <option value="America/Los_Angeles">PST — Лос-Анджелес, Сиэтл</option>
+                      <option value="America/Toronto">EST — Торонто</option>
+                      <option value="America/Sao_Paulo">BRT — Сан-Паулу</option>
                     </select>
                   </div>
                 </div>

@@ -444,6 +444,11 @@ class ReturnRequest(Base):
     status: Mapped[str] = mapped_column(
         String(50), default="submitted"
     )  # submitted, accepted, cancelled
+    # Тип возврата: defect (брак) / excess (излишек, неизрасходованный остаток)
+    kind: Mapped[str] = mapped_column(String(20), default="excess")
+    # Проект из заявки на выдачу (для истории «выдано -> возвращено» у ПТО)
+    project_id: Mapped[Optional[int]] = mapped_column(nullable=True)
+    project_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # брак, остаток, ...
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow

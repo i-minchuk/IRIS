@@ -51,7 +51,7 @@ export default function LandingPage() {
     { icon: <FolderKanban size={18} />, title: 'Управление проектами', lines: ['Контроль сроков,', 'ресурсов и рисков'] },
     { icon: <Gavel size={18} />, title: 'Тендерный отдел', lines: ['Подготовка КД', 'и спецификаций'] },
     { icon: <Archive size={18} />, title: 'Архив и шаблоны', lines: ['Типовые решения', 'и ревизии'] },
-    { icon: <ShieldCheck size={18} />, title: 'Замечания и согласования', lines: ['Workflow', 'внутри компании'] },
+    { icon: <ShieldCheck size={18} />, title: 'Замечания и согласования', lines: ['Маршруты', 'внутри компании'] },
     { icon: <Zap size={18} />, title: 'AI-ассистент', lines: ['Проверка документов', 'и рекомендации'] },
   ];
 

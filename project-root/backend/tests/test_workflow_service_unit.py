@@ -326,6 +326,12 @@ async def test_create_instance_with_role_assignees(svc, monkeypatch):
     monkeypatch.setattr(
         "app.modules.workflow.service.notify_workflow_started", AsyncMock()
     )
+    # Геймификация не должна трогать мок-сессию в этом тесте
+    gam_cls = MagicMock()
+    gam_cls.return_value.award_event = AsyncMock()
+    monkeypatch.setattr(
+        "app.modules.gamification.service.GamificationService", gam_cls
+    )
     data = WorkflowInstanceCreate(template_id=1, document_id=1)
     inst = await s.create_instance(data, started_by=1)
     assert inst is not None

@@ -1,3 +1,4 @@
+import datetime as dt
 from datetime import date, datetime
 from typing import Optional
 
@@ -7,12 +8,30 @@ from pydantic import BaseModel, ConfigDict, Field
 class CalendarEventBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     date: date
+    # Второй период: событие действует с date по end_date включительно
+    end_date: Optional[date] = None
     type: str = "personal"
     description: Optional[str] = None
 
 
 class CalendarEventCreate(CalendarEventBase):
     pass
+
+
+class CalendarEventUpdate(BaseModel):
+    """Редактирование события: все поля необязательны.
+
+    end_date=None в теле запроса явно сбрасывает период (событие становится
+    однодневным); отсутствие поля — период не меняется.
+    """
+
+    # NB: поле называется `date`, поэтому аннотации — через `datetime.date`,
+    # иначе pydantic v2 резолвит `date` из namespace класса (дефолт None).
+    title: Optional[str] = Field(None, min_length=1, max_length=255)
+    date: Optional[dt.date] = None
+    end_date: Optional[dt.date] = None
+    type: Optional[str] = None
+    description: Optional[str] = None
 
 
 class CalendarEventOut(CalendarEventBase):
@@ -32,6 +51,7 @@ class CalendarEventResponse(BaseModel):
     id: str
     title: str
     date: date
+    end_date: Optional[date] = None
     type: str
     is_global: bool
     is_editable: bool

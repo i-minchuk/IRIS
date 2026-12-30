@@ -241,6 +241,7 @@ export type WarehouseItemUpdatePayload = Partial<Pick<WarehouseItem, 'name' | 'a
 // ---------- Returns (возврат оборудования на склад) ----------
 
 export type ReturnStatus = 'submitted' | 'accepted' | 'cancelled';
+export type ReturnKind = 'defect' | 'excess';
 
 export interface ReturnItem {
   id: number;
@@ -256,7 +257,10 @@ export interface ReturnRequest {
   installer_id: number;
   installer_name: string;
   status: ReturnStatus;
+  kind: ReturnKind;
   reason?: string | null;
+  project_id?: number | null;
+  project_name?: string | null;
   accepted_at?: string | null;
   accepted_by_name?: string | null;
   created_at: string;
@@ -265,5 +269,34 @@ export interface ReturnRequest {
 
 export type ReturnRequestCreatePayload = {
   items: { name: string; quantity: number; unit: string }[];
+  kind: ReturnKind;
   reason?: string;
+  project_id?: number;
+  project_name?: string;
 };
+
+/** Оборудование монтажника, принятое в работу (агрегат по заявкам). */
+export interface MyEquipmentItem {
+  name: string;
+  unit: string;
+  quantity: number;
+  requests: string[];
+  project_name?: string | null;
+}
+
+// ---------- История возвратов по заявке (выдано -> возвращено) ----------
+
+/** Итог по позиции заявки: сколько выдано и сколько возвращено по проекту. */
+export interface IssueReturnSummary {
+  name: string;
+  unit?: string | null;
+  issued: number;
+  returned_accepted: number;
+  returned_pending: number;
+}
+
+/** История возвратов по проекту заявки: итоги по позициям + список возвратов. */
+export interface IssueRequestReturns {
+  totals: IssueReturnSummary[];
+  returns: ReturnRequest[];
+}

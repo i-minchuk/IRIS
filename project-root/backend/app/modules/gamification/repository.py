@@ -51,6 +51,16 @@ class GamificationEventRepository:
         )
         return result.scalar_one()
 
+    async def count_by_type(self, user_id: int, event_type: str) -> int:
+        """Количество событий заданного типа у пользователя (для бейджей)."""
+        result = await self.db.execute(
+            select(func.count(GamificationEvent.id)).where(
+                GamificationEvent.user_id == user_id,
+                GamificationEvent.event_type == event_type,
+            )
+        )
+        return result.scalar_one() or 0
+
     async def get_all_users_scores(self, exclude_roles: list[str] = None) -> list[dict]:
         """Get all users with their total scores in a single JOIN query."""
         from app.modules.auth.models import User
@@ -353,7 +363,7 @@ class NotificationRepository:
         result = await self.db.execute(
             select(func.count(Notification.id)).where(
                 Notification.user_id == user_id,
-                Notification.is_read is False,
+                Notification.is_read == False,  # noqa: E712
             )
         )
         return result.scalar_one()

@@ -1,5 +1,5 @@
 import apiClient from '@/shared/api/client';
-import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice, IssueRequest, IssueRequestCreatePayload, IssueRequestUpdatePayload, IssueRequestStatus, WarehouseItem, WarehouseItemCreatePayload, WarehouseItemUpdatePayload, StockMove, StockAvailability, StockArrival, WonProject, ReturnRequest, ReturnRequestCreatePayload } from '@/types/srm';
+import type { Supplier, Customer, PurchaseRequest, Contract, PurchaseOrder, Invoice, IssueRequest, IssueRequestCreatePayload, IssueRequestUpdatePayload, IssueRequestStatus, WarehouseItem, WarehouseItemCreatePayload, WarehouseItemUpdatePayload, StockMove, StockAvailability, StockArrival, WonProject, ReturnRequest, ReturnRequestCreatePayload, MyEquipmentItem, IssueRequestReturns } from '@/types/srm';
 
 /** Ответы backend /srm/* совпадают с типами из @/types/srm,
  * но date-поля могут прийти null — нормализуем в ''. */
@@ -272,6 +272,12 @@ export async function getIssueRequest(id: number): Promise<IssueRequest> {
   return data;
 }
 
+/** История «выдано -> возвращено» по проекту заявки (для повторной комплектации). */
+export async function getIssueRequestReturns(id: number): Promise<IssueRequestReturns> {
+  const { data } = await apiClient.get<IssueRequestReturns>(`/srm/issue-requests/${id}/returns`);
+  return data;
+}
+
 export async function createIssueRequest(payload: IssueRequestCreatePayload): Promise<IssueRequest> {
   const { data } = await apiClient.post<IssueRequest>('/srm/issue-requests', payload);
   return data;
@@ -341,6 +347,12 @@ export async function getReturnRequests(status?: string): Promise<ReturnRequest[
   const { data } = await apiClient.get<ReturnRequest[]>('/srm/returns', {
     params: status ? { status } : {},
   });
+  return data;
+}
+
+/** Оборудование монтажника, принятое в работу — источник позиций для возврата. */
+export async function getMyEquipment(): Promise<MyEquipmentItem[]> {
+  const { data } = await apiClient.get<MyEquipmentItem[]>('/srm/returns/my-equipment');
   return data;
 }
 

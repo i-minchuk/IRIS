@@ -97,46 +97,13 @@ export default function Achievements() {
     profileData: GamificationProfile,
     badgesData: BadgeType[],
   ) => {
-    // Упрощённая логика на основе score + наличия бейджа.
-    // Когда появятся реальные метрики с бэка, сюда можно подставить другие поля.
+    // Реальный прогресс приходит с бэкенда (/gamification/badges):
+    // current/threshold — счётчики событий, earned — факт выдачи бейджа.
     const progress: BadgeProgress[] = badgesData.map(badge => {
-      let current = 0;
-      let target = 1;
       const hasBadge = profileData.badges.includes(badge.id);
-
-      switch (badge.id) {
-        case 'first_project':
-          current = profileData.score >= 50 ? 1 : 0;
-          target = 1;
-          break;
-        case 'reliable':
-          current = Math.min(5, Math.floor(profileData.score / 20));
-          target = 5;
-          break;
-        case 'speedster':
-          current = Math.min(3, Math.floor(profileData.score / 30));
-          target = 3;
-          break;
-        case 'quality':
-          current = Math.min(10, Math.floor(profileData.score / 15));
-          target = 10;
-          break;
-        case 'marathon':
-          current = Math.min(50, Math.floor(profileData.score / 2));
-          target = 50;
-          break;
-        case 'on_time_approver': {
-          const stats = profileData.workflow_stats;
-          current = Math.min(10, stats?.on_time_approvals ?? 0);
-          target = 10;
-          break;
-        }
-        default:
-          current = hasBadge ? 1 : 0;
-          target = 1;
-      }
-
-      const isCompleted = hasBadge || current >= target;
+      const current = badge.current ?? 0;
+      const target = badge.threshold ?? 1;
+      const isCompleted = badge.earned ?? hasBadge;
       const progressPct = Math.min(100, (current / target) * 100 || 0);
 
       return {
@@ -502,7 +469,7 @@ export default function Achievements() {
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {completedBadges.map(({ badge }) => (
+            {completedBadges.map(({ badge, current, target }) => (
               <Card
                 key={badge.id}
                 className="p-6 border-2 border-green-200 flex items-center gap-4"
@@ -517,6 +484,11 @@ export default function Achievements() {
                   <p className="text-sm text-gray-600 dark:text-gray-400">
                     {badge.desc}
                   </p>
+                  {badge.progress_label && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {badge.progress_label}: {current}/{target}
+                    </p>
+                  )}
                   <span className="mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium bg-green-100 text-green-700 border border-green-200">
                     Получен
                   </span>
@@ -559,7 +531,9 @@ export default function Achievements() {
                   </div>
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
-                      <span className="text-gray-600 dark:text-gray-400">Прогресс</span>
+                      <span className="text-gray-600 dark:text-gray-400">
+                        {badge.progress_label ?? 'Прогресс'}
+                      </span>
                       <span className="font-medium text-gray-800 dark:text-gray-200">
                         {current}/{target}
                       </span>
@@ -592,7 +566,7 @@ export default function Achievements() {
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {lockedBadges.map(({ badge }) => (
+            {lockedBadges.map(({ badge, current, target }) => (
               <Card
                 key={badge.id}
                 className="p-6 bg-gray-50 dark:bg-gray-900 text-gray-600 dark:text-gray-400 flex items-center gap-4 opacity-80"
@@ -607,6 +581,11 @@ export default function Achievements() {
                   <p className="text-sm text-gray-500 dark:text-gray-400">
                     {badge.desc}
                   </p>
+                  {badge.progress_label && (
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {badge.progress_label}: {current}/{target}
+                    </p>
+                  )}
                   <span className="mt-2 inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium bg-gray-200 text-gray-600 dark:text-gray-400 border border-gray-300 dark:border-gray-600">
                     Заблокирован
                   </span>

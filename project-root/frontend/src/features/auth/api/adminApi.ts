@@ -8,14 +8,22 @@ export interface AdminUser {
   role: string;
   is_active: boolean;
   is_superuser: boolean;
+  is_verified?: boolean;
+  totp_enabled?: boolean;
+  birthdate?: string | null;
+  telegram_chat_id?: string | null;
+  /** Эффективные права доступа (RBAC, /auth/users). '*' = полный доступ. */
+  permissions?: string[];
   created_at: string;
 }
 
 export interface UserUpdatePayload {
   email?: string;
-  username?: string;
-  full_name?: string;
+  username?: string | null;
+  full_name?: string | null;
   role?: string;
+  birthdate?: string | null;
+  telegram_chat_id?: string | null;
   is_active?: boolean;
   is_superuser?: boolean;
   password?: string;
@@ -35,7 +43,7 @@ export interface EmployeeProfile {
   position?: string;
   department?: string;
   phone?: string;
-  hire_date?: string;
+  hire_date?: string | null;
   skills?: string[];
   certifications?: string[];
   notes?: string;

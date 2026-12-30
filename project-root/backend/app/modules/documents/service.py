@@ -201,6 +201,18 @@ class DocumentService:
         # Уведомляем исполнителей о назначении документа в работу
         await self._notify_assignees(doc, doc.assignee_ids or [], user_id)
 
+        # Геймификация: баллы автору за создание документа
+        try:
+            await GamificationService(self.db).award_event(
+                user_id=user_id,
+                event_type="document_created",
+                points=5,
+                xp=5,
+                comment=f"Создан документ: {doc.number or doc.name}",
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Gamification award failed for doc %s: %s", doc.id, exc)
+
         return {
             "id": doc.id,
             "number": doc.number,
@@ -671,6 +683,20 @@ class DocumentService:
         await self.index_document(
             document_id, file_stream=file_stream, file_name=file_name
         )
+
+        # Геймификация: баллы за загрузку файла документа
+        try:
+            await GamificationService(self.db).award_event(
+                user_id=user_id,
+                event_type="file_uploaded",
+                points=5,
+                xp=5,
+                comment=f"Загружен файл документа: {file_name}",
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "Gamification award failed for doc %s: %s", document_id, exc
+            )
 
         return {
             "document_id": document_id,

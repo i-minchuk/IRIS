@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Package, Plus, ChevronDown, ChevronUp, X, Pencil, Trash2,
-  CheckCircle2, Truck, Archive, ClipboardList, Wrench, Search,
+  CheckCircle2, Truck, Archive, ClipboardList, Wrench, Search, Undo2,
 } from 'lucide-react';
 
 import { Card, Badge, EmptyState } from '@/components/ui';
@@ -12,13 +12,17 @@ import { getEmployeeDirectory } from '@/features/users/api/users';
 import type { EmployeeContact } from '@/features/users/api/users';
 import { getProjects } from '@/features/projects/api/projects';
 import type { Project } from '@/features/projects/api/projects';
-import type { IssueRequest, IssueRequestStatus } from '@/types/srm';
+import type {
+  IssueRequest, IssueRequestReturns, IssueRequestStatus,
+  ReturnKind, ReturnStatus,
+} from '@/types/srm';
 import {
   getIssueRequests,
   createIssueRequest,
   updateIssueRequest,
   transitionIssueRequest,
   getStockAvailability,
+  getIssueRequestReturns,
 } from '@/features/srm/api/srmApi';
 import type { StockAvailability } from '@/types/srm';
 
@@ -77,6 +81,26 @@ const STATUS_FILTERS: { key: IssueRequestStatus | 'all'; label: string }[] = [
   { key: 'cancelled', label: 'Отменена' },
 ];
 
+/** Подписи и цвета статусов возвратов в истории заявки. */
+const RETURN_STATUS_CONFIG: Record<
+  ReturnStatus,
+  { label: string; variant: 'info' | 'warning' | 'success' | 'neutral' | 'error' }
+> = {
+  submitted: { label: 'Ожидает приёмки', variant: 'warning' },
+  accepted: { label: 'Принят на склад', variant: 'success' },
+  cancelled: { label: 'Отменён', variant: 'error' },
+};
+
+/** Подписи и цвета типов возврата (брак / излишек). */
+const RETURN_KIND_CONFIG: Record<ReturnKind, { label: string; variant: 'error' | 'info' }> = {
+  defect: { label: 'Брак', variant: 'error' },
+  excess: { label: 'Излишек', variant: 'info' },
+};
+
+function formatQty(value: number): string {
+  return Number(value.toFixed(3)).toLocaleString('ru-RU');
+}
+
 function formatDate(value?: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
@@ -100,6 +124,9 @@ export default function IssueRequestsPanel() {
   const [issuing, setIssuing] = useState<IssueRequest | null>(null);
   const [issueAssigneeId, setIssueAssigneeId] = useState<string>('');
   const [availability, setAvailability] = useState<Record<string, StockAvailability>>({});
+  const [issuingReturns, setIssuingReturns] = useState<IssueRequestReturns | null>(null);
+  // История «выдано -> возвращено» по проекту заявки (кэш по id заявки)
+  const [returnsHistory, setReturnsHistory] = useState<Record<number, IssueRequestReturns>>({});
   const [projectId, setProjectId] = useState('');
   const [assigneeId, setAssigneeId] = useState<string>('');
   const [comment, setComment] = useState('');
@@ -240,6 +267,10 @@ export default function IssueRequestsPanel() {
       const updated = await transitionIssueRequest(req.id, target, assigneeId);
       toast.success(`Заявка ${req.number}: статус «${STATUS_CONFIG[target].label}»`);
       setRequests((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      // Обновляем историю возвратов по проекту заявки
+      getIssueRequestReturns(req.id)
+        .then((h) => setReturnsHistory((prev) => ({ ...prev, [req.id]: h })))
+        .catch(() => undefined);
     } catch (e) {
       const msg =
         (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail;
@@ -251,11 +282,13 @@ export default function IssueRequestsPanel() {
     setIssuing(req);
     setIssueAssigneeId(req.assignee_id ? String(req.assignee_id) : '');
     setAvailability({});
+    setIssuingReturns(null);
     getStockAvailability(req.items.map((it) => it.name))
       .then((rows) =>
         setAvailability(Object.fromEntries(rows.map((r) => [r.name, r]))),
       )
       .catch(() => setAvailability({}));
+    getIssueRequestReturns(req.id).then(setIssuingReturns).catch(() => setIssuingReturns(null));
   };
 
   const confirmIssuance = async () => {
@@ -277,12 +310,18 @@ export default function IssueRequestsPanel() {
     : [];
 
   const toggleExpand = (id: number) => {
+    const willOpen = !expanded.has(id);
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+    if (willOpen) {
+      getIssueRequestReturns(id)
+        .then((h) => setReturnsHistory((prev) => ({ ...prev, [id]: h })))
+        .catch(() => undefined);
+    }
   };
 
   return (
@@ -349,9 +388,9 @@ export default function IssueRequestsPanel() {
                   onClick={() => setStatusFilter(f.key)}
                   className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all"
                   style={{
-                    color: active ? '#0EA5E9' : 'var(--text-secondary)',
-                    backgroundColor: active ? 'rgba(14, 165, 233, 0.15)' : 'var(--bg-surface-2)',
-                    border: active ? '2px solid #0EA5E9' : '2px solid transparent',
+                    color: active ? '#0E7490' : 'var(--text-secondary)',
+                    backgroundColor: active ? 'rgba(14, 116, 144, 0.15)' : 'var(--bg-surface-2)',
+                    border: active ? '2px solid #0E7490' : '2px solid transparent',
                   }}
                 >
                   {f.label}
@@ -482,22 +521,93 @@ export default function IssueRequestsPanel() {
                       <thead>
                         <tr style={{ backgroundColor: 'var(--bg-surface-2)', color: 'var(--text-secondary)' }}>
                           <th className="text-left px-3 py-2 font-medium">Наименование</th>
-                          <th className="text-right px-3 py-2 font-medium w-28">Количество</th>
+                          <th className="text-right px-3 py-2 font-medium w-28">Выдано</th>
                           <th className="text-left px-3 py-2 font-medium w-20">Ед.</th>
+                          <th className="text-right px-3 py-2 font-medium w-40">Возвращено на склад</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {req.items.map((it) => (
-                          <tr key={it.id} style={{ borderTop: '1px solid var(--border-color)' }}>
-                            <td className="px-3 py-2" style={{ color: 'var(--text-primary)' }}>{it.name}</td>
-                            <td className="px-3 py-2 text-right" style={{ color: 'var(--text-primary)' }}>
-                              {Number(it.quantity).toLocaleString('ru-RU')}
-                            </td>
-                            <td className="px-3 py-2" style={{ color: 'var(--text-secondary)' }}>{it.unit}</td>
-                          </tr>
-                        ))}
+                        {req.items.map((it) => {
+                          const total = returnsHistory[req.id]?.totals.find(
+                            (t) => t.name === it.name,
+                          );
+                          return (
+                            <tr key={it.id} style={{ borderTop: '1px solid var(--border-color)' }}>
+                              <td className="px-3 py-2" style={{ color: 'var(--text-primary)' }}>{it.name}</td>
+                              <td className="px-3 py-2 text-right" style={{ color: 'var(--text-primary)' }}>
+                                {formatQty(Number(it.quantity))}
+                              </td>
+                              <td className="px-3 py-2" style={{ color: 'var(--text-secondary)' }}>{it.unit}</td>
+                              <td className="px-3 py-2 text-right text-xs">
+                                {total && (total.returned_accepted > 0 || total.returned_pending > 0) ? (
+                                  <span>
+                                    <span style={{ color: 'var(--success, #16a34a)' }}>
+                                      +{formatQty(total.returned_accepted)} принято
+                                    </span>
+                                    {total.returned_pending > 0 && (
+                                      <span style={{ color: '#d97706' }}>
+                                        {' '}• {formatQty(total.returned_pending)} ожидает
+                                      </span>
+                                    )}
+                                  </span>
+                                ) : (
+                                  <span style={{ color: 'var(--text-tertiary)' }}>—</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
+
+                    {(returnsHistory[req.id]?.returns.length ?? 0) > 0 && (
+                      <div
+                        className="px-3 py-2 border-t"
+                        style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-surface-2)' }}
+                      >
+                        <p
+                          className="text-xs font-medium mb-1.5 flex items-center gap-1"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          <Undo2 size={12} /> Возвраты по проекту (выдано → возвращено)
+                        </p>
+                        <div className="space-y-1">
+                          {returnsHistory[req.id].returns.map((ret) => {
+                            const rStatus = RETURN_STATUS_CONFIG[ret.status];
+                            const rKind = RETURN_KIND_CONFIG[ret.kind] ?? RETURN_KIND_CONFIG.excess;
+                            return (
+                              <div
+                                key={ret.id}
+                                className="flex items-center gap-2 flex-wrap text-xs"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                                  {ret.number}
+                                </span>
+                                <Badge variant={rStatus.variant}>{rStatus.label}</Badge>
+                                <Badge variant={rKind.variant}>{rKind.label}</Badge>
+                                <span>
+                                  {ret.installer_name} • {formatDate(ret.created_at)}
+                                  {ret.status === 'accepted' && ret.accepted_at
+                                    ? ` • принят ${formatDate(ret.accepted_at)} (${ret.accepted_by_name ?? '—'})`
+                                    : ''}
+                                </span>
+                                <span style={{ color: 'var(--text-tertiary)' }}>
+                                  {ret.items
+                                    .map((ri) => `${ri.name} — ${formatQty(Number(ri.quantity))} ${ri.unit}`)
+                                    .join('; ')}
+                                </span>
+                                {ret.reason && (
+                                  <span style={{ color: 'var(--text-tertiary)' }}>
+                                    Причина: {ret.reason}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </Card>
@@ -757,21 +867,41 @@ export default function IssueRequestsPanel() {
                   {issuing.items.map((it) => {
                     const a = availability[it.name];
                     const lack = !a || a.matches === 0 || a.quantity < Number(it.quantity);
+                    const ret = issuingReturns?.totals.find((t) => t.name === it.name);
+                    const hasReturns =
+                      ret && (ret.returned_accepted > 0 || ret.returned_pending > 0);
                     return (
-                      <div key={it.id} className="flex justify-between gap-2">
-                        <span style={{ color: 'var(--text-primary)' }}>{it.name}</span>
-                        <span
-                          style={{
-                            color: lack ? 'var(--error)' : 'var(--text-secondary)',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          нужно {Number(it.quantity).toLocaleString('ru-RU')} {it.unit}
-                          {' · '}
-                          {a && a.matches > 0
-                            ? `на складе ${a.quantity.toLocaleString('ru-RU')} ${a.unit ?? ''}`
-                            : 'на складе нет'}
-                        </span>
+                      <div key={it.id}>
+                        <div className="flex justify-between gap-2">
+                          <span style={{ color: 'var(--text-primary)' }}>{it.name}</span>
+                          <span
+                            style={{
+                              color: lack ? 'var(--error)' : 'var(--text-secondary)',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            нужно {formatQty(Number(it.quantity))} {it.unit}
+                            {' · '}
+                            {a && a.matches > 0
+                              ? `на складе ${formatQty(a.quantity)} ${a.unit ?? ''}`
+                              : 'на складе нет'}
+                          </span>
+                        </div>
+                        {hasReturns && (
+                          <div className="flex justify-between gap-2 pl-3" style={{ color: 'var(--text-tertiary)' }}>
+                            <span>
+                              возвращено по проекту:{' '}
+                              <span style={{ color: 'var(--success, #16a34a)' }}>
+                                +{formatQty(ret!.returned_accepted)} {it.unit} принято
+                              </span>
+                              {ret!.returned_pending > 0 && (
+                                <span style={{ color: '#d97706' }}>
+                                  {' '}• {formatQty(ret!.returned_pending)} {it.unit} ожидает приёмки
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

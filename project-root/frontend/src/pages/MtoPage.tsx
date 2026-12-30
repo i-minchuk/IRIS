@@ -69,7 +69,7 @@ export default function MtoPage() {
         }))}
         active={tab}
         onChange={(next) => switchTab(next as MtoTab)}
-        color="#0EA5E9"
+        color="#B45309"
       />
 
       {tab === 'invoices' && <InvoicesPage />}

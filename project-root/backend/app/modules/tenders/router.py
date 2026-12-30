@@ -1,5 +1,6 @@
 """Tenders API router."""
 
+import logging
 import os
 import uuid
 from datetime import date, datetime
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import invalidate_cache
 from app.core.config import settings
-from app.core.permissions import redact_finance
+from app.core.permissions import redact_finance, require_permission
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
@@ -40,7 +41,13 @@ from app.modules.tenders.schemas import (
     TenderUpdate,
 )
 
-router = APIRouter(tags=["tenders"])
+router = APIRouter(
+    tags=["tenders"],
+    # Весь контур тендеров — только для ролей с tenders.read
+    # (руководство, тендерный отдел/МТО, ГИП). Остальным тендеры не показываем.
+    dependencies=[Depends(require_permission("tenders.read"))],
+)
+logger = logging.getLogger(__name__)
 
 
 def _iso_or_none(dt: Optional[datetime]) -> Optional[str]:
@@ -357,6 +364,19 @@ async def create_tender(
     await db.refresh(tender)
     await invalidate_cache("cache:*trend*")
     await invalidate_cache("cache:*dashboard*")
+    # Геймификация: баллы за создание тендера
+    try:
+        from app.modules.gamification.service import GamificationService
+
+        await GamificationService(db).award_event(
+            user_id=current_user.id,
+            event_type="tender_created",
+            points=10,
+            xp=10,
+            comment=f"Создан тендер: {tender.name}",
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Gamification award failed for tender %s: %s", tender.id, exc)
     return TenderCreateResponse(
         id=tender.id,
         kp_number=tender.kp_number,
@@ -529,6 +549,26 @@ async def update_tender_stage(
     if data.probability is not None:
         tender.probability = data.probability
     await db.commit()
+
+    # Геймификация: баллы за продвижение тендера по этапу/статусу
+    if new_stage or new_status:
+        try:
+            from app.modules.gamification.service import GamificationService
+
+            await GamificationService(db).award_event(
+                user_id=current_user.id,
+                event_type="tender_stage_advanced",
+                points=5,
+                xp=5,
+                comment=(
+                    f"Тендер «{tender.name}»: этап {new_stage or tender.stage}"
+                    + (f", статус {new_status}" if new_status else "")
+                ),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "Gamification award failed for tender %s: %s", tender_id, exc
+            )
 
     # Auto-create project when tender is won and no project linked yet
     project_created = None

@@ -11,6 +11,8 @@ import {
   Archive, FolderOpen, FileText, AlertTriangle, ShoppingCart, Users,
   ListChecks, History, ChevronLeft, FileSignature, Send, Package,
 } from 'lucide-react';
+import { useAuthStore } from '@/features/auth/store/authStore';
+import { canSeeTenders } from '@/shared/constants/tenderVisibility';
 
 const TAB_COLOR = '#6B7280';
 
@@ -122,6 +124,9 @@ const EmptyRow: React.FC = () => (
 );
 
 const ArchivePage: React.FC = () => {
+  const role = useAuthStore((state) => state.user?.role);
+  // Тендеры в архиве — только для ролей, которым тендеры видны вообще
+  const canTenders = canSeeTenders(role);
   const [years, setYears] = useState<ArchiveYearItem[]>([]);
   const [selectedYear, setSelectedYear] = useState<number | null>(null);
   const [yearData, setYearData] = useState<YearArchive | null>(null);
@@ -169,7 +174,7 @@ const ArchivePage: React.FC = () => {
           <Archive size={18} style={{ color: TAB_COLOR }} />
           <h1 className="text-base font-bold">Архив проектов</h1>
           <span className="text-sm" style={{ color: 'var(--iris-text-muted)' }}>
-            — все данные по проектам по годам: тендеры, договоры, документы, замечания, МТО, загрузка
+            — все данные по проектам по годам: {canTenders ? 'тендеры, договоры' : 'договоры'}, документы, замечания, МТО, загрузка
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -214,7 +219,7 @@ const ArchivePage: React.FC = () => {
               <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
                 {[
                   { label: 'Проектов', value: summary.projects_count },
-                  { label: 'Тендеров', value: summary.tenders_count },
+                  ...(canTenders ? [{ label: 'Тендеров', value: summary.tenders_count }] : []),
                   { label: 'Договоров', value: summary.contracts_count },
                   { label: 'Документов', value: summary.documents_count },
                   { label: 'Замечаний', value: summary.remarks_count },
@@ -254,7 +259,9 @@ const ArchivePage: React.FC = () => {
                     {p.customer_name || '—'} · создан {fmtDate(p.created_at)}
                   </div>
                   <div className="flex flex-wrap gap-2 text-xs" style={{ color: 'var(--iris-text-secondary)' }}>
-                    <span title="Тендеры"><Send size={12} className="mr-0.5 inline" />{p.tenders.length}</span>
+                    {canTenders && (
+                      <span title="Тендеры"><Send size={12} className="mr-0.5 inline" />{p.tenders.length}</span>
+                    )}
                     <span title="Договоры"><FileSignature size={12} className="mr-0.5 inline" />{p.contracts.length}</span>
                     <span title="Документы"><FileText size={12} className="mr-0.5 inline" />{p.documents.length}</span>
                     <span title="Замечания"><AlertTriangle size={12} className="mr-0.5 inline" />{p.remarks.length}</span>
@@ -279,7 +286,10 @@ const ArchivePage: React.FC = () => {
   );
 };
 
-const ProjectDetail: React.FC<{ project: YearArchiveProject; onBack: () => void }> = ({ project, onBack }) => (
+const ProjectDetail: React.FC<{ project: YearArchiveProject; onBack: () => void }> = ({ project, onBack }) => {
+  // Тендеры в архиве — только для ролей, которым тендеры видны вообще
+  const canTenders = canSeeTenders(useAuthStore.getState().user?.role);
+  return (
   <div className="flex flex-col gap-4">
     <button
       onClick={onBack}
@@ -324,7 +334,8 @@ const ProjectDetail: React.FC<{ project: YearArchiveProject; onBack: () => void 
     </Section>
 
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-      {/* Тендеры */}
+      {/* Тендеры — только для ролей с доступом к тендерам */}
+      {canTenders && (
       <Section title="Тендеры" icon={Send} count={project.tenders.length}>
         {project.tenders.length === 0 ? <EmptyRow /> : project.tenders.map((t) => (
           <div key={t.id} className="mb-2 rounded-lg p-2 text-xs" style={{ background: 'var(--iris-bg-app)' }}>
@@ -337,6 +348,7 @@ const ProjectDetail: React.FC<{ project: YearArchiveProject; onBack: () => void 
           </div>
         ))}
       </Section>
+      )}
 
       {/* Договоры */}
       <Section title="Договоры" icon={FileSignature} count={project.contracts.length}>
@@ -444,6 +456,7 @@ const ProjectDetail: React.FC<{ project: YearArchiveProject; onBack: () => void 
       </Section>
     </div>
   </div>
-);
+  );
+};
 
 export default ArchivePage;

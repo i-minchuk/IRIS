@@ -9,7 +9,7 @@ import {
   BarChart3, FileText, Archive,
   Shield, Briefcase, Factory,
   BookOpen, Settings, MessageSquareWarning,
-  ImagePlus, X, GitBranch, ShoppingCart, Package,
+  ImagePlus, X, GitBranch, ShoppingCart, Package, MoreHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -22,6 +22,7 @@ import Breadcrumbs from '@/components/Breadcrumbs';
 import NotificationBell from '@/features/notifications/components/NotificationBell';
 import GlobalSearch from '@/components/GlobalSearch';
 import { useGlobalSearchStore } from '@/stores/globalSearchStore';
+import LiveClock from '@/shared/components/LiveClock';
 
 /* ── Role-based nav config ── */
 // Доступ к пунктам меню определяется правами RBAC (docs/RBAC.md).
@@ -33,11 +34,11 @@ const ALL_NAV_ITEMS = [
   { to: '/my-tasks', label: 'Мои задачи', shortLabel: 'Задачи', iconOnly: false, icon: <GitBranch size={16} />, color: '#0EA5E9', bgActive: 'rgba(14, 165, 233, 0.15)', perm: 'tasks.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'site_manager', 'engineer', 'norm_controller', 'manager', 'admin'] },
   { to: '/mto', label: 'МТО', shortLabel: 'МТО', iconOnly: false, icon: <ShoppingCart size={16} />, color: '#B45309', bgActive: 'rgba(180, 83, 9, 0.15)', perm: 'srm.receipt.write', roles: ['storekeeper'] },
   { to: '/issues', label: 'Выдача оборудования', shortLabel: 'Выдача', iconOnly: false, icon: <Package size={16} />, color: '#0E7490', bgActive: 'rgba(14, 116, 144, 0.15)', perm: 'srm.issues.pto', roles: ['pto'] },
-  { to: '/my-issues', label: 'Мне выдано', shortLabel: 'Выдача', iconOnly: false, icon: <Package size={16} />, color: '#0E7490', bgActive: 'rgba(14, 116, 144, 0.15)', perm: 'srm.issues.installer', roles: ['installer'] },
+  { to: '/my-issues', label: 'Мне выдано', shortLabel: 'Выдано', iconOnly: false, icon: <Package size={16} />, color: '#0E7490', bgActive: 'rgba(14, 116, 144, 0.15)', perm: 'srm.issues.installer', roles: ['installer'] },
   { to: '/production', label: 'Производственный контроль', shortLabel: 'Пр-во', iconOnly: false, icon: <Factory size={16} />, color: '#F59E0B', bgActive: 'rgba(245, 158, 11, 0.15)', perm: 'production.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'manager', 'engineer', 'site_manager', 'norm_controller', 'admin'] },
   { to: '/archive', label: 'Архив', shortLabel: 'Архив', iconOnly: false, icon: <Archive size={16} />, color: '#6B7280', bgActive: 'rgba(107, 114, 128, 0.15)', perm: 'archive.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'site_manager', 'engineer', 'norm_controller', 'manager', 'admin'] },
   { to: '/admin', label: 'Администрирование', shortLabel: 'Админ', iconOnly: false, icon: <Shield size={16} />, color: '#FF6B6B', bgActive: 'rgba(255, 107, 107, 0.15)', perm: null, roles: ['admin'] },
-  { to: '/references?tab=contacts', label: 'Справочники', shortLabel: 'Справочн.', iconOnly: false, icon: <BookOpen size={16} />, color: '#14B8A6', bgActive: 'rgba(20, 184, 166, 0.15)', perm: 'references.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'manager', 'engineer', 'site_manager', 'norm_controller', 'admin'] },
+  { to: '/references?tab=contacts', label: 'Справочники', shortLabel: 'Справ.', iconOnly: false, icon: <BookOpen size={16} />, color: '#14B8A6', bgActive: 'rgba(20, 184, 166, 0.15)', perm: 'references.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'manager', 'engineer', 'site_manager', 'norm_controller', 'admin'] },
   { to: '/reports', label: 'Отчёты', shortLabel: 'Отчёты', iconOnly: false, icon: <FileText size={16} />, color: '#EC4899', bgActive: 'rgba(236, 72, 153, 0.15)', perm: 'reports.read', roles: ['director', 'deputy_director', 'department_head', 'gip', 'manager', 'engineer', 'site_manager', 'norm_controller', 'admin'] },
 ];
 
@@ -47,6 +48,10 @@ function hasPerm(user: { permissions?: string[] } | null | undefined, perm: stri
   if (!perms) return false; // права не загружены — решает roles-фолбэк
   return perms.includes('*') || perms.includes(perm);
 }
+
+/* Роли, для которых в шапке остаётся классический вид аватара
+   (без «пилюли» с живыми часами): руководство и ПТО */
+const CLOCK_PILL_EXCLUDED_ROLES = ['admin', 'director', 'gip', 'pto'];
 
 function getNavItems(user: { role?: string; permissions?: string[] } | null | undefined) {
   if (!user?.role) return ALL_NAV_ITEMS.filter(item => item.to === '/dashboard');
@@ -70,8 +75,14 @@ export default function Layout() {
   const location = useLocation();
   const setActiveTab = useGlobalSearchStore((state) => state.setActiveTab);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
+  const navRowRef = useRef<HTMLDivElement | null>(null);
+  const navRef = useRef<HTMLElement | null>(null);
+  const navMeasureRef = useRef<HTMLDivElement | null>(null);
+  const navMoreRef = useRef<HTMLDivElement | null>(null);
   const { user } = useAuth();
   const navItems = getNavItems(user);
+  const [navMoreOpen, setNavMoreOpen] = useState(false);
+  const [navVisibleCount, setNavVisibleCount] = useState(99);
 
   /* ── Режим работы (demo/prod) ── */
   const meta = useAppModeStore((s) => s.meta);
@@ -142,10 +153,14 @@ export default function Layout() {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
         setShowUserMenu(false);
       }
+      if (navMoreRef.current && !navMoreRef.current.contains(event.target as Node)) {
+        setNavMoreOpen(false);
+      }
     };
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setShowUserMenu(false);
+        setNavMoreOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -177,6 +192,54 @@ export default function Layout() {
     const activeItem = navItems.find((item) => isActive(item.to));
     setActiveTab(activeItem?.to ?? null);
   }, [location.pathname, navItems, setActiveTab]);
+
+  /* Адаптивная навигация: сколько пунктов помещается по ширине окна,
+     остальные уходят в выпадающее меню «Ещё» (без горизонтального скролла). */
+  const navKey = navItems.map((item) => item.to).join('|');
+  useEffect(() => {
+    const recalc = () => {
+      const navEl = navRef.current;
+      const measure = navMeasureRef.current;
+      if (!navEl || !measure) return;
+      // Навигация занимает левую колонку шапки (5fr, как левая колонка дашборда),
+      // поиск — правую колонку (2fr, над правой колонкой дашборда).
+      const available = navEl.clientWidth;
+      const gap = window.innerWidth >= 1536 ? 6 : window.innerWidth >= 1280 ? 4 : 2;
+      const widths = Array.from(measure.children).map((el) => (el as HTMLElement).offsetWidth);
+      const total = widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, widths.length - 1);
+      if (total <= available) {
+        setNavVisibleCount(widths.length);
+        return;
+      }
+      const moreW = 78;
+      let used = 0;
+      let count = 0;
+      for (let i = 0; i < widths.length; i += 1) {
+        const next = used + (i > 0 ? gap : 0) + widths[i];
+        if (next + gap + moreW > available) break;
+        used = next;
+        count += 1;
+      }
+      setNavVisibleCount(Math.max(0, count));
+    };
+    recalc();
+    const ro = new ResizeObserver(recalc);
+    if (navRowRef.current) ro.observe(navRowRef.current);
+    window.addEventListener('resize', recalc);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', recalc);
+    };
+  }, [navKey]);
+
+  const activeNavItem = navItems.find((item) => isActive(item.to));
+  const baseShown = navItems.slice(0, Math.max(0, Math.min(navVisibleCount, navItems.length)));
+  let shownNavItems = baseShown;
+  if (baseShown.length < navItems.length && activeNavItem && !baseShown.includes(activeNavItem)) {
+    shownNavItems = baseShown.length > 0 ? [...baseShown.slice(0, -1), activeNavItem] : [activeNavItem];
+  }
+  const shownNavSet = new Set(shownNavItems.map((item) => item.to));
+  const overflowNavItems = navItems.filter((item) => !shownNavSet.has(item.to));
 
   return (
     <div
@@ -235,22 +298,53 @@ export default function Layout() {
                   onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--iris-bg-hover)'; }}
                   onMouseLeave={(e) => { if (!showUserMenu) e.currentTarget.style.backgroundColor = 'transparent'; }}
                 >
-                  <div
-                    className="flex h-8 w-8 items-center justify-center rounded-full overflow-hidden text-xs font-bold"
-                    style={{
-                      background: avatarUrl ? 'transparent' : '#3B82F6',
-                      color: 'white',
-                      border: avatarUrl ? '2px solid var(--border-default)' : 'none',
-                    }}
-                  >
-                    {avatarUrl ? (
-                      <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                    ) : (
-                      <User size={16} color="white" />
-                    )}
-                  </div>
-                  <span className="hidden md:inline">{user?.full_name || user?.username || 'Пользователь'}</span>
-                  <ChevronDown size={16} />
+                  {user?.role && !CLOCK_PILL_EXCLUDED_ROLES.includes(user.role) ? (
+                    /* Время + аватар — единая «пилюля» */
+                    <>
+                      <span
+                        className="flex items-center rounded-full pl-3 pr-5 py-1 text-sm font-semibold text-white tabular-nums"
+                        style={{ background: '#3B82F6' }}
+                      >
+                        <LiveClock />
+                      </span>
+                      <div
+                        className="relative z-10 -ml-3.5 flex h-8 w-8 items-center justify-center rounded-full overflow-hidden text-xs font-bold"
+                        style={{
+                          background: avatarUrl ? 'transparent' : '#3B82F6',
+                          color: 'white',
+                          border: avatarUrl ? '2px solid var(--border-default)' : '2px solid #3B82F6',
+                          boxShadow: '0 0 0 2px var(--header-bg)',
+                        }}
+                      >
+                        {avatarUrl ? (
+                          <img src={avatarUrl} alt="Аватар" className="w-full h-full object-cover" />
+                        ) : (
+                          <User size={16} color="white" />
+                        )}
+                      </div>
+                      <span className="hidden md:inline">{user?.full_name || user?.username || 'Пользователь'}</span>
+                      <ChevronDown size={16} />
+                    </>
+                  ) : (
+                    <>
+                      <div
+                        className="flex h-8 w-8 items-center justify-center rounded-full overflow-hidden text-xs font-bold"
+                        style={{
+                          background: avatarUrl ? 'transparent' : '#3B82F6',
+                          color: 'white',
+                          border: avatarUrl ? '2px solid var(--border-default)' : 'none',
+                        }}
+                      >
+                        {avatarUrl ? (
+                          <img src={avatarUrl} alt="Аватар" className="w-full h-full object-cover" />
+                        ) : (
+                          <User size={16} color="white" />
+                        )}
+                      </div>
+                      <span className="hidden md:inline">{user?.full_name || user?.username || 'Пользователь'}</span>
+                      <ChevronDown size={16} />
+                    </>
+                  )}
                 </button>
 
                 {showUserMenu && (
@@ -307,9 +401,31 @@ export default function Layout() {
 
         {/* ===== ТАБЫ + ГЛОБАЛЬНЫЙ ПОИСК ===== */}
         <div className="shrink-0 relative pt-3" style={{ borderColor: 'var(--header-border)' }}>
-          <div className="w-full px-4 md:px-6 flex items-end justify-between gap-4 relative z-10">
-            <nav className="flex items-end gap-2 lg:gap-1 xl:gap-3 2xl:gap-2" aria-label="Главная навигация">
-              {navItems.map((item) => {
+          <div ref={navRowRef} className="w-full px-3 md:px-6 grid grid-cols-1 xl:grid-cols-[5fr_2fr] gap-2 md:gap-8 xl:gap-12 items-end relative z-10">
+            <nav ref={navRef} className="flex items-end justify-between gap-0.5 xl:gap-1 2xl:gap-1.5 min-w-0 w-full" aria-label="Главная навигация">
+              {/* Скрытый макет для измерения ширины пунктов */}
+              <div
+                ref={navMeasureRef}
+                aria-hidden="true"
+                className="flex items-center pointer-events-none whitespace-nowrap"
+                style={{ position: 'absolute', left: 0, top: '-9999px', width: 0, height: 0, overflow: 'hidden', visibility: 'hidden', opacity: 0 }}
+              >
+                {navItems.map((item) => {
+                  const active = isActive(item.to);
+                  return (
+                    <span
+                      key={`measure-${item.to}`}
+                      className={`flex items-center gap-1.5 font-medium ${active ? 'px-2.5 xl:px-3 py-2 text-[15px]' : 'px-1.5 xl:px-2 py-1.5 text-[13px]'}`}
+                      style={{ borderLeft: '1px solid transparent', borderRight: '1px solid transparent' }}
+                    >
+                      <span>{item.icon}</span>
+                      <span className="hidden lg:inline-block min-[2120px]:hidden">{item.shortLabel || item.label}</span>
+                      <span className="hidden min-[2120px]:inline-block">{item.label}</span>
+                    </span>
+                  );
+                })}
+              </div>
+              {shownNavItems.map((item) => {
                 const active = isActive(item.to);
                 const iconOnly = (item as any).iconOnly;
                 return (
@@ -320,8 +436,8 @@ export default function Layout() {
                       group relative font-medium transition-all duration-200
                       flex items-center gap-1.5
                       ${active
-                        ? 'z-20 px-3 py-2 text-sm'
-                        : 'z-10 px-2 py-1.5 text-xs hover:z-30'
+                        ? 'z-20 px-2.5 xl:px-3 py-2 text-[15px]'
+                        : 'z-10 px-1.5 xl:px-2 py-1.5 text-[13px] hover:z-30'
                       }
                     `}
                     style={{
@@ -362,22 +478,72 @@ export default function Layout() {
                     <span style={{ color: item.color, opacity: active ? 1 : 0.7 }}>{item.icon}</span>
                     {!iconOnly && (
                       <>
-                        {/* Ноутбук: короткие названия */}
-                        <span className="hidden lg:inline-block 2xl:hidden whitespace-nowrap">{item.shortLabel || item.label}</span>
-                        {/* Десктоп: полные названия */}
-                        <span className="hidden 2xl:inline-block whitespace-nowrap">{item.label}</span>
+                        {/* Ноутбук и средние экраны: короткие названия (полные не помещаются) */}
+                        <span className="hidden lg:inline-block min-[2120px]:hidden whitespace-nowrap">{item.shortLabel || item.label}</span>
+                        {/* Широкий десктоп: полные названия */}
+                        <span className="hidden min-[2120px]:inline-block whitespace-nowrap">{item.label}</span>
                       </>
                     )}
                     {iconOnly && (
-                      <span className="hidden 2xl:inline-block whitespace-nowrap">{item.label}</span>
+                      <span className="hidden min-[2120px]:inline-block whitespace-nowrap">{item.label}</span>
                     )}
                   </Link>
                 );
               })}
+              {overflowNavItems.length > 0 && (
+                <div className="relative shrink-0" ref={navMoreRef}>
+                  <button
+                    type="button"
+                    onClick={() => setNavMoreOpen((v) => !v)}
+                    className="group relative z-10 flex items-center gap-1.5 px-1.5 xl:px-2 py-1.5 text-[13px] font-medium transition-all duration-200"
+                    style={{
+                      color: 'var(--text-secondary)',
+                      backgroundColor: 'var(--iris-bg-app)',
+                      borderTopLeftRadius: '10px',
+                      borderTopRightRadius: '10px',
+                      borderBottom: '1px solid var(--iris-border-subtle)',
+                      borderTop: '2px solid var(--iris-border-subtle)',
+                      borderLeft: '1px solid var(--iris-border-subtle)',
+                      borderRight: '1px solid var(--iris-border-subtle)',
+                      transform: 'translateY(2px)',
+                    }}
+                    title="Остальные разделы"
+                    aria-haspopup="menu"
+                    aria-expanded={navMoreOpen}
+                  >
+                    <MoreHorizontal size={16} />
+                    <span className="hidden lg:inline-block whitespace-nowrap">Ещё</span>
+                    <ChevronDown size={12} className={navMoreOpen ? 'rotate-180 transition-transform' : 'transition-transform'} />
+                  </button>
+                  {navMoreOpen && (
+                    <div
+                      className="absolute right-0 top-full mt-1 w-56 rounded-xl border shadow-lg py-1 z-[70]"
+                      style={{ background: 'var(--iris-bg-surface)', borderColor: 'var(--iris-border-subtle)', boxShadow: 'var(--iris-shadow-lg)' }}
+                      role="menu"
+                    >
+                      {overflowNavItems.map((item) => (
+                        <Link
+                          key={`more-${item.to}`}
+                          to={item.to}
+                          onClick={() => setNavMoreOpen(false)}
+                          className="flex items-center gap-2 px-3 py-2 text-sm transition-colors"
+                          style={{ color: isActive(item.to) ? item.color : 'var(--text-primary)' }}
+                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--iris-bg-hover)'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          role="menuitem"
+                        >
+                          <span style={{ color: item.color }}>{item.icon}</span>
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </nav>
 
             {/* Глобальный поиск */}
-            <div className="relative shrink-0 w-full max-w-[180px] lg:max-w-[150px] xl:max-w-[220px] 2xl:max-w-[240px] mb-1">
+            <div className="relative w-full min-w-0 mb-1">
               <GlobalSearch />
             </div>
           </div>

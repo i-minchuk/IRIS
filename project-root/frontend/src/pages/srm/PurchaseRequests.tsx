@@ -213,7 +213,7 @@ export default function PurchaseRequestsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="sr-only" style={{ color: 'var(--text-primary)' }}>Заявки на закупку</h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>Kanban-доска закупочного процесса</p>
+          <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>Канбан-доска закупочного процесса</p>
         </div>
         {canRequests && (
           <button

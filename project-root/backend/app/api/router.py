@@ -22,6 +22,7 @@ from app.modules.production.router import router as production_router
 from app.modules.projects import router as projects_router
 from app.modules.references.router import router as references_router
 from app.modules.releases.router import router as releases_router
+from app.modules.search.router import router as search_router
 from app.modules.remarks import router as remarks_router
 from app.modules.reports import router as reports_router
 from app.modules.resources import router as resources_router
@@ -198,4 +199,10 @@ api_router.include_router(
 )
 api_router.include_router(
     employees_router, prefix=f"{settings.API_V1_STR}/employees", tags=["Employees"]
+)
+
+api_router.include_router(
+    search_router,
+    prefix=f"{settings.API_V1_STR}/search",
+    tags=["Search"],
 )

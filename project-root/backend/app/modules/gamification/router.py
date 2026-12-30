@@ -11,7 +11,7 @@ from app.modules.gamification.schemas import (
     NotificationResponse,
     QuestResponse,
 )
-from app.modules.gamification.service import GamificationService
+from app.modules.gamification.service import BADGE_PROGRESS, GamificationService
 
 router = APIRouter()
 
@@ -34,6 +34,37 @@ BADGE_DEFINITIONS = [
         "name": "Точный в срок",
         "description": "10 согласований документооборота в пределах дедлайна",
     },
+    # Складской контур (кладовщик и монтажники)
+    {
+        "id": "accurate_receiver",
+        "name": "Точный приёмщик",
+        "description": "10 приёмок комплектующих на склад без ошибок",
+    },
+    {
+        "id": "picking_master",
+        "name": "Мастер комплектации",
+        "description": "25 заявок взято в комплектацию по проектам (включая ЗИП)",
+    },
+    {
+        "id": "issue_pro",
+        "name": "Надёжная выдача",
+        "description": "20 выдач оборудования монтажным бригадам",
+    },
+    {
+        "id": "return_pro",
+        "name": "Приёмщик возвратов",
+        "description": "10 возвратов от монтажников принято обратно на склад",
+    },
+    {
+        "id": "careful_installer",
+        "name": "Аккуратный монтажник",
+        "description": "5 возвратов оформлено с указанием причины (брак/излишек)",
+    },
+    {
+        "id": "productive_installer",
+        "name": "Рукастый монтажник",
+        "description": "10 комплектов оборудования принято в работу",
+    },
 ]
 
 
@@ -47,8 +78,11 @@ async def leaderboard(
     current_user: User = Depends(get_current_active_user),
     service: GamificationService = Depends(get_service),
 ):
-    """Таблица лидеров (исключая админов)."""
-    return await service.get_leaderboard()
+    """Таблица лидеров — без администраторов и директора (руководство
+    в рейтинге не участвует, соревнуются исполнители всех остальных ролей)."""
+    return await service.get_leaderboard(
+        exclude_roles=["admin", "director", "deputy_director"]
+    )
 
 
 @router.get("/me")
@@ -65,9 +99,40 @@ async def my_profile(
 async def available_badges(
     *,
     current_user: User = Depends(get_current_active_user),
+    service: GamificationService = Depends(get_service),
 ):
-    """Список всех доступных бейджей."""
-    return BADGE_DEFINITIONS
+    """Список всех бейджей с прогрессом текущего пользователя
+    (например, «Приёмок на склад: 7/10»)."""
+    try:
+        earned = {
+            b.badge_id
+            for b in await service.badge_repo.get_user_badges(current_user.id)
+        }
+    except Exception:  # noqa: BLE001
+        earned = set()
+    result = []
+    for d in BADGE_DEFINITIONS:
+        item = dict(d)
+        item["earned"] = d["id"] in earned
+        rule = BADGE_PROGRESS.get(d["id"])
+        if rule:
+            event_type, threshold, label = rule
+            try:
+                raw = await service.event_repo.count_by_type(
+                    current_user.id, event_type
+                )
+                current = raw if isinstance(raw, int) else 0
+            except Exception:  # noqa: BLE001
+                current = 0
+            item["progress_label"] = label
+            item["current"] = min(current, threshold)
+            item["threshold"] = threshold
+        else:
+            item["progress_label"] = None
+            item["current"] = 0
+            item["threshold"] = None
+        result.append(item)
+    return result
 
 
 @router.get("/notifications", response_model=list[NotificationResponse])

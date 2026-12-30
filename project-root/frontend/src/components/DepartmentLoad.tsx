@@ -4,6 +4,7 @@ import {
   FolderKanban, ChevronRight, ChevronDown, AlertTriangle, Users, Loader2
 } from 'lucide-react';
 import { analyticsApi, type DepartmentLoadItem } from '@/features/analytics/api/analytics';
+import { roleLabel } from '@/shared/constants/userCard';
 
 const COLORS = {
   textPrimary:   'var(--text-primary)',
@@ -170,7 +171,7 @@ export function DepartmentLoad() {
                               >
                                 {emp.current}{emp.max > 0 ? `/${emp.max}` : ''}
                               </span>
-                              <span className="text-xs" style={{ color: COLORS.textMuted }}>{emp.role}</span>
+                              <span className="text-xs" style={{ color: COLORS.textMuted }}>{roleLabel(emp.role)}</span>
                             </div>
                           </div>
                         );

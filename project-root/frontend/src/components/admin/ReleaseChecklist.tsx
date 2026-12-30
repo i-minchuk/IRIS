@@ -11,7 +11,7 @@ export function ReleaseChecklist({ items, onToggle, readOnly }: ReleaseChecklist
   const categories = [...new Set(items.map(i => i.category))];
 
   const categoryLabels: Record<string, string> = {
-    code_review: 'Code Review',
+    code_review: 'Проверка кода',
     testing: 'Тестирование',
     security: 'Безопасность',
     documentation: 'Документация',

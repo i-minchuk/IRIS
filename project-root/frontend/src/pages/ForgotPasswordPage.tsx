@@ -108,7 +108,7 @@ export default function ForgotPasswordPage() {
           </div>
 
           <h2 className="text-xl font-bold text-center mb-1" style={{ color: textMain }}>Восстановление пароля</h2>
-          <p className="text-[13px] text-center mb-7" style={{ color: textMuted }}>Введите email для сброса пароля</p>
+          <p className="text-[13px] text-center mb-7" style={{ color: textMuted }}>Введите эл. почту для сброса пароля</p>
 
           {success ? (
             <div className="flex flex-col items-center gap-3 py-4">
@@ -137,7 +137,7 @@ export default function ForgotPasswordPage() {
                 </>
               ) : (
                 <>
-                  <p className="text-sm text-center font-medium" style={{ color: textMain }}>Проверьте email</p>
+                  <p className="text-sm text-center font-medium" style={{ color: textMain }}>Проверьте почту</p>
                   <p className="text-[13px] text-center" style={{ color: textMuted }}>Мы отправили инструкции по восстановлению пароля на указанный адрес.</p>
                 </>
               )}
@@ -153,7 +153,7 @@ export default function ForgotPasswordPage() {
 
               <form onSubmit={handleSubmit}>
                 <div className="mb-5">
-                  <label htmlFor="email" className="block text-sm font-semibold uppercase tracking-wider mb-1.5" style={{ color: textMuted }}>Email</label>
+                  <label htmlFor="email" className="block text-sm font-semibold uppercase tracking-wider mb-1.5" style={{ color: textMuted }}>Эл. почта</label>
                   <div className="relative">
                     <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: iconColor }} />
                     <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@example.com" autoComplete="email" required

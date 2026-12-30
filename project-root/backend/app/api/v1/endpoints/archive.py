@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.mode import require_full_mode
+from app.core.permissions import has_permission
 from app.crud import archive as archive_crud
 from app.db.session import get_db
 from app.models.archive import ArchiveConstruction, ArchiveEntry, ArchiveMaterial
@@ -548,13 +549,17 @@ async def list_archive_years(
         years.setdefault(y, {"year": y, "projects_count": 0, "tenders_count": 0})
         years[y]["projects_count"] += 1
 
-    tenders = (await db.execute(select(Tender))).scalars().all()
-    for t in tenders:
-        y = t.created_at.year if t.created_at else None
-        if not y:
-            continue
-        years.setdefault(y, {"year": y, "projects_count": 0, "tenders_count": 0})
-        years[y]["tenders_count"] += 1
+    # Тендеры — только для ролей с tenders.read: остальным они в интерфейсе не видны.
+    if has_permission(current_user, "tenders.read"):
+        tenders = (await db.execute(select(Tender))).scalars().all()
+        for t in tenders:
+            y = t.created_at.year if t.created_at else None
+            if not y:
+                continue
+            years.setdefault(
+                y, {"year": y, "projects_count": 0, "tenders_count": 0}
+            )
+            years[y]["tenders_count"] += 1
 
     return sorted(years.values(), key=lambda x: x["year"], reverse=True)
 
@@ -611,11 +616,19 @@ async def get_year_archive(
     users = (await db.execute(select(UserModel))).scalars().all()
     user_names = {u.id: (u.full_name or u.username or f"#{u.id}") for u in users}
 
-    tenders = (
-        (await db.execute(select(Tender).where(Tender.project_id.in_(project_ids))))
-        .scalars()
-        .all()
-    )
+    # Тендеры — только для ролей с tenders.read: остальным они в интерфейсе не видны.
+    if has_permission(current_user, "tenders.read"):
+        tenders = (
+            (
+                await db.execute(
+                    select(Tender).where(Tender.project_id.in_(project_ids))
+                )
+            )
+            .scalars()
+            .all()
+        )
+    else:
+        tenders = []
     contracts = (
         (await db.execute(select(Contract).where(Contract.project_id.in_(project_ids))))
         .scalars()

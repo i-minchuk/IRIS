@@ -4,7 +4,7 @@ import type { NotificationItem, NotificationType } from '../api/notifications';
 const typeConfig: Record<NotificationType | string, { color: string; label: string }> = {
   task_assigned: { color: '#3B82F6', label: 'Задача' },
   remark_created: { color: '#FF6B6B', label: 'Замечание' },
-  workflow_step: { color: '#D4AF37', label: 'Workflow' },
+  workflow_step: { color: '#D4AF37', label: 'Документооборот' },
   deadline_approaching: { color: '#F59E0B', label: 'Дедлайн' },
   document_approved: { color: '#4F7A4C', label: 'Утверждение' },
   document_assigned: { color: '#8B5CF6', label: 'Документ' },

@@ -3,7 +3,23 @@ import { create } from 'zustand';
 import { authApi } from '../api/authApi';
 import { authEvents } from '@/shared/api/authEvents';
 
-export type UserRole = 'director' | 'deputy_director' | 'department_head' | 'gip' | 'site_manager' | 'engineer' | 'manager' | 'norm_controller' | 'admin';
+export type UserRole =
+  | 'admin'
+  | 'director'
+  | 'deputy_director'
+  | 'department_head'
+  | 'gip'
+  | 'site_manager'
+  | 'engineer'
+  | 'manager'
+  | 'norm_controller'
+  | 'designer'
+  | 'doc_controller'
+  | 'pto'
+  | 'mto'
+  | 'logistics'
+  | 'storekeeper'
+  | 'installer';
 
 export interface User {
   id: number;

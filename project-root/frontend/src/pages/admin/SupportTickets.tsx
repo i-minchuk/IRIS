@@ -90,7 +90,7 @@ export default function SupportTicketsPage() {
       {/* SLA */}
       <Card padding="md">
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>SLA Compliance</h3>
+          <h3 className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>Соблюдение SLA</h3>
           <Badge variant={slaCompliance >= 90 ? 'success' : slaCompliance >= 70 ? 'warning' : 'error'}>
             {slaCompliance}%
           </Badge>

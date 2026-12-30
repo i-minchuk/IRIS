@@ -30,7 +30,7 @@ export const SUPPLIER_FIELDS: SrmField[] = [
   },
   { key: 'contact_name', label: 'Контактное лицо', required: true },
   { key: 'contact_phone', label: 'Телефон', required: true, placeholder: '+7 (___) ___-__-__' },
-  { key: 'contact_email', label: 'Email', type: 'email', required: true },
+  { key: 'contact_email', label: 'Эл. почта', type: 'email', required: true },
   { key: 'website', label: 'Сайт', placeholder: 'https://' },
   { key: 'address', label: 'Адрес', required: true, fullWidth: true },
 ];

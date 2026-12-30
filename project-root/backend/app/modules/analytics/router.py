@@ -8,6 +8,7 @@ from sqlalchemy import and_, case, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import cache_response
+from app.core.permissions import has_permission
 from app.db.session import get_db
 from app.modules.analytics.schemas import (
     DepartmentEmployee,
@@ -1021,32 +1022,34 @@ async def get_alerts(
             )
 
     # Alert 2: Tender deadline <48h — real deadline data
-    urgent_tenders_result = await db.execute(
-        select(func.count()).where(
-            and_(
-                Tender.deadline.isnot(None),
-                Tender.deadline >= now,
-                Tender.deadline < now + timedelta(hours=48),
-                ~Tender.status.in_(["won", "lost", "cancelled", "archived"]),
+    # Только для ролей с tenders.read: остальным тендеры в интерфейсе не видны.
+    if has_permission(current_user, "tenders.read"):
+        urgent_tenders_result = await db.execute(
+            select(func.count()).where(
+                and_(
+                    Tender.deadline.isnot(None),
+                    Tender.deadline >= now,
+                    Tender.deadline < now + timedelta(hours=48),
+                    ~Tender.status.in_(["won", "lost", "cancelled", "archived"]),
+                )
             )
         )
-    )
-    urgent_tender_count = urgent_tenders_result.scalar() or 0
-    if urgent_tender_count > 0:
-        alerts.append(
-            {
-                "id": "tender_urgent",
-                "severity": "warning",
-                "icon": "tender",
-                "title": "Тендер: дедлайн < 48 ч",
-                "message": (
-                    f"Срочных тендеров: {urgent_tender_count}. "
-                    "Требуется подача заявки."
-                ),
-                "action_label": "Подать заявку",
-                "action_path": "/tenders",
-            }
-        )
+        urgent_tender_count = urgent_tenders_result.scalar() or 0
+        if urgent_tender_count > 0:
+            alerts.append(
+                {
+                    "id": "tender_urgent",
+                    "severity": "warning",
+                    "icon": "tender",
+                    "title": "Тендер: дедлайн < 48 ч",
+                    "message": (
+                        f"Срочных тендеров: {urgent_tender_count}. "
+                        "Требуется подача заявки."
+                    ),
+                    "action_label": "Подать заявку",
+                    "action_path": "/tenders",
+                }
+            )
 
     # Alert 3: Overdue documents
     overdue_docs = await db.execute(
@@ -1365,38 +1368,40 @@ async def get_action_items(
         )
 
     # 4. Tenders with deadline < 7 days (and not finalized)
-    seven_days_future = now + timedelta(days=7)
-    urgent_tenders_result = await db.execute(
-        select(Tender)
-        .where(
-            and_(
-                Tender.deadline.isnot(None),
-                Tender.deadline < seven_days_future,
-                Tender.deadline >= now,
-                ~Tender.status.in_(["won", "lost", "archived", "closed"]),
+    # Только для ролей с tenders.read: остальным тендеры в интерфейсе не видны.
+    if has_permission(current_user, "tenders.read"):
+        seven_days_future = now + timedelta(days=7)
+        urgent_tenders_result = await db.execute(
+            select(Tender)
+            .where(
+                and_(
+                    Tender.deadline.isnot(None),
+                    Tender.deadline < seven_days_future,
+                    Tender.deadline >= now,
+                    ~Tender.status.in_(["won", "lost", "archived", "closed"]),
+                )
             )
+            .limit(10)
         )
-        .limit(10)
-    )
-    urgent_tenders = urgent_tenders_result.scalars().all()
-    for tender in urgent_tenders:
-        tender_deadline = tender.deadline
-        if tender_deadline.tzinfo is None:
-            tender_deadline = tender_deadline.replace(tzinfo=timezone.utc)
-        days_left = max(1, (tender_deadline - now).days)
-        items.append(
-            {
-                "id": f"tender_{tender.id}",
-                "text": tender.name,
-                "deadline": f"Дедлайн через {days_left} дн.",
-                "color": "#8B5CF6",
-                "action": "Подать",
-                "type": "tender",
-                "category": "tender",
-                "entity_id": tender.id,
-                "link": f"/portfolio?tender={tender.id}",
-            }
-        )
+        urgent_tenders = urgent_tenders_result.scalars().all()
+        for tender in urgent_tenders:
+            tender_deadline = tender.deadline
+            if tender_deadline.tzinfo is None:
+                tender_deadline = tender_deadline.replace(tzinfo=timezone.utc)
+            days_left = max(1, (tender_deadline - now).days)
+            items.append(
+                {
+                    "id": f"tender_{tender.id}",
+                    "text": tender.name,
+                    "deadline": f"Дедлайн через {days_left} дн.",
+                    "color": "#8B5CF6",
+                    "action": "Подать",
+                    "type": "tender",
+                    "category": "tender",
+                    "entity_id": tender.id,
+                    "link": f"/portfolio?tender={tender.id}",
+                }
+            )
 
     # 5. Unread notifications for current user
     unread_notifications_result = await db.execute(
@@ -1632,8 +1637,16 @@ _ROLE_NAMES = {
     "gip": "ГИПы",
     "manager": "Менеджмент",
     "engineer": "Инженерный отдел",
+    "designer": "Проектировщики",
+    "doc_controller": "Технический документооборот",
+    "pto": "ПТО",
+    "mto": "МТО",
+    "logistics": "Логистика",
+    "storekeeper": "Склад",
+    "installer": "Монтажники",
     "norm_controller": "Нормоконтроль",
     "site_manager": "Производство работ",
+    "other": "Прочие",
 }
 
 _TASK_NORM_PER_EMPLOYEE = 10

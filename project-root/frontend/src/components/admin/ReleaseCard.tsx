@@ -7,7 +7,7 @@ const STATUS_CONFIG: Record<Release['status'], { label: string; variant: 'succes
   planning: { label: 'Планирование', variant: 'neutral' },
   development: { label: 'Разработка', variant: 'info' },
   testing: { label: 'Тестирование', variant: 'warning' },
-  staging: { label: 'Staging', variant: 'warning' },
+  staging: { label: 'Тестовый контур', variant: 'warning' },
   ready: { label: 'Готов к деплою', variant: 'success' },
   deployed: { label: 'Развёрнут', variant: 'success' },
   rolled_back: { label: 'Откат', variant: 'error' },

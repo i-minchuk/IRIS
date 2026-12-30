@@ -103,7 +103,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to fetch remarks',
+        error: error instanceof Error ? error.message : 'Не удалось загрузить замечания',
         isLoading: false,
       });
     }
@@ -119,7 +119,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       return remark;
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to create remark',
+        error: error instanceof Error ? error.message : 'Не удалось создать замечание',
         isLoading: false,
       });
       throw error;
@@ -136,7 +136,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       return remark;
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to update remark',
+        error: error instanceof Error ? error.message : 'Не удалось обновить замечание',
         isLoading: false,
       });
       throw error;
@@ -152,7 +152,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to delete remark',
+        error: error instanceof Error ? error.message : 'Не удалось удалить замечание',
         isLoading: false,
       });
       throw error;
@@ -167,7 +167,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ currentRemark: remark, isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to load remark',
+        error: error instanceof Error ? error.message : 'Не удалось загрузить замечание',
         isLoading: false,
       });
     }
@@ -184,7 +184,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to add comment',
+        error: error instanceof Error ? error.message : 'Не удалось добавить комментарий',
         isLoading: false,
       });
       throw error;
@@ -200,7 +200,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to delete comment',
+        error: error instanceof Error ? error.message : 'Не удалось удалить комментарий',
         isLoading: false,
       });
       throw error;
@@ -217,7 +217,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to perform action',
+        error: error instanceof Error ? error.message : 'Не удалось выполнить действие',
         isLoading: false,
       });
       throw error;
@@ -233,7 +233,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to link remarks',
+        error: error instanceof Error ? error.message : 'Не удалось связать замечания',
         isLoading: false,
       });
       throw error;
@@ -250,7 +250,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to start workflow',
+        error: error instanceof Error ? error.message : 'Не удалось запустить маршрут',
         isLoading: false,
       });
       throw error;
@@ -265,7 +265,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ statistics, isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to fetch statistics',
+        error: error instanceof Error ? error.message : 'Не удалось загрузить статистику',
         isLoading: false,
       });
     }
@@ -279,7 +279,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ tags, isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to fetch tags',
+        error: error instanceof Error ? error.message : 'Не удалось загрузить теги',
         isLoading: false,
       });
     }
@@ -295,7 +295,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       return tag;
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to create tag',
+        error: error instanceof Error ? error.message : 'Не удалось создать тег',
         isLoading: false,
       });
       throw error;
@@ -311,7 +311,7 @@ export const useRemarksStore = create<RemarksState>((set, get) => ({
       set({ isLoading: false });
     } catch (error) {
       set({
-        error: error instanceof Error ? error.message : 'Failed to delete tag',
+        error: error instanceof Error ? error.message : 'Не удалось удалить тег',
         isLoading: false,
       });
       throw error;

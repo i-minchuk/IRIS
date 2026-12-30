@@ -200,16 +200,16 @@ class ImportChecker:
             
             # Level 1 (business entities)
             "documents": {"auth", "gamification", "operations", "projects", "references", "variables"},  # Documents relate to projects, use variables, gamification, operations, references
-            "projects": {"auth"},  # Projects are independent
+            "projects": {"auth", "gamification"},  # Projects are independent; баллы за создание проекта
             "tasks": {"auth", "documents", "gamification", "operations", "projects", "routes", "time_tracking"},  # Tasks sync with production, time tracking
-            "tenders": {"auth", "documents", "projects", "srm", "tasks", "operations", "workflow"},  # Tenders detail view needs work centers and workflows; procurement status from SRM
+            "tenders": {"auth", "documents", "gamification", "projects", "srm", "tasks", "operations", "workflow"},  # Tenders detail view needs work centers and workflows; procurement status from SRM; баллы за тендеры
             "variables": {"auth"},  # Variables are independent
             "remarks": {"auth", "documents", "gamification", "workflow"},  # Issue tracking with gamification, workflow; объектный скоуп по доступным документам (RBAC этап 3)
             "workflow": {"auth", "gamification"},  # Approval workflows + in-app notifications about step results
             
             # Level 2 (overlays)
             "collaboration": {"auth", "documents"},  # Collaboration on documents
-            "time_tracking": {"auth", "projects", "tasks"},  # Time tracking for projects and tasks
+            "time_tracking": {"auth", "gamification", "projects", "tasks"},  # Time tracking for projects and tasks; баллы за закрытые сессии
             "analytics": {"auth", "documents", "gamification", "projects", "remarks", "srm", "tasks", "time_tracking", "tenders"},  # Analytics from multiple sources
             "gamification": {"auth", "documents", "projects"},  # Gamification based on activity
             "resources": {"auth", "documents", "projects", "time_tracking"},  # Shared resources
@@ -217,8 +217,9 @@ class ImportChecker:
             # Level 3 (integration/reporting modules — flexible dependencies)
             "audit": {"auth"},  # Audit logs depend on auth for user tracking
             "calendar": {"auth", "documents", "operations", "projects", "tasks", "tenders"},  # Calendar aggregates events
-            "notifications": {"auth", "gamification"},  # Notifications for gamification and auth events
+            "notifications": {"auth", "gamification", "tasks", "calendar"},  # Уведомления: геймификация, auth-события и дедлайны задач/событий календаря
             "reports": {"auth", "documents", "projects", "remarks", "tasks", "tenders", "time_tracking"},  # Reports aggregate all data
+            "search": {"auth", "documents", "projects", "remarks", "srm", "tasks", "tenders"},  # Global search across all sections
             "ai": {"auth", "documents"},  # AI assistant works with user context and documents
             "integrations": {"auth"},  # External integrations require authenticated user
             "releases": {"auth"},  # Release management

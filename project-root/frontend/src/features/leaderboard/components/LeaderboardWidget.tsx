@@ -15,6 +15,29 @@ interface LeaderRow {
   score: number;
 }
 
+/* Человекочитаемые названия ролей для лидерборда */
+const ROLE_LABELS: Record<string, string> = {
+  engineer: 'Инженер',
+  designer: 'Проектировщик',
+  gip: 'ГИП',
+  pto: 'ПТО',
+  mto: 'МТО',
+  storekeeper: 'Кладовщик',
+  installer: 'Монтажник',
+  logistics: 'Логистика',
+  'norm_controller': 'Нормоконтролёр',
+  'doc_controller': 'Техдок',
+  manager: 'Менеджер',
+  'site_manager': 'Прораб',
+  'department_head': 'Нач. отдела',
+  'deputy_director': 'Зам. директора',
+  director: 'Директор',
+  admin: 'Администратор',
+};
+
+const roleLabel = (role?: string) =>
+  (role && ROLE_LABELS[role]) || role || '';
+
 type SortField = 'score' | 'name';
 type SortOrder = 'asc' | 'desc';
 
@@ -45,12 +68,15 @@ export function LeaderboardWidget({ isDark = false }: LeaderboardWidgetProps) {
       .then((data: LeaderboardEntry[]) => {
         if (cancelled) return;
         setEntries(
-          data.map((e) => ({
-            id: e.user_id,
-            name: e.full_name || e.username,
-            subtitle: e.level_title || `Уровень ${e.level}`,
-            score: e.score,
-          }))
+          data.map((e) => {
+            const parts = [e.level_title || `Уровень ${e.level}`, roleLabel(e.role)].filter(Boolean);
+            return {
+              id: e.user_id,
+              name: e.full_name || e.username,
+              subtitle: parts.join(' · '),
+              score: e.score,
+            };
+          })
         );
       })
       .catch(() => {

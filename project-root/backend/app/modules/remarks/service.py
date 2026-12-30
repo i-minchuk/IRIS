@@ -108,6 +108,20 @@ class RemarkService:
             await self.db.refresh(remark)
             await self.db.refresh(remark, ["tags"])
 
+            # Геймификация: баллы автору за создание замечания
+            try:
+                await GamificationService(self.db).award_event(
+                    user_id=author_id,
+                    event_type="remark_created",
+                    points=3,
+                    xp=3,
+                    comment=f"Создано замечание: {remark.title}",
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "Gamification award failed for remark %s: %s", remark.id, exc
+                )
+
             # Auto-start workflow for new/open remarks
             await self._maybe_start_workflow(remark, author_id)
 

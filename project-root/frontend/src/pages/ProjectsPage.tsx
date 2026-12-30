@@ -569,7 +569,7 @@ export function ProjectsView() {
             <span className="w-5 h-5 rounded-full flex items-center justify-center" style={{ background: 'rgba(220,38,38,0.12)', color: '#DC2626' }}><AlertTriangle size={12} /></span>
           </div>
           <div className="text-xl font-bold" style={{ color: '#DC2626' }}>{attentionCount}</div>
-          <div className="text-xs flex items-center gap-1 font-medium" style={{ color: '#DC2626' }}><ArrowRight size={10} className="transition-transform group-hover:translate-x-1" />Срочно в Workflow</div>
+          <div className="text-xs flex items-center gap-1 font-medium" style={{ color: '#DC2626' }}><ArrowRight size={10} className="transition-transform group-hover:translate-x-1" />Срочно в документооборот</div>
         </button>
         <button onClick={() => navigate('/workflow')} className="group p-3 rounded-lg text-left transition-all hover:scale-[1.02] flex flex-col gap-1 cursor-pointer" style={{ background: 'var(--card-bg)', border: '1px solid rgba(212,175,55,0.35)' }}>
           <div className="flex items-center justify-between">

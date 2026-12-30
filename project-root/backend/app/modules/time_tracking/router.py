@@ -137,6 +137,19 @@ async def stop_session(
     session.remarks_resolved = data.remarks_resolved
     session.efficiency_score = data.efficiency_score
     await db.commit()
+    # Геймификация: баллы за закрытую сессию учёта времени
+    try:
+        from app.modules.gamification.service import GamificationService
+
+        await GamificationService(db).award_event(
+            user_id=current_user.id,
+            event_type="time_session_closed",
+            points=5,
+            xp=5,
+            comment="Завершена сессия учёта времени",
+        )
+    except Exception:  # noqa: BLE001, S110 — баллы не должны ломать учёт времени
+        pass
     return SessionStopResponse(
         id=session.id,
         total_duration=session.total_duration,

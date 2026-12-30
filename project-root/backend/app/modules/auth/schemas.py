@@ -31,6 +31,7 @@ class UserUpdate(BaseModel):
     username: Optional[str] = None
     password: Optional[str] = None
     birthdate: Optional[date] = None
+    telegram_chat_id: Optional[str] = None
     is_active: Optional[bool] = None
     is_superuser: Optional[bool] = None
     role: Optional[str] = None
@@ -61,6 +62,7 @@ class UserResponse(UserBase):
 
     id: int
     is_active: bool
+    is_superuser: bool = False
     role: str
     telegram_chat_id: Optional[str] = None
     birthdate: Optional[date] = None

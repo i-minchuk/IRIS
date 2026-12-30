@@ -7,6 +7,7 @@ import {
   ChevronRight,
   X,
   Plus,
+  Pencil,
   Trash2,
   Briefcase,
   CheckSquare,
@@ -16,6 +17,9 @@ import {
   FileText,
   User,
   Clock,
+  HeartPulse,
+  Palmtree,
+  Check,
 } from 'lucide-react';
 import {
   createCalendarEvent,
@@ -23,12 +27,15 @@ import {
   getCalendarBirthdays,
   getCalendarEvents,
   getCalendarEventsMock,
+  updateCalendarEvent,
   type CalendarEvent,
   type CalendarEventCreatePayload,
   type CalendarEventType,
   type BirthdayEvent,
 } from '@/features/calendar/api/calendar';
 import { toast } from 'sonner';
+import { useAuthStore } from '@/features/auth/store/authStore';
+import { TENDER_VISIBLE_ROLES } from '@/shared/constants/tenderVisibility';
 
 type ViewMode = 'month' | 'week';
 
@@ -90,6 +97,20 @@ const EVENT_META: Record<
     color: '#6366F1',
     dot: 'bg-indigo-500',
     bg: 'bg-indigo-500/10',
+  },
+  sick: {
+    label: 'Больничный',
+    icon: <HeartPulse size={14} />,
+    color: '#E11D48',
+    dot: 'bg-rose-600',
+    bg: 'bg-rose-600/10',
+  },
+  vacation: {
+    label: 'Отпуск',
+    icon: <Palmtree size={14} />,
+    color: '#0EA5E9',
+    dot: 'bg-sky-500',
+    bg: 'bg-sky-500/10',
   },
 };
 
@@ -194,7 +215,27 @@ function birthdaysToEvents(birthdays: BirthdayEvent[], year: number): CalendarEv
   });
 }
 
+/** Событие с периодом: конец диапазона, если он задан и позже начала. */
+function rangeEnd(ev: CalendarEvent): string | null {
+  return ev.end_date && ev.end_date > ev.date ? ev.end_date : null;
+}
+
+function fmtShort(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+}
+
+/** Подпись периода: «с 04.12.2026 по 07.12.2026» или null для однодневных. */
+function rangeLabel(ev: CalendarEvent): string | null {
+  const end = rangeEnd(ev);
+  if (!end) return null;
+  const fmt = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('ru-RU');
+  return `с ${fmt(ev.date)} по ${fmt(end)}`;
+}
+
 export default function CalendarPage() {
+  const userRole = useAuthStore((state) => state.user?.role);
+  // Тендерные события — по единому правилу видимости тендеров (включая ГИП)
+  const canSeeTenders = TENDER_VISIBLE_ROLES.includes(userRole ?? '');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [view, setView] = useState<ViewMode>('month');
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -203,7 +244,13 @@ export default function CalendarPage() {
   const [showPanel, setShowPanel] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
+  const [newEndDate, setNewEndDate] = useState(''); // второй период: «действует по»
   const [newType, setNewType] = useState<CalendarEventType>('personal');
+  // Редактируемое событие (null — форма в режиме добавления)
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  const [newStartDate, setNewStartDate] = useState(''); // «действует с» в режиме редактирования
+  // Подтверждение удаления: id события, для которого показан запрос
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth() + 1;
@@ -219,7 +266,11 @@ export default function CalendarPage() {
       .then(([calendarEvents, birthdays]) => {
         if (cancelled) return;
         const birthdayEvents = birthdaysToEvents(birthdays, year);
-        setEvents([...calendarEvents, ...birthdayEvents]);
+        // Тендерные события видны только тендерному отделу и руководству
+        const visible = canSeeTenders
+          ? calendarEvents
+          : calendarEvents.filter((ev) => ev.type !== 'tender');
+        setEvents([...visible, ...birthdayEvents]);
       })
       .catch(() => {
         if (!cancelled) {
@@ -232,16 +283,35 @@ export default function CalendarPage() {
     return () => {
       cancelled = true;
     };
-  }, [year, month]);
+  }, [year, month, canSeeTenders]);
 
   const eventsByDate = useMemo(() => {
     const map: Record<string, CalendarEvent[]> = {};
+    const monthStart = toISODate(new Date(year, month - 1, 1));
+    const monthEnd = toISODate(new Date(year, month, 0));
+    const push = (iso: string, ev: CalendarEvent) => {
+      if (!map[iso]) map[iso] = [];
+      map[iso].push(ev);
+    };
     for (const ev of events) {
-      if (!map[ev.date]) map[ev.date] = [];
-      map[ev.date].push(ev);
+      // Событие с периодом показывается на каждый день диапазона
+      // (в пределах отображаемого месяца)
+      const end = rangeEnd(ev);
+      if (!end) {
+        push(ev.date, ev);
+        continue;
+      }
+      const startISO = ev.date < monthStart ? monthStart : ev.date;
+      const endISO = end > monthEnd ? monthEnd : end;
+      const d = new Date(`${startISO}T00:00:00`);
+      const last = new Date(`${endISO}T00:00:00`);
+      while (d <= last) {
+        push(toISODate(d), ev);
+        d.setDate(d.getDate() + 1);
+      }
     }
     return map;
-  }, [events]);
+  }, [events, year, month]);
 
   const gridDays = useMemo(() => {
     return view === 'month' ? getMonthGrid(currentDate) : getWeekGrid(currentDate);
@@ -263,10 +333,23 @@ export default function CalendarPage() {
           return `${start.getDate()} ${MONTH_NAMES[start.getMonth()]} – ${end.getDate()} ${MONTH_NAMES[end.getMonth()]} ${end.getFullYear()}`;
         })();
 
+  // Горизонт ближайших дедлайнов — 5 дней. Строго дедлайны:
+  // отпуск, больничный и дни рождения сюда не попадают.
   const upcomingDeadlines = useMemo(() => {
+    const todayISO = toISODate(today);
+    const horizonISO = toISODate(new Date(today.getTime() + 5 * 86400000));
+    const deadline = (e: CalendarEvent) => rangeEnd(e) ?? e.date;
     const system = events
-      .filter((e) => e.source === 'system' && e.type !== 'birthday')
-      .sort((a, b) => a.date.localeCompare(b.date));
+      .filter(
+        (e) =>
+          e.source === 'system' &&
+          e.type !== 'birthday' &&
+          e.type !== 'vacation' &&
+          e.type !== 'sick' &&
+          deadline(e) >= todayISO &&
+          deadline(e) <= horizonISO,
+      )
+      .sort((a, b) => deadline(a).localeCompare(deadline(b)));
     return system.slice(0, 5);
   }, [events]);
 
@@ -289,11 +372,23 @@ export default function CalendarPage() {
 
   const handleAddEvent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedDay || !newTitle.trim()) return;
+    if (!newTitle.trim()) return;
+    if (editingEvent) {
+      await handleUpdateEvent();
+      return;
+    }
+    if (!selectedDay) return;
+    const dateISO = toISODate(selectedDay);
+    if (newEndDate && newEndDate < dateISO) {
+      toast.error('Дата окончания не может быть раньше даты начала');
+      return;
+    }
     try {
       const payload: CalendarEventCreatePayload = {
         title: newTitle.trim(),
-        date: toISODate(selectedDay),
+        date: dateISO,
+        // Второй период: событие действует с date по end_date включительно
+        ...(newEndDate && newEndDate > dateISO ? { end_date: newEndDate } : {}),
         type: newType,
         description: newDescription.trim() || undefined,
       };
@@ -301,10 +396,57 @@ export default function CalendarPage() {
       setEvents((prev) => [...prev, created]);
       setNewTitle('');
       setNewDescription('');
+      setNewEndDate('');
       setNewType('personal');
       toast.success('Событие добавлено');
     } catch {
       toast.error('Не удалось добавить событие');
+    }
+  };
+
+  const startEdit = (ev: CalendarEvent) => {
+    setEditingEvent(ev);
+    setNewTitle(ev.title);
+    setNewDescription(ev.details.description ?? '');
+    setNewType(ev.type);
+    setNewStartDate(ev.date);
+    setNewEndDate(rangeEnd(ev) ?? '');
+  };
+
+  const cancelEdit = () => {
+    setEditingEvent(null);
+    setNewTitle('');
+    setNewDescription('');
+    setNewEndDate('');
+    setNewStartDate('');
+    setNewType('personal');
+  };
+
+  const handleUpdateEvent = async () => {
+    if (!editingEvent) return;
+    const dateISO = newStartDate;
+    if (!dateISO) {
+      toast.error('Укажите дату начала');
+      return;
+    }
+    if (newEndDate && newEndDate < dateISO) {
+      toast.error('Дата окончания не может быть раньше даты начала');
+      return;
+    }
+    try {
+      const updated = await updateCalendarEvent(editingEvent.id, {
+        title: newTitle.trim(),
+        date: dateISO,
+        // Явно отправляем период: пустое значение сбрасывает его
+        end_date: newEndDate || null,
+        type: newType,
+        description: newDescription.trim() || undefined,
+      });
+      setEvents((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
+      cancelEdit();
+      toast.success('Событие обновлено');
+    } catch {
+      toast.error('Не удалось обновить событие');
     }
   };
 
@@ -313,9 +455,15 @@ export default function CalendarPage() {
     try {
       await deleteCalendarEvent(event.id);
       setEvents((prev) => prev.filter((e) => e.id !== event.id));
+      // Если удаляли событие, которое сейчас редактировалось — выходим из режима правки
+      if (editingEvent?.id === event.id) {
+        cancelEdit();
+      }
       toast.success('Событие удалено');
     } catch {
       toast.error('Не удалось удалить событие');
+    } finally {
+      setConfirmDeleteId(null);
     }
   };
 
@@ -343,7 +491,9 @@ export default function CalendarPage() {
               Календарь
             </h1>
             <p className="text-sm" style={{ color: 'var(--iris-text-secondary)' }}>
-              Дедлайны, задачи, тендеры и дни рождения
+              {['admin', 'director', 'gip', 'pto'].includes(userRole ?? '')
+                ? 'Дедлайны, задачи, тендеры и дни рождения'
+                : 'Дедлайны, задачи и дни рождения'}
             </p>
           </div>
         </div>
@@ -437,14 +587,28 @@ export default function CalendarPage() {
                   const isCurrentMonth = day.getMonth() === currentDate.getMonth();
                   const isToday = sameDate(day, today);
                   const eventTypes = Array.from(new Set(dayEvents.map((e) => e.type)));
+                  // Отпуск: тонкая линия под числом — без заливки ячейки и без точки,
+                  // чтобы не перетягивать внимание и не сливаться с точками событий.
+                  const vacCover = events.find(
+                    (e) =>
+                      e.type === 'vacation' &&
+                      e.end_date != null &&
+                      e.end_date > e.date &&
+                      iso >= e.date &&
+                      iso <= e.end_date,
+                  );
+                  const dotTypes = eventTypes.filter((t) => t !== 'vacation');
                   return (
                     <button
                       key={idx}
                       onClick={() => handleDayClick(day)}
                       className="flex flex-col items-center justify-start gap-2 rounded-xl p-2 transition-colors min-h-[72px]"
                       style={{
-                        background: isCurrentMonth ? 'var(--iris-bg-surface)' : 'transparent',
+                        background: isCurrentMonth
+                          ? 'var(--iris-bg-surface)'
+                          : 'transparent',
                         border: '1px solid var(--iris-border-subtle)',
+                        borderRadius: '12px',
                         opacity: isCurrentMonth ? 1 : 0.4,
                       }}
                       onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--iris-bg-hover)'; }}
@@ -459,17 +623,33 @@ export default function CalendarPage() {
                       >
                         {day.getDate()}
                       </span>
+                      {vacCover && (
+                        <div
+                          className="h-0.5 w-full rounded-full"
+                          style={{ background: 'rgba(14, 165, 233, 0.55)' }}
+                          aria-label="Отпуск"
+                        />
+                      )}
                       <div className="flex flex-wrap items-center justify-center gap-1">
-                        {eventTypes.slice(0, 4).map((type) => (
-                          <span
-                            key={type}
-                            className={`h-1.5 w-1.5 rounded-full ${EVENT_META[type].dot}`}
-                            title={EVENT_META[type].label}
-                          />
-                        ))}
-                        {eventTypes.length > 4 && (
+                        {dotTypes.slice(0, 4).map((type) =>
+                          type === 'birthday' ? (
+                            <Cake
+                              key={type}
+                              size={12}
+                              style={{ color: EVENT_META.birthday.color }}
+                              aria-label="День рождения"
+                            />
+                          ) : (
+                            <span
+                              key={type}
+                              className={`h-1.5 w-1.5 rounded-full ${EVENT_META[type].dot}`}
+                              title={EVENT_META[type].label}
+                            />
+                          ),
+                        )}
+                        {dotTypes.length > 4 && (
                           <span className="text-[10px] leading-none" style={{ color: 'var(--iris-text-muted)' }}>
-                            +{eventTypes.length - 4}
+                            +{dotTypes.length - 4}
                           </span>
                         )}
                       </div>
@@ -507,15 +687,21 @@ export default function CalendarPage() {
                       <div className="flex flex-col gap-1 w-full">
                         {dayEvents.slice(0, 3).map((ev) => {
                           const meta = EVENT_META[ev.type];
+                          const end = rangeEnd(ev);
                           return (
                             <div
                               key={ev.id}
                               className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs truncate ${meta.bg}`}
                               style={{ color: meta.color }}
-                              title={ev.title}
+                              title={end ? `${ev.title} (${rangeLabel(ev)})` : ev.title}
                             >
                               <span className="shrink-0">{meta.icon}</span>
                               <span className="truncate">{ev.title}</span>
+                              {end && (
+                                <span className="shrink-0 text-[9px] opacity-75">
+                                  {fmtShort(ev.date)}–{fmtShort(end)}
+                                </span>
+                              )}
                             </div>
                           );
                         })}
@@ -544,7 +730,7 @@ export default function CalendarPage() {
               <div className="flex flex-col gap-2">
                 {upcomingDeadlines.length === 0 && (
                   <span className="text-xs" style={{ color: 'var(--iris-text-muted)' }}>
-                    Нет дедлайнов в выбранном периоде
+                    Нет дедлайнов в ближайшие 5 дней
                   </span>
                 )}
                 {upcomingDeadlines.map((ev) => {
@@ -559,7 +745,7 @@ export default function CalendarPage() {
                           {ev.title}
                         </p>
                         <p className="text-[10px] truncate" style={{ color: 'var(--iris-text-muted)' }}>
-                          {ev.date}
+                          {rangeLabel(ev) ?? ev.date}
                         </p>
                       </div>
                       <span className="text-xs font-semibold shrink-0" style={{ color: meta.color }}>
@@ -639,6 +825,9 @@ export default function CalendarPage() {
                     </span>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium" style={{ color: 'var(--iris-text-primary)' }}>{ev.title}</p>
+                      {rangeLabel(ev) && (
+                        <p className="text-xs" style={{ color: 'var(--iris-accent-cyan)' }}>{rangeLabel(ev)}</p>
+                      )}
                       {ev.details.description && (
                         <p className="text-xs" style={{ color: 'var(--iris-text-muted)' }}>{ev.details.description}</p>
                       )}
@@ -646,17 +835,62 @@ export default function CalendarPage() {
                         <p className="text-xs" style={{ color: 'var(--iris-text-muted)' }}>{ev.details.customer}</p>
                       )}
                     </div>
-                    {ev.is_editable && (
-                      <button
-                        onClick={() => handleDeleteEvent(ev)}
-                        className="shrink-0 p-1 rounded transition-colors"
-                        style={{ color: 'var(--iris-text-muted)' }}
-                        onMouseEnter={(e) => { e.currentTarget.style.color = '#EF4444'; e.currentTarget.style.backgroundColor = 'var(--iris-bg-hover)'; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--iris-text-muted)'; e.currentTarget.style.backgroundColor = 'transparent'; }}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
+                    {ev.is_editable &&
+                      (confirmDeleteId === ev.id ? (
+                        <div
+                          className="flex items-center gap-1 shrink-0 rounded-lg px-1.5 py-1"
+                          style={{ background: 'rgba(225, 29, 72, 0.12)' }}
+                        >
+                          <span className="text-xs font-medium" style={{ color: '#E11D48' }}>
+                            Удалить?
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEvent(ev)}
+                            title="Подтвердить удаление"
+                            className="p-1 rounded transition-colors"
+                            style={{ color: '#E11D48' }}
+                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--iris-bg-hover)'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          >
+                            <Check size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            title="Отмена"
+                            className="p-1 rounded transition-colors"
+                            style={{ color: 'var(--iris-text-muted)' }}
+                            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--iris-bg-hover)'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            onClick={() => startEdit(ev)}
+                            title="Редактировать"
+                            className="p-1 rounded transition-colors"
+                            style={{ color: 'var(--iris-text-muted)' }}
+                            onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--iris-accent-cyan)'; e.currentTarget.style.backgroundColor = 'var(--iris-bg-hover)'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--iris-text-muted)'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            onClick={() => setConfirmDeleteId(ev.id)}
+                            title="Удалить"
+                            className="p-1 rounded transition-colors"
+                            style={{ color: 'var(--iris-text-muted)' }}
+                            onMouseEnter={(e) => { e.currentTarget.style.color = '#EF4444'; e.currentTarget.style.backgroundColor = 'var(--iris-bg-hover)'; }}
+                            onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--iris-text-muted)'; e.currentTarget.style.backgroundColor = 'transparent'; }}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
                   </div>
                 );
               })}
@@ -665,7 +899,9 @@ export default function CalendarPage() {
             <form onSubmit={handleAddEvent} className="border-t pt-4" style={{ borderColor: 'var(--iris-border-subtle)' }}>
               <div className="flex items-center gap-2 mb-3">
                 <Plus size={16} style={{ color: 'var(--iris-accent-cyan)' }} />
-                <h4 className="text-sm font-semibold" style={{ color: 'var(--iris-text-primary)' }}>Добавить событие</h4>
+                <h4 className="text-sm font-semibold" style={{ color: 'var(--iris-text-primary)' }}>
+                  {editingEvent ? 'Редактировать событие' : 'Добавить событие'}
+                </h4>
               </div>
               <div className="flex flex-col gap-2">
                 <input
@@ -685,25 +921,69 @@ export default function CalendarPage() {
                   className="w-full rounded-lg border px-3 py-2 text-sm outline-none resize-none"
                   style={{ background: 'var(--iris-bg-tertiary)', borderColor: 'var(--iris-border-default)', color: 'var(--iris-text-primary)' }}
                 />
+                {editingEvent && (
+                  <div>
+                    <label className="block text-[10px] font-medium mb-0.5" style={{ color: 'var(--iris-text-muted)' }}>
+                      Действует с
+                    </label>
+                    <input
+                      type="date"
+                      value={newStartDate}
+                      onChange={(e) => {
+                        setNewStartDate(e.target.value);
+                        if (newEndDate && newEndDate < e.target.value) {
+                          setNewEndDate(e.target.value);
+                        }
+                      }}
+                      className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
+                      style={{ background: 'var(--iris-bg-tertiary)', borderColor: 'var(--iris-border-default)', color: 'var(--iris-text-primary)' }}
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block text-[10px] font-medium mb-0.5" style={{ color: 'var(--iris-text-muted)' }}>
+                    Действует по (включительно) — необязательно
+                  </label>
+                  <input
+                    type="date"
+                    value={newEndDate}
+                    min={editingEvent ? newStartDate : selectedDay ? toISODate(selectedDay) : undefined}
+                    onChange={(e) => setNewEndDate(e.target.value)}
+                    className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
+                    style={{ background: 'var(--iris-bg-tertiary)', borderColor: 'var(--iris-border-default)', color: 'var(--iris-text-primary)' }}
+                  />
+                </div>
                 <select
                   value={newType}
                   onChange={(e) => setNewType(e.target.value as CalendarEventType)}
                   className="w-full rounded-lg border px-3 py-2 text-sm outline-none"
                   style={{ background: 'var(--iris-bg-tertiary)', borderColor: 'var(--iris-border-default)', color: 'var(--iris-text-primary)' }}
                 >
-                  <option value="personal">Личное</option>
                   <option value="task">Задача</option>
-                  <option value="meeting">Встреча</option>
-                  <option value="reminder">Напоминание</option>
+                  <option value="personal">Личное</option>
+                  <option value="sick">Больничный</option>
+                  <option value="vacation">Отпуск</option>
                 </select>
-                <button
-                  type="submit"
-                  disabled={!newTitle.trim()}
-                  className="flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
-                  style={{ background: 'var(--iris-accent-cyan)', color: '#FFFFFF' }}
-                >
-                  <Plus size={14} /> Добавить
-                </button>
+                <div className="flex items-center gap-2">
+                  {editingEvent && (
+                    <button
+                      type="button"
+                      onClick={cancelEdit}
+                      className="flex-1 flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors"
+                      style={{ background: 'var(--iris-bg-subtle)', color: 'var(--iris-text-secondary)', border: '1px solid var(--iris-border-default)' }}
+                    >
+                      <X size={14} /> Отмена
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={!newTitle.trim()}
+                    className="flex-1 flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50"
+                    style={{ background: 'var(--iris-accent-cyan)', color: '#FFFFFF' }}
+                  >
+                    <Plus size={14} /> {editingEvent ? 'Сохранить' : 'Добавить'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

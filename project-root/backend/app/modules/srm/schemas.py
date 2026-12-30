@@ -479,6 +479,19 @@ class IssueRequestTransition(BaseModel):
     assignee_id: Optional[int] = None
 
 
+# ---------- История возвратов по заявке (выдано -> возвращено) ----------
+
+
+class IssueReturnSummary(BaseModel):
+    """Итог по позиции заявки: сколько выдано и сколько возвращено по проекту."""
+
+    name: str
+    unit: Optional[str] = None
+    issued: float  # количество в заявке на выдачу
+    returned_accepted: float = 0  # принято на склад по проекту
+    returned_pending: float = 0  # ожидает приёмки кладовщиком
+
+
 # ---------- Warehouse (склад) ----------
 
 STOCK_MOVE_REASON = Literal["create", "receipt", "issue", "adjust", "return"]
@@ -562,11 +575,18 @@ class ReturnItemResponse(ReturnItemCreate):
     return_id: int
 
 
+ReturnKind = Literal["defect", "excess"]
+
+
 class ReturnRequestCreate(BaseModel):
     """Монтажник оформляет возврат: брак, пересорт, неизрасходованный остаток."""
 
     items: list[ReturnItemCreate] = Field(..., min_length=1)
+    kind: ReturnKind = "excess"
     reason: Optional[str] = Field(None, max_length=1000)
+    # Проект из заявки на выдачу (для истории «выдано -> возвращено» у ПТО)
+    project_id: Optional[int] = None
+    project_name: Optional[str] = Field(None, max_length=255)
 
 
 class ReturnRequestResponse(BaseModel):
@@ -577,8 +597,18 @@ class ReturnRequestResponse(BaseModel):
     installer_id: int
     installer_name: str
     status: ReturnStatus
+    kind: ReturnKind = "excess"
     reason: Optional[str] = None
+    project_id: Optional[int] = None
+    project_name: Optional[str] = None
     accepted_at: Optional[datetime] = None
     accepted_by_name: Optional[str] = None
     created_at: datetime
     items: list[ReturnItemResponse] = Field(default_factory=list)
+
+
+class IssueRequestReturns(BaseModel):
+    """История возвратов по проекту заявки: итоги по позициям + список возвратов."""
+
+    totals: list[IssueReturnSummary] = Field(default_factory=list)
+    returns: list[ReturnRequestResponse] = Field(default_factory=list)

@@ -1,14 +1,17 @@
 import { useNavigate } from 'react-router-dom';
 import { useHotkey } from '@/shared/hooks/useHotkeys';
+import { useAuthStore } from '@/features/auth/store/authStore';
+import { canSeeTenders } from '@/shared/constants/tenderVisibility';
 
 export function GlobalHotkeys() {
   const navigate = useNavigate();
+  const role = useAuthStore((state) => state.user?.role);
 
-  // Ctrl+K — фокус на глобальный поиск
+  // Ctrl+K — открыть окно глобального поиска по всей программе
   useHotkey('k', true, () => {
     const el = document.getElementById('global-search');
     if (el) {
-      (el as HTMLElement).focus();
+      (el as HTMLElement).click();
     }
   });
 
@@ -22,7 +25,7 @@ export function GlobalHotkeys() {
 
   // Ctrl+1..9 — переключение вкладок
   useHotkey('1', true, () => navigate('/dashboard'));
-  useHotkey('2', true, () => navigate('/tenders'));
+  useHotkey('2', true, () => { if (canSeeTenders(role)) navigate('/tenders'); });
   useHotkey('3', true, () => navigate('/portfolio'));
   useHotkey('4', true, () => navigate('/project-portfolio'));
   useHotkey('5', true, () => navigate('/project-tasks'));

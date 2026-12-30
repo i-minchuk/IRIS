@@ -24,7 +24,7 @@ export default function Tabs({ tabs, initialTab }: TabsProps) {
       >
         <nav
           className="-mb-px flex flex-wrap gap-2 px-6 pt-2"
-          aria-label="Tabs"
+          aria-label="Вкладки"
         >
           {tabs.map((tab) => {
             const isActive = activeTab === tab.label;

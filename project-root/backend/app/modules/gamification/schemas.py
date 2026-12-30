@@ -25,7 +25,10 @@ class LeaderboardEntry(BaseModel):
     user_id: int
     username: str
     full_name: str
+    role: str = ""
     score: int
+    level: int = 0
+    level_title: str = ""
     rank: int
     on_time_approvals: int = 0
     late_approvals: int = 0

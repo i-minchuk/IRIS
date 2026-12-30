@@ -171,7 +171,7 @@ export const AdminPage: React.FC = () => {
 
   const handleRegisterUser = async () => {
     if (!userForm.email || !userForm.password) {
-      toast.error('Email и пароль обязательны');
+      toast.error('Эл. почта и пароль обязательны');
       return;
     }
     if (userForm.password !== userForm.confirmPassword) {
@@ -432,7 +432,7 @@ export const AdminPage: React.FC = () => {
             <thead>
               <tr style={{ backgroundColor: 'var(--bg-surface-2)', borderBottom: '1px solid var(--border-default)' }}>
                 <th className="px-4 py-3 text-left font-semibold" style={{ color: 'var(--text-primary)' }}>Пользователь</th>
-                <th className="px-4 py-3 text-left font-semibold" style={{ color: 'var(--text-primary)' }}>Email</th>
+                <th className="px-4 py-3 text-left font-semibold" style={{ color: 'var(--text-primary)' }}>Эл. почта</th>
                 <th className="px-4 py-3 text-left font-semibold" style={{ color: 'var(--text-primary)' }}>Роль</th>
                 <th className="px-4 py-3 text-left font-semibold" style={{ color: 'var(--text-primary)' }}>Статус</th>
                 <th className="px-4 py-3 text-left font-semibold" style={{ color: 'var(--text-primary)' }}>Карточка</th>
@@ -457,7 +457,7 @@ export const AdminPage: React.FC = () => {
                           {user.full_name || user.username || '—'}
                         </div>
                         {user.is_superuser && (
-                          <span className="text-xs px-1.5 py-0.5 rounded font-medium" style={{ backgroundColor: 'var(--iris-accent-purple)', color: '#fff' }}>Superuser</span>
+                          <span className="text-xs px-1.5 py-0.5 rounded font-medium" style={{ backgroundColor: 'var(--iris-accent-purple)', color: '#fff' }}>Суперадминистратор</span>
                         )}
                       </div>
                     </button>
@@ -569,7 +569,7 @@ export const AdminPage: React.FC = () => {
               <div className="p-6 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Email *</label>
+                    <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Эл. почта *</label>
                     <input
                       type="email"
                       value={userForm.email}

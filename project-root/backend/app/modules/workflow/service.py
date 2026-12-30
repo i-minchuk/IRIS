@@ -292,6 +292,22 @@ class WorkflowService:
             self.db.add(audit)
             await self.db.commit()
 
+            # Геймификация: баллы инициатору за запуск маршрута согласования
+            if started_by is not None:
+                try:
+                    from app.modules.gamification.service import GamificationService
+
+                    gam = GamificationService(self.db)
+                    await gam.award_event(
+                        user_id=started_by,
+                        event_type="route_started",
+                        points=5,
+                        xp=5,
+                        comment=f"Запущен маршрут согласования: {template.name}",
+                    )
+                except Exception as e:
+                    logger.warning(f"Failed to award route start points: {e}")
+
             # Notify assignees of first step
             from sqlalchemy import select as _select
 

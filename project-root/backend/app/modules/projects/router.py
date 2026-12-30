@@ -96,6 +96,19 @@ async def create_project(
     await db.refresh(project)
     await invalidate_cache("cache:*portfolio*")
     await invalidate_cache("cache:*dashboard*")
+    # Геймификация: баллы за создание проекта
+    try:
+        from app.modules.gamification.service import GamificationService
+
+        await GamificationService(db).award_event(
+            user_id=current_user.id,
+            event_type="project_created",
+            points=10,
+            xp=10,
+            comment=f"Создан проект: {project.name}",
+        )
+    except Exception:  # noqa: BLE001, S110 — баллы не должны ломать создание проекта
+        pass
     return ProjectCreateResponse(
         id=project.id,
         name=project.name,

@@ -182,9 +182,19 @@ class TestGamificationBadges:
             response = client.get("/api/v1/gamification/badges")
             assert response.status_code == 200
             data = response.json()
-            assert len(data) == 6
+            # 6 офисных + 6 складских бейджей
+            assert len(data) == 12
             assert data[0]["id"] == "first_project"
             assert data[0]["name"] == "Первый проект"
+            warehouse_ids = {
+                "accurate_receiver",
+                "picking_master",
+                "issue_pro",
+                "return_pro",
+                "careful_installer",
+                "productive_installer",
+            }
+            assert warehouse_ids.issubset({b["id"] for b in data})
 
 
 class TestGamificationNotifications:

@@ -74,12 +74,12 @@ export function IncidentCard({ incident }: IncidentCardProps) {
       </div>
 
       <div className="text-xs mb-2" style={{ color: 'var(--text-secondary)' }}>
-        Lead: <span className="font-medium">{incident.lead}</span>
+        Ответственный: <span className="font-medium">{incident.lead}</span>
       </div>
 
       {incident.timeline.length > 0 && (
         <div className="mt-3 pt-3 border-t" style={{ borderColor: 'var(--border-default)' }}>
-          <h4 className="text-xs font-medium mb-2" style={{ color: 'var(--text-tertiary)' }}>Timeline</h4>
+          <h4 className="text-xs font-medium mb-2" style={{ color: 'var(--text-tertiary)' }}>Хронология</h4>
           <div className="space-y-2">
             {incident.timeline.slice(-3).map((evt, idx) => (
               <div key={idx} className="flex gap-2 text-xs">

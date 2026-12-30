@@ -18,6 +18,8 @@ import {
   type FinanceSummary,
 } from '@/features/analytics/api/analytics';
 import { CalendarWidget } from '@/features/analytics/components/CalendarWidget';
+import { markNotificationRead } from '@/features/notifications/api/notifications';
+import { useNotificationStore } from '@/features/notifications/store/notificationStore';
 import { LeaderboardWidget } from '@/features/leaderboard/components/LeaderboardWidget';
 import { WorkflowDeadlineWidget } from '@/features/workflow/components/WorkflowDeadlineWidget';
 import { useAuthStore } from '@/features/auth/store/authStore';
@@ -397,6 +399,24 @@ export default function Dashboard() {
     }
   };
 
+  /* Кнопка «Ознакомлен» для уведомлений: отмечает уведомление прочитанным
+     (бэкенд + бейдж колокольчика) и убирает строку из списка действий. */
+  const handleAcknowledge = async (item: ActionItem) => {
+    if (item.type === 'notification' || item.category === 'notification') {
+      const rawId = item.entity_id;
+      const notificationId = rawId != null ? Number(rawId) : NaN;
+      if (!Number.isNaN(notificationId)) {
+        try {
+          await markNotificationRead(notificationId);
+        } catch {
+          /* даже если сеть недоступна — убираем из списка, при обновлении вернётся */
+        }
+        useNotificationStore.getState().markAsRead(notificationId);
+      }
+    }
+    setDismissedActionIds((prev) => new Set([...prev, item.id]));
+  };
+
   const criticalAlerts = useMemo(() => {
     if (hasData && alerts.length > 0) {
       return alerts.slice(0, 3).map((a) => ({
@@ -563,22 +583,26 @@ export default function Dashboard() {
           {/* Header + фильтр + AI-поиск — увеличенный шрифт для кнопок и часов */}
           <div className="flex flex-col gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h1 className="sr-only" style={{ color: 'var(--text-primary)' }}>Панель аналитики</h1>
-                <h2 className="text-lg md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Стратегическая сводка по финансам, тендерам и проектам</h2>
-                {lastUpdated && (
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                    Обновлено: {lastUpdated.toLocaleTimeString('ru-RU')}
-                    <span className="hidden sm:inline">
-                      {' · '}
-                      {autoRefreshEnabled
-                        ? `автообновление каждые ${refreshIntervalMs >= 60000 ? `${refreshIntervalMs / 60000} мин` : `${refreshIntervalMs / 1000} сек`}`
-                        : 'автообновление выключено'}
-                    </span>
-                  </p>
-                )}
-              </div>
+              {userRole !== 'storekeeper' && (
+                <div>
+                  <h1 className="sr-only" style={{ color: 'var(--text-primary)' }}>Панель аналитики</h1>
+                  <h2 className="text-lg md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Стратегическая сводка по финансам, тендерам и проектам</h2>
+                  {lastUpdated && (
+                    <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      Обновлено: {lastUpdated.toLocaleTimeString('ru-RU')}
+                      <span className="hidden sm:inline">
+                        {' · '}
+                        {autoRefreshEnabled
+                          ? `автообновление каждые ${refreshIntervalMs >= 60000 ? `${refreshIntervalMs / 60000} мин` : `${refreshIntervalMs / 1000} сек`}`
+                          : 'автообновление выключено'}
+                      </span>
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="flex items-center gap-3">
+                {userRole !== 'storekeeper' && (
+                <>
                 <div className="flex items-center rounded-lg p-0.5" style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)' }}>
                   {periods.map((p) => (
                     <button
@@ -665,8 +689,12 @@ export default function Dashboard() {
                     </div>
                   )}
                 </div>
+                </>
+                )}
 
-                <LiveClock className="text-lg md:text-2xl font-medium leading-relaxed mt-1 hidden sm:inline tabular-nums" style={{ color: 'var(--text-secondary)' }} />
+                {userRole !== 'storekeeper' && (
+                  <LiveClock className="text-lg md:text-2xl font-medium leading-relaxed mt-1 hidden sm:inline tabular-nums" style={{ color: 'var(--text-secondary)' }} />
+                )}
               </div>
             </div>
 
@@ -675,45 +703,65 @@ export default function Dashboard() {
           {/* Action items */}
           {actionItems.length > 0 && (
             <div className="flex flex-col gap-2">
-              {actionItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all hover:translate-x-1"
-                  style={{ background: item.color + '08', borderLeft: '4px solid', borderColor: item.color }}
-                  onClick={() => handleActionClick(item, false)}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Zap size={16} style={{ color: item.color }} />
-                    <span className="text-sm font-medium truncate" style={{ color: 'var(--text-primary)' }}>{item.text}</span>
-                    <span className="text-base md:text-lg font-medium leading-relaxed mt-1 shrink-0" style={{ color: 'var(--text-secondary)' }}>{item.deadline}</span>
+              {actionItems.map((item) => {
+                const needsAck = item.deadline === 'Требуется ознакомление';
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-lg cursor-pointer transition-all hover:translate-x-1"
+                    style={{ background: item.color + '08', borderLeft: '4px solid', borderColor: item.color }}
+                    onClick={() => handleActionClick(item, false)}
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <Zap size={16} className="shrink-0" style={{ color: item.color }} />
+                      <span className="text-sm font-medium truncate min-w-0" style={{ color: 'var(--text-primary)' }} title={item.text}>{item.text}</span>
+                      {!needsAck && (
+                        <span className="text-sm font-medium leading-relaxed shrink-0 whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>{item.deadline}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        className="text-xs px-2 py-1 rounded transition-colors whitespace-nowrap"
+                        style={{ color: item.color, background: item.color + '15' }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleActionClick(item, true);
+                        }}
+                      >
+                        {item.action || 'Ответить'}
+                      </button>
+                      {needsAck ? (
+                        <button
+                          type="button"
+                          className="flex items-center gap-1 text-xs px-2.5 py-1 rounded font-medium transition-opacity hover:opacity-85 whitespace-nowrap"
+                          style={{ color: '#fff', background: item.color }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleAcknowledge(item);
+                          }}
+                        >
+                          <Check size={13} />
+                          Ознакомлен
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          title="Скрыть"
+                          className="p-1 rounded transition-colors hover:bg-white/10"
+                          style={{ color: 'var(--text-muted)' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDismissedActionIds((prev) => new Set([...prev, item.id]));
+                          }}
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      className="text-xs px-2 py-1 rounded transition-colors"
-                      style={{ color: item.color, background: item.color + '15' }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleActionClick(item, true);
-                      }}
-                    >
-                      {item.action || 'Ответить'}
-                    </button>
-                    <button
-                      type="button"
-                      title="Ознакомлено"
-                      className="p-1 rounded transition-colors hover:bg-white/10"
-                      style={{ color: 'var(--text-muted)' }}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDismissedActionIds((prev) => new Set([...prev, item.id]));
-                      }}
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -884,6 +932,7 @@ export default function Dashboard() {
                     <YAxis tick={{ fill: chartTextColor, fontSize: 11 }} axisLine={{ stroke: chartGridColor }} tickLine={false} />
                     <Tooltip
                       contentStyle={tooltipStyle(isDark)}
+                      cursor={{ fill: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }}
                       itemStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                       labelStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                       formatter={(value, name) => {
@@ -992,6 +1041,7 @@ export default function Dashboard() {
                     <YAxis tick={{ fill: chartTextColor, fontSize: 11 }} axisLine={{ stroke: chartGridColor }} tickLine={false} />
                     <Tooltip
                       contentStyle={tooltipStyle(isDark)}
+                      cursor={{ stroke: chartTextColor, strokeWidth: 1, strokeDasharray: '3 3' }}
                       itemStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                       labelStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                       formatter={(value) => [`${value} млн ₽`, 'Выручка']}
@@ -1093,6 +1143,7 @@ export default function Dashboard() {
                     <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tick={{ fill: chartTextColor, fontSize: 11 }} axisLine={{ stroke: chartGridColor }} tickLine={false} />
                     <Tooltip
                       contentStyle={tooltipStyle(isDark)}
+                      cursor={{ fill: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)' }}
                       itemStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                       labelStyle={{ color: isDark ? '#E2E8F0' : '#1E2230' }}
                       formatter={(value, name) => {
@@ -1148,6 +1199,7 @@ export default function Dashboard() {
           </div>
           )}
 
+
           {/* Ближайшие дедлайны — Календарь + дедлайны + дни рождения */}
           <div className="p-4 md:p-5 rounded-xl" style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)' }}>
             <div className="flex items-center justify-between mb-4">
@@ -1156,7 +1208,9 @@ export default function Dashboard() {
                   <CalendarIcon size={16} style={{ color: '#EC4899' }} />
                 </div>
                 <h2 className="text-lg md:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
-                  Дедлайны, задачи, тендеры и дни рождения
+                  {['admin', 'director', 'gip', 'pto'].includes(userRole ?? '')
+                    ? 'Дедлайны, задачи, тендеры и дни рождения'
+                    : 'Дедлайны, задачи и дни рождения'}
                 </h2>
               </div>
               <p className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
@@ -1246,6 +1300,7 @@ export default function Dashboard() {
         </div>
 
       </div>
+
     </div>
   );
 }

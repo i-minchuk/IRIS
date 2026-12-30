@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -14,6 +14,7 @@ from app.modules.calendar.schemas import (
     BirthdayEvent,
     CalendarEventCreate,
     CalendarEventResponse,
+    CalendarEventUpdate,
 )
 from app.modules.documents.models import Document
 from app.modules.operations.models import Operation
@@ -189,20 +190,29 @@ async def get_calendar_events(
     user_result = await db.execute(stmt)
     for event in user_result.scalars().all():
         event_date = _datetime_to_date(event.date)
-        if event_date and _in_range(event_date, from_date, to_date):
-            events.append(
-                CalendarEventResponse(
-                    id=f"user-{event.id}",
-                    title=event.title,
-                    date=event_date,
-                    type=event.type,
-                    is_global=event.is_global,
-                    is_editable=event.user_id == current_user.id
-                    or current_user.is_superuser,
-                    source="user",
-                    details={"description": event.description or ""},
-                )
+        range_end = _datetime_to_date(event.end_date) or event_date
+        if event_date is None:
+            continue
+        # Событие попадает в выборку, если период [date, end_date]
+        # пересекается с запрошенным диапазоном
+        if not _in_range(event_date, None, to_date):
+            continue
+        if not _in_range(range_end, from_date, None):
+            continue
+        events.append(
+            CalendarEventResponse(
+                id=f"user-{event.id}",
+                title=event.title,
+                date=event_date,
+                end_date=range_end if event.end_date else None,
+                type=event.type,
+                is_global=event.is_global,
+                is_editable=event.user_id == current_user.id
+                or current_user.is_superuser,
+                source="user",
+                details={"description": event.description or ""},
             )
+        )
 
     events.sort(key=lambda e: e.date)
     return events
@@ -216,10 +226,25 @@ async def create_calendar_event(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ) -> CalendarEventResponse:
-    """Create a personal calendar event for the current user."""
+    """Create a personal calendar event for the current user.
+
+    Если задан end_date, событие действует весь период с date по end_date включительно.
+    """
+    if payload.end_date is not None and payload.end_date < payload.date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Дата окончания периода не может быть раньше даты начала",
+        )
     event = CalendarEventModel(
         title=payload.title,
-        date=datetime.combine(payload.date, datetime.min.time()),
+        # Явный UTC: иначе asyncpg трактует наивное время как локальное
+        # и дата события сдвигается на день назад при чтении
+        date=datetime.combine(payload.date, datetime.min.time(), tzinfo=timezone.utc),
+        end_date=(
+            datetime.combine(payload.end_date, datetime.min.time(), tzinfo=timezone.utc)
+            if payload.end_date
+            else None
+        ),
         type=payload.type or "personal",
         description=payload.description,
         is_global=False,
@@ -232,6 +257,72 @@ async def create_calendar_event(
         id=f"user-{event.id}",
         title=event.title,
         date=payload.date,
+        end_date=payload.end_date,
+        type=event.type,
+        is_global=event.is_global,
+        is_editable=True,
+        source="user",
+        details={"description": event.description or ""},
+    )
+
+
+@router.patch("/events/{event_id}", response_model=CalendarEventResponse)
+async def update_calendar_event(
+    event_id: int,
+    payload: CalendarEventUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+) -> CalendarEventResponse:
+    """Редактировать событие (название, даты/период, тип, описание).
+
+    Может владелец события или суперпользователь.
+    """
+    event = await db.get(CalendarEventModel, event_id)
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Event not found"
+        )
+    if event.user_id != current_user.id and not current_user.is_superuser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions"
+        )
+
+    new_date = payload.date or _datetime_to_date(event.date)
+    if "end_date" in payload.model_fields_set:
+        # Явная установка/сброс периода
+        new_end = payload.end_date
+    else:
+        new_end = _datetime_to_date(event.end_date)
+    if new_date is not None and new_end is not None and new_end < new_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Дата окончания периода не может быть раньше даты начала",
+        )
+
+    if payload.title is not None:
+        event.title = payload.title
+    if payload.date is not None:
+        event.date = datetime.combine(
+            payload.date, datetime.min.time(), tzinfo=timezone.utc
+        )
+    if "end_date" in payload.model_fields_set:
+        event.end_date = (
+            datetime.combine(payload.end_date, datetime.min.time(), tzinfo=timezone.utc)
+            if payload.end_date
+            else None
+        )
+    if payload.type is not None:
+        event.type = payload.type
+    if payload.description is not None:
+        event.description = payload.description
+
+    await db.commit()
+    await db.refresh(event)
+    return CalendarEventResponse(
+        id=f"user-{event.id}",
+        title=event.title,
+        date=_datetime_to_date(event.date),
+        end_date=_datetime_to_date(event.end_date),
         type=event.type,
         is_global=event.is_global,
         is_editable=True,

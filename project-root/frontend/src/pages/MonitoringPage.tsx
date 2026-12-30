@@ -3,12 +3,12 @@ import { ArrowLeft, Activity, Server, Database, Clock, AlertTriangle } from 'luc
 
 export default function MonitoringPage() {
   const metrics = [
-    { label: 'API Latency (p95)', value: '45ms', status: 'ok', icon: Clock },
-    { label: 'Error Rate', value: '0.3%', status: 'ok', icon: AlertTriangle },
-    { label: 'Active Users', value: '12', status: 'ok', icon: Activity },
-    { label: 'DB Connections', value: '8/20', status: 'ok', icon: Database },
-    { label: 'CPU Usage', value: '34%', status: 'ok', icon: Server },
-    { label: 'Memory Usage', value: '1.2GB / 4GB', status: 'ok', icon: Server },
+    { label: 'Задержка API (p95)', value: '45ms', status: 'ok', icon: Clock },
+    { label: 'Доля ошибок', value: '0.3%', status: 'ok', icon: AlertTriangle },
+    { label: 'Активные пользователи', value: '12', status: 'ok', icon: Activity },
+    { label: 'Соединения с БД', value: '8/20', status: 'ok', icon: Database },
+    { label: 'Загрузка процессора', value: '34%', status: 'ok', icon: Server },
+    { label: 'Использование памяти', value: '1.2GB / 4GB', status: 'ok', icon: Server },
   ];
 
   return (
@@ -32,7 +32,7 @@ export default function MonitoringPage() {
               <div className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>{m.value}</div>
               <div className="flex items-center gap-1 mt-1">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--success, #22c55e)' }} />
-                <span className="text-xs" style={{ color: 'var(--success, #22c55e)' }}>Healthy</span>
+                <span className="text-xs" style={{ color: 'var(--success, #22c55e)' }}>В норме</span>
               </div>
             </div>
           );
@@ -40,7 +40,7 @@ export default function MonitoringPage() {
       </div>
 
       <div className="p-4 rounded-xl border" style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-default)' }}>
-        <h2 className="text-sm font-medium mb-3" style={{ color: 'var(--text-primary)' }}>Prometheus Metrics</h2>
+        <h2 className="text-sm font-medium mb-3" style={{ color: 'var(--text-primary)' }}>Метрики Prometheus</h2>
         <div className="space-y-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
           <div className="flex justify-between py-2 border-b" style={{ borderColor: 'var(--border-default)' }}>
             <span>http_requests_total</span>

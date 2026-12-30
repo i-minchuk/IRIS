@@ -7,13 +7,16 @@ export type CalendarEventType =
   | 'operation'
   | 'document'
   | 'birthday'
-  | 'personal';
+  | 'personal'
+  | 'sick'
+  | 'vacation';
 
 export interface CalendarEvent {
   id: string;
   type: CalendarEventType;
   title: string;
-  date: string; // ISO date YYYY-MM-DD
+  date: string; // ISO date YYYY-MM-DD (начало периода)
+  end_date?: string | null; // ISO date YYYY-MM-DD — конец периода (второй период), null/undefined = однодневное
   is_global: boolean;
   is_editable: boolean;
   source: 'system' | 'user';
@@ -28,7 +31,8 @@ export interface CalendarEvent {
 
 export interface CalendarEventCreatePayload {
   title: string;
-  date: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD (действует с)
+  end_date?: string | null; // YYYY-MM-DD (действует по) — необязательно; null в PATCH сбрасывает период
   type?: CalendarEventType;
   description?: string;
 }
@@ -55,6 +59,15 @@ export const createCalendarEvent = async (
   payload: CalendarEventCreatePayload,
 ): Promise<CalendarEvent> => {
   const { data } = await client.post<CalendarEvent>('/calendar/events', payload);
+  return data;
+};
+
+export const updateCalendarEvent = async (
+  eventId: string,
+  payload: CalendarEventCreatePayload,
+): Promise<CalendarEvent> => {
+  const numericId = eventId.startsWith('user-') ? eventId.replace('user-', '') : eventId;
+  const { data } = await client.patch<CalendarEvent>(`/calendar/events/${numericId}`, payload);
   return data;
 };
 

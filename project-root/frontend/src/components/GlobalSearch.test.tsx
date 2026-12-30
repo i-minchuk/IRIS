@@ -1,100 +1,72 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import GlobalSearch from './GlobalSearch';
 import { useGlobalSearchStore } from '@/stores/globalSearchStore';
 
-describe('GlobalSearch', () => {
+vi.mock('@/shared/api/client', () => ({
+  default: { get: vi.fn().mockResolvedValue({ data: { query: '', items: [] } }) },
+}));
+
+function renderSearch() {
+  return render(
+    <MemoryRouter>
+      <GlobalSearch />
+    </MemoryRouter>,
+  );
+}
+
+describe('GlobalSearch (поиск по всей программе)', () => {
   beforeEach(() => {
+    localStorage.clear();
     useGlobalSearchStore.getState().reset();
   });
 
-  it('renders search input', () => {
-    render(<GlobalSearch />);
-    expect(screen.getByTitle('Глобальный поиск (Ctrl+K)')).toBeInTheDocument();
+  it('рендерит поле-кнопку глобального поиска', () => {
+    renderSearch();
+    expect(screen.getByTitle('Глобальный поиск по всей программе (Ctrl+K)')).toBeInTheDocument();
+    expect(screen.getByText('Поиск по всей программе…')).toBeInTheDocument();
   });
 
-  it('shows scope button with current scope label', () => {
-    render(<GlobalSearch />);
-    expect(screen.getByText('Текущая вкладка')).toBeInTheDocument();
+  it('не показывает выбор области поиска', () => {
+    renderSearch();
+    expect(screen.queryByText('Текущая вкладка')).not.toBeInTheDocument();
+    expect(screen.queryByText('Вкладка')).not.toBeInTheDocument();
   });
 
-  it('updates query on input change', () => {
-    render(<GlobalSearch />);
-    const input = screen.getByTitle('Глобальный поиск (Ctrl+K)');
-    fireEvent.change(input, { target: { value: 'test query' } });
-    expect(useGlobalSearchStore.getState().query).toBe('test query');
+  it('открывает окно поиска по клику', () => {
+    renderSearch();
+    fireEvent.click(screen.getByTitle('Глобальный поиск по всей программе (Ctrl+K)'));
+    expect(screen.getByRole('dialog', { name: 'Поиск по всей программе' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Строка глобального поиска')).toBeInTheDocument();
   });
 
-  it('shows clear button when query is not empty', () => {
-    useGlobalSearchStore.getState().setQuery('something');
-    render(<GlobalSearch />);
-    expect(screen.getByLabelText('Очистить поиск')).toBeInTheDocument();
-  });
-
-  it('hides clear button when query is empty', () => {
-    render(<GlobalSearch />);
-    expect(screen.queryByLabelText('Очистить поиск')).not.toBeInTheDocument();
-  });
-
-  it('clears query on clear button click', () => {
-    useGlobalSearchStore.getState().setQuery('something');
-    render(<GlobalSearch />);
-    fireEvent.click(screen.getByLabelText('Очистить поиск'));
-    expect(useGlobalSearchStore.getState().query).toBe('');
-  });
-
-  it('toggles scope dropdown on button click', () => {
-    render(<GlobalSearch />);
-    fireEvent.click(screen.getByTitle('Область поиска'));
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
-    expect(screen.getByText('Везде')).toBeInTheDocument();
-    expect(screen.getByText('По проекту / заказчику')).toBeInTheDocument();
-  });
-
-  it('changes scope on option click', () => {
-    render(<GlobalSearch />);
-    fireEvent.click(screen.getByTitle('Область поиска'));
-    fireEvent.click(screen.getByText('Везде'));
-    expect(useGlobalSearchStore.getState().scope).toBe('everywhere');
-  });
-
-  it('shows checkmark for selected scope', () => {
-    render(<GlobalSearch />);
-    fireEvent.click(screen.getByTitle('Область поиска'));
-    const selectedOption = screen.getByRole('option', { name: /Текущая вкладка/ });
-    expect(selectedOption).toHaveAttribute('aria-selected', 'true');
-  });
-
-  it('shows tab-specific placeholder', () => {
-    useGlobalSearchStore.getState().setActiveTab('/documents');
-    render(<GlobalSearch />);
-    expect(screen.getByPlaceholderText('Поиск по документам…')).toBeInTheDocument();
-  });
-
-  it('shows default placeholder when no active tab', () => {
-    render(<GlobalSearch />);
-    expect(screen.getByPlaceholderText('Поиск')).toBeInTheDocument();
-  });
-
-  it('clears query on Escape key', () => {
-    useGlobalSearchStore.getState().setQuery('to clear');
-    render(<GlobalSearch />);
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(useGlobalSearchStore.getState().query).toBe('');
-  });
-
-  it('focuses input on Ctrl+K', () => {
-    render(<GlobalSearch />);
-    const input = screen.getByTitle('Глобальный поиск (Ctrl+K)');
+  it('открывает окно поиска по Ctrl+K', () => {
+    renderSearch();
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
-    expect(document.activeElement).toBe(input);
+    expect(screen.getByRole('dialog', { name: 'Поиск по всей программе' })).toBeInTheDocument();
   });
 
-  it('closes dropdown on click outside', () => {
-    render(<GlobalSearch />);
-    fireEvent.click(screen.getByTitle('Область поиска'));
-    expect(screen.getByRole('listbox')).toBeInTheDocument();
-    fireEvent.mouseDown(document.body);
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  it('обновляет запрос при вводе', () => {
+    renderSearch();
+    fireEvent.click(screen.getByTitle('Глобальный поиск по всей программе (Ctrl+K)'));
+    const input = screen.getByLabelText('Строка глобального поиска');
+    fireEvent.change(input, { target: { value: 'документ' } });
+    expect(useGlobalSearchStore.getState().query).toBe('документ');
+  });
+
+  it('закрывает окно и очищает запрос по Escape', () => {
+    renderSearch();
+    fireEvent.click(screen.getByTitle('Глобальный поиск по всей программе (Ctrl+K)'));
+    fireEvent.change(screen.getByLabelText('Строка глобального поиска'), { target: { value: 'тест' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(useGlobalSearchStore.getState().query).toBe('');
+  });
+
+  it('показывает подсказку при пустом запросе', () => {
+    renderSearch();
+    fireEvent.click(screen.getByTitle('Глобальный поиск по всей программе (Ctrl+K)'));
+    expect(screen.getByText(/Единый поиск по всем разделам/)).toBeInTheDocument();
   });
 });

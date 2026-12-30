@@ -99,6 +99,7 @@ export interface LeaderboardEntry {
   user_id: number;
   username: string;
   full_name: string;
+  role: string;
   score: number;
   level: number;
   level_title: string;
@@ -136,6 +137,11 @@ export interface Badge {
   name: string;
   desc?: string;
   description?: string;
+  /** Поля прогресса (с бэкенда /gamification/badges) */
+  earned?: boolean;
+  progress_label?: string | null;
+  current?: number;
+  threshold?: number | null;
 }
 
 export interface DailyQuest {
