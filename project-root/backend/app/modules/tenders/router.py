@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.core.cache import invalidate_cache
 from app.core.config import settings
@@ -71,6 +72,7 @@ def _tender_detail(tender: Tender) -> TenderDetail:
     return TenderDetail(
         id=tender.id,
         kp_number=tender.kp_number,
+        project_id=tender.project_id,
         name=tender.name,
         customer_name=tender.customer_name,
         project_type=tender.project_type,
@@ -540,6 +542,13 @@ async def update_tender_stage(
     new_status = data.status
     if new_stage:
         tender.stage = new_stage
+        # Синхронизация статуса со стадией: выигранный/проигранный тендер
+        # должен иметь соответствующий status (по нему фильтруют /srm/won-projects,
+        # аналитика и списки тендеров).
+        if new_stage == "won" and not new_status:
+            new_status = "won"
+        elif new_stage == "lost" and not new_status:
+            new_status = "lost"
     if new_status:
         tender.status = new_status
     if data.our_price is not None:
@@ -775,7 +784,9 @@ async def get_tender_tasks(
         raise HTTPException(status_code=404, detail="Tender not found")
 
     tasks_result = await db.execute(
-        select(Task).where(Task.task_data.contains({"tender_id": tender_id}))
+        select(Task)
+        .options(selectinload(Task.assignee))
+        .where(Task.task_data["tender_id"].as_integer() == tender_id)
     )
     tasks = tasks_result.scalars().all()
 

@@ -73,7 +73,7 @@ export default function MtoPage() {
       />
 
       {tab === 'invoices' && <InvoicesPage />}
-      {tab === 'issues' && <IssueRequestsPanel />}
+      {tab === 'issues' && <IssueRequestsPanel accentColor="#B45309" />}
       {tab === 'arrivals' && <ArrivalsPanel />}
       {tab === 'warehouse' && <WarehousePanel />}
       {tab === 'returns' && <ReturnsPanel />}

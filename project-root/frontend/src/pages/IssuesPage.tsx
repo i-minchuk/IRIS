@@ -13,7 +13,7 @@ export default function IssuesPage() {
         title="Заявки на выдачу оборудования"
         subtitle="Подайте заявку — кладовщик скомплектует выдачу монтажникам"
       />
-      <IssueRequestsPanel />
+      <IssueRequestsPanel accentColor="#0E7490" />
     </div>
   );
 }

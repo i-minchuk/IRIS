@@ -177,6 +177,7 @@ async def test_list_remarks(svc):
     db.execute.side_effect = [
         _result(scalar=1),
         _result(scalars=[remark]),
+        _result(scalars=[]),  # обогащение авторами/исполнителями
     ]
     remarks, total = await s.list_remarks(RemarkFilter())
     assert total == 1

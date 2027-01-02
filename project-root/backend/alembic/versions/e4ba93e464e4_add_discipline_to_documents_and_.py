@@ -14,6 +14,13 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from migration_helpers import (
+    add_column_if_missing,
+    create_foreign_key_if_missing,
+    create_index_if_missing,
+    create_table_if_missing,
+)
+
 # revision identifiers, used by Alembic.
 revision: str = 'e4ba93e464e4'
 down_revision: Union[str, None] = 'f1a2b3c4d5e6'
@@ -22,7 +29,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
+    create_table_if_missing(
         'workflow_routing_rules',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('name', sa.String(length=255), nullable=False),
@@ -37,14 +44,14 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['template_id'], ['workflow_templates.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
     )
-    op.create_index(
+    create_index_if_missing(
         'idx_workflow_routing_rules_template',
         'workflow_routing_rules',
         ['template_id'],
-        unique=False,
     )
-    op.add_column('documents', sa.Column('discipline', sa.String(length=10), nullable=True))
-
+    add_column_if_missing(
+        'documents', sa.Column('discipline', sa.String(length=10), nullable=True)
+    )
 
 def downgrade() -> None:
     op.drop_column('documents', 'discipline')

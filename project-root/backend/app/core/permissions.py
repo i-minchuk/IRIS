@@ -107,6 +107,56 @@ ROLE_PERMISSIONS: dict[str, FrozenSet[str]] = {
             "ai.read",
         }
     ),
+    # Ответственный за вкладку «Портфель заказов» (тендеры, КП, портфель проектов)
+    "tender_specialist": frozenset(
+        {
+            "dashboard.read",
+            "analytics.read",
+            "tenders.read",
+            "finance.read",
+            "srm.read",
+            "projects.read",
+            "projects.write",
+            "documents.read",
+            "remarks.read",
+            "tasks.read",
+            "reports.read",
+            "references.read",
+            "achievements.read",
+            "calendar.read",
+            "ai.read",
+        }
+    ),
+    # Ответственный за вкладку «Архив»: главный по техническому документообороту.
+    # Управляет архивом: перемещает проекты в архив и возвращает их в работу.
+    "chief_doc_controller": frozenset(
+        {
+            "dashboard.read",
+            "analytics.read",
+            "projects.read",
+            "projects.write",
+            "projects.archive",
+            "projects.unarchive",
+            "documents.read",
+            "documents.write",
+            "workflow.read",
+            "workflow.run",
+            "workflow.approve",
+            "remarks.read",
+            "remarks.write",
+            "tasks.read",
+            "tasks.write",
+            "reports.read",
+            "reports.write",
+            "references.read",
+            "references.write",
+            "archive.read",
+            "archive.write",
+            "achievements.read",
+            "calendar.read",
+            "ai.read",
+        }
+    ),
     "engineer": frozenset(
         {
             "dashboard.read",

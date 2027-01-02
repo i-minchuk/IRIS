@@ -222,9 +222,7 @@ class GamificationService:
                 continue
             count = await self.event_repo.count_by_type(user_id, event_type)
             if count >= threshold:
-                await self.badge_repo.award_badge(
-                    user_id, badge_id, name, description
-                )
+                await self.badge_repo.award_badge(user_id, badge_id, name, description)
                 await self.notif_repo.create(
                     user_id,
                     type="gamification",

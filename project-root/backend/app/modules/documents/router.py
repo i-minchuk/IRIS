@@ -18,6 +18,7 @@ from app.modules.documents.dependencies import router as deps_router
 from app.modules.documents.deps import get_document_service
 from app.modules.documents.models import Document, Revision
 from app.modules.documents.schemas import (
+    ApprovalDecisionInput,
     ApprovalWorkflowCreateInput,
     CascadeUpdateRequest,
     DocumentBulkImportItem,
@@ -351,6 +352,38 @@ async def start_approval_workflow(
     service: DocumentService = Depends(get_document_service),
 ):
     return await service.start_approval_workflow(document_id, data.model_dump())
+
+
+@router.post(
+    "/{document_id}/approval-workflows/{workflow_id}/approve", response_model=dict
+)
+async def approve_approval_workflow_stage(
+    document_id: int,
+    workflow_id: int,
+    data: ApprovalDecisionInput = ApprovalDecisionInput(),
+    current_user: User = Depends(_docs_write),
+    service: DocumentService = Depends(get_document_service),
+):
+    """Согласовать текущий этап CRS-маршрута утверждения документа."""
+    return await service.decide_crs_stage(
+        document_id, workflow_id, current_user.id, True, data.comment
+    )
+
+
+@router.post(
+    "/{document_id}/approval-workflows/{workflow_id}/reject", response_model=dict
+)
+async def reject_approval_workflow_stage(
+    document_id: int,
+    workflow_id: int,
+    data: ApprovalDecisionInput = ApprovalDecisionInput(),
+    current_user: User = Depends(_docs_write),
+    service: DocumentService = Depends(get_document_service),
+):
+    """Отклонить текущий этап CRS-маршрута (документ возвращается в черновик)."""
+    return await service.decide_crs_stage(
+        document_id, workflow_id, current_user.id, False, data.comment
+    )
 
 
 @router.post("/{document_id}/render", response_model=dict)

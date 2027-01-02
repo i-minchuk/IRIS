@@ -32,8 +32,8 @@ const DOC_STATUSES: DocumentStatus[] = [
 function mapStatus(value?: string): DocumentStatus {
   const v = (value || '').toLowerCase();
   if ((DOC_STATUSES as string[]).includes(v)) return v as DocumentStatus;
-  if (v === 'review' || v === 'in_progress' || v === 'on_review') return 'in_review';
-  if (v === 'confirmed') return 'approved';
+  if (v === 'review' || v === 'in_progress' || v === 'on_review' || v === 'crs_pending') return 'in_review';
+  if (v === 'confirmed' || v === 'crs_approved') return 'approved';
   return 'draft';
 }
 
@@ -574,7 +574,7 @@ export default function DocumentDetailPage() {
                 </div>
                 <div className="flex justify-between">
                   <span style={{ color: 'var(--text-secondary)' }}>Автор:</span>
-                  <span style={{ color: 'var(--text-primary)' }}>—</span>
+                  <span style={{ color: 'var(--text-primary)' }}>{doc?.author_name || '—'}</span>
                 </div>
                 {(() => {
                   const history = (((doc?.content as Record<string, unknown> | null)?.assignee_history) ?? []) as Array<{ at?: string; actor_name?: string; added?: string[]; removed?: string[] }>;
@@ -772,9 +772,18 @@ export default function DocumentDetailPage() {
 
         {activeTab === 'approval' && (() => {
           const contentApprovals = ((doc?.content as { approvals?: ApprovalRecord[] } | null)?.approvals) ?? [];
-          const allApprovals = [...contentApprovals, ...documentApprovals];
-          const approvedBy = new Map(allApprovals.map(a => [a.user_id, a]));
           const approverIds = (doc?.assignee_ids ?? []) as number[];
+          // Черновик без назначенных согласующих не показывает «висящие» согласования
+          // (например, унаследованные копией документа), а при назначенных согласующих
+          // учитываем только их — без устаревших/удалённых пользователей.
+          const isDraftWithoutApprovers = doc?.status === 'draft' && approverIds.length === 0;
+          const mergedApprovals = isDraftWithoutApprovers
+            ? []
+            : [...contentApprovals, ...documentApprovals];
+          const allApprovals = approverIds.length > 0
+            ? mergedApprovals.filter(a => approverIds.includes(a.user_id))
+            : mergedApprovals;
+          const approvedBy = new Map(allApprovals.map(a => [a.user_id, a]));
           const me = useAuthStore.getState().user;
           const myId = (me as { id?: number } | null)?.id;
           const alreadyApproved = myId != null && approvedBy.has(myId);

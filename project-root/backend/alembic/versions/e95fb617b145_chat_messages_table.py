@@ -10,6 +10,13 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from migration_helpers import (
+    add_column_if_missing,
+    create_foreign_key_if_missing,
+    create_index_if_missing,
+    create_table_if_missing,
+)
+
 # revision identifiers, used by Alembic.
 revision: str = 'e95fb617b145'
 down_revision: Union[str, None] = 'd84ea506a034'
@@ -18,7 +25,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
+    create_table_if_missing(
         'chat_messages',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('sender_id', sa.Integer(), nullable=False),
@@ -30,13 +37,11 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['sender_id'], ['users.id']),
         sa.PrimaryKeyConstraint('id'),
     )
-    op.create_index(
+    create_index_if_missing(
         'ix_chat_messages_pair',
         'chat_messages',
         ['sender_id', 'recipient_id', 'created_at'],
-        unique=False,
     )
-
 
 def downgrade() -> None:
     op.drop_index('ix_chat_messages_pair', table_name='chat_messages')

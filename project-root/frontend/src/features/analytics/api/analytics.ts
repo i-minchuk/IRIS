@@ -221,6 +221,13 @@ export interface ActionItem {
   category?: 'task' | 'remark' | 'approval' | 'document' | 'tender' | 'notification' | string;
   entity_id?: number | string;
   link?: string;
+  /** Данные уведомления (ссылка, id заявки/документа и т.п.) */
+  meta?: Record<string, any>;
+  /** Текст уведомления */
+  message?: string;
+  /** Тип уведомления на бэкенде (issue_request, document_approved, ...) */
+  notification_type?: string;
+  created_at?: string | null;
 }
 
 export interface ActionItemsData {

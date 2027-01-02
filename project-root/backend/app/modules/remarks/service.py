@@ -461,7 +461,9 @@ class RemarkService:
                 "user_id": updated_by,
                 "timestamp": datetime.now(timezone.utc).isoformat(),
                 "old_status": getattr(remark.status, "value", remark.status),
-                "new_status": getattr(update_dict["status"], "value", update_dict["status"]),
+                "new_status": getattr(
+                    update_dict["status"], "value", update_dict["status"]
+                ),
                 "comment": update_dict.get("comment"),
             }
 
@@ -488,7 +490,9 @@ class RemarkService:
                     "user_id": updated_by,
                     "timestamp": datetime.now(timezone.utc).isoformat(),
                     "old_value": getattr(remark.priority, "value", remark.priority),
-                    "new_value": getattr(update_dict["priority"], "value", update_dict["priority"]),
+                    "new_value": getattr(
+                        update_dict["priority"], "value", update_dict["priority"]
+                    ),
                     "comment": update_dict.get("comment"),
                 }
 

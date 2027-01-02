@@ -807,7 +807,7 @@ async def get_or_create_user_by_email(db: AsyncSession, email: str) -> User:
 
 def _ensure_sso_configured():
     """Отклонить SAML-запрос, если SSO не настроен (нет параметров IdP)."""
-    if not settings.SSO_ENABLED:
+    if not settings.sso_enabled:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="SSO не настроен: задайте SAML_IDP_ENTITY_ID, SAML_IDP_SSO_URL "

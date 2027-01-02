@@ -35,10 +35,12 @@ jobs:
         working-directory: project-root/backend
         run: pip install -r requirements.txt
 
-      - name: Backend — миграции и запуск
+      - name: Backend — запуск (демо-режим, SQLite)
         working-directory: project-root/backend
+        # Для SQLite-демо схема создаётся при старте через metadata.create_all
+        # и демо-сид (seed_demo_data) — alembic-миграции рассчитаны на PostgreSQL
+        # и на чистой SQLite падают (JSONB и т.п.).
         run: |
-          python -m alembic upgrade head
           mkdir -p "$IRIS_STORAGE_ROOT"
           nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > backend.log 2>&1 &
           for i in $(seq 1 60); do

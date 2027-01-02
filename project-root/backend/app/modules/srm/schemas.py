@@ -413,8 +413,14 @@ class StockArrivalResponse(BaseModel):
 # ---------- IssueRequest (выдача оборудования) ----------
 
 IssueRequestStatus = Literal[
-    "submitted", "picking", "issued", "accepted", "shipped", "written_off",
-    "cancelled"
+    "submitted",
+    "picking",
+    "issued",
+    "accepted",
+    "packed",
+    "shipped",
+    "written_off",
+    "cancelled",
 ]
 
 

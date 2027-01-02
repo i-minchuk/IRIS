@@ -153,6 +153,7 @@ export type IssueRequestStatus =
   | 'picking'
   | 'issued'
   | 'accepted'
+  | 'packed'
   | 'shipped'
   | 'written_off'
   | 'cancelled';

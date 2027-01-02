@@ -99,6 +99,8 @@ class ProjectDetailResponse(BaseModel):
     manager_name: Optional[str] = None
     variables: Optional[dict] = None
     created_at: Optional[str] = None
+    archived_at: Optional[str] = None
+    archive_reason: Optional[str] = None
     stages: list[dict] = []
 
 

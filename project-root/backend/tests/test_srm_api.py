@@ -165,6 +165,18 @@ def test_contract_order_invoice_crud(srm_db):
     get_resp = srm_db.get(f"/api/v1/srm/invoices/{invoice_id}")
     assert get_resp.status_code == 200, get_resp.text
 
+    # Заказ проходит валидную цепочку переходов: draft → submitted → confirmed
+    patch_resp = srm_db.patch(
+        f"/api/v1/srm/orders/{order_id}", json={"status": "confirmed"}
+    )
+    assert patch_resp.status_code == 409, patch_resp.text
+
+    patch_resp = srm_db.patch(
+        f"/api/v1/srm/orders/{order_id}", json={"status": "submitted"}
+    )
+    assert patch_resp.status_code == 200, patch_resp.text
+    assert patch_resp.json()["status"] == "submitted"
+
     patch_resp = srm_db.patch(
         f"/api/v1/srm/orders/{order_id}", json={"status": "confirmed"}
     )

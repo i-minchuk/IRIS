@@ -5,7 +5,7 @@
 """
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.permissions import has_permission
@@ -39,7 +39,7 @@ async def won_projects(
         )
     result = await db.execute(
         select(Tender.id, Tender.name)
-        .where(Tender.status == "won")
+        .where(or_(Tender.status == "won", Tender.stage == "won"))
         .order_by(Tender.name.asc())
     )
     return [WonProject(id=row.id, name=row.name) for row in result.all()]

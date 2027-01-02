@@ -146,6 +146,8 @@ class TestGetProject:
             proj.created_at = datetime.now(timezone.utc)
             proj.stages = []
             proj.manager = None
+            proj.archived_at = None
+            proj.archive_reason = None
             mock_db = _make_mock_db(project=proj)
 
             async def override_get_db():

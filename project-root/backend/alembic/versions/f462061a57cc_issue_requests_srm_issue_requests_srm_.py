@@ -10,6 +10,13 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from migration_helpers import (
+    add_column_if_missing,
+    create_foreign_key_if_missing,
+    create_index_if_missing,
+    create_table_if_missing,
+)
+
 # revision identifiers, used by Alembic.
 revision: str = 'f462061a57cc'
 down_revision: Union[str, None] = '93b2aae666ca'
@@ -18,7 +25,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
+    create_table_if_missing(
         'srm_issue_requests',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('number', sa.String(length=50), nullable=False),
@@ -38,10 +45,10 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['created_by'], ['users.id']),
         sa.PrimaryKeyConstraint('id'),
     )
-    op.create_index(
-        'ix_srm_issue_requests_status', 'srm_issue_requests', ['status'], unique=False
+    create_index_if_missing(
+        'ix_srm_issue_requests_status', 'srm_issue_requests', ['status']
     )
-    op.create_table(
+    create_table_if_missing(
         'srm_issue_items',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('request_id', sa.Integer(), nullable=False),
@@ -53,10 +60,9 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint('id'),
     )
-    op.create_index(
-        'ix_srm_issue_items_request_id', 'srm_issue_items', ['request_id'], unique=False
+    create_index_if_missing(
+        'ix_srm_issue_items_request_id', 'srm_issue_items', ['request_id']
     )
-
 
 def downgrade() -> None:
     op.drop_index('ix_srm_issue_items_request_id', table_name='srm_issue_items')

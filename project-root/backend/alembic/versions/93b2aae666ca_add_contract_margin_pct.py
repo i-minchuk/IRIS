@@ -10,6 +10,13 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from migration_helpers import (
+    add_column_if_missing,
+    create_foreign_key_if_missing,
+    create_index_if_missing,
+    create_table_if_missing,
+)
+
 # revision identifiers, used by Alembic.
 revision: str = '93b2aae666ca'
 down_revision: Union[str, None] = 'ffe7d2ef422e'
@@ -18,8 +25,10 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.add_column('srm_contracts', sa.Column('margin_pct', sa.Numeric(precision=5, scale=2), nullable=True))
-
+    add_column_if_missing(
+        'srm_contracts',
+        sa.Column('margin_pct', sa.Numeric(precision=5, scale=2), nullable=True),
+    )
 
 def downgrade() -> None:
     op.drop_column('srm_contracts', 'margin_pct')

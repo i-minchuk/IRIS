@@ -485,6 +485,23 @@ async def create_order(
     return order
 
 
+# Допустимые переходы статусов заказа поставщику (зеркало UI-маршрута Orders.tsx)
+ORDER_TRANSITIONS: dict[str, set[str]] = {
+    "draft": {"submitted", "cancelled"},
+    "submitted": {"confirmed", "rejected", "cancelled"},
+    "confirmed": {"in_production", "cancelled"},
+    "in_production": {"shipped"},
+    "shipped": {"in_transit", "delivered"},
+    "in_transit": {"customs", "delivered"},
+    "customs": {"delivered"},
+    "delivered": {"inspection", "accepted", "rejected"},
+    "inspection": {"accepted", "rejected"},
+    "accepted": {"completed"},
+    "rejected": {"draft", "cancelled"},
+    "completed": set(),
+}
+
+
 @router.patch("/orders/{order_id}", response_model=PurchaseOrderResponse)
 async def update_order(
     order_id: int,
@@ -512,6 +529,17 @@ async def update_order(
                 detail=f"Кладовщик может переводить заказ только в статусы приёмки: {sorted(RECEIPT_STATUSES)}",
             )
     order = await _get_or_404(db, PurchaseOrder, order_id, "Order not found")
+    new_status = data.status.value if hasattr(data.status, "value") else data.status
+    if new_status is not None and new_status != order.status:
+        allowed = ORDER_TRANSITIONS.get(order.status, set())
+        if new_status not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"Недопустимый переход статуса заказа: "
+                    f"«{order.status}» → «{new_status}»"
+                ),
+            )
     _apply_update(order, data)
     await db.commit()
     await db.refresh(order)
@@ -588,9 +616,7 @@ async def create_invoice(
 ):
     payload = data.model_dump(exclude={"items"})
     invoice = Invoice(**payload)
-    invoice.items = [
-        InvoiceItem(**item.model_dump()) for item in data.items
-    ]
+    invoice.items = [InvoiceItem(**item.model_dump()) for item in data.items]
     db.add(invoice)
     await db.commit()
     result = await db.execute(
@@ -694,9 +720,7 @@ async def _ensure_arrivals(db: AsyncSession, invoice: Invoice) -> None:
     if invoice.status != "paid":
         return
     result = await db.execute(
-        select(func.count(StockArrival.id)).where(
-            StockArrival.invoice_id == invoice.id
-        )
+        select(func.count(StockArrival.id)).where(StockArrival.invoice_id == invoice.id)
     )
     if result.scalar():
         return
@@ -719,12 +743,16 @@ async def _ensure_arrivals(db: AsyncSession, invoice: Invoice) -> None:
         )
     await _notify_storekeepers_arrival(db, invoice, len(items))
 
+
 # Целевой статус -> (допустимые исходные статусы, требуемое право, текст для уведомления)
 ISSUE_TRANSITIONS = {
     "picking": ({"submitted"}, "srm.receipt.write", "взята в комплектацию"),
     "issued": ({"picking"}, "srm.receipt.write", "выдана монтажникам"),
     "accepted": ({"issued"}, "srm.issues.installer", "принято в работу монтажником"),
-    "shipped": ({"accepted"}, "srm.receipt.write", "отгружена"),
+    # Отдельная стадия упаковки: после приёмки монтажником оборудование
+    # упаковывается и становится готовым к отгрузке.
+    "packed": ({"accepted"}, "srm.receipt.write", "упакована и готова к отгрузке"),
+    "shipped": ({"packed"}, "srm.receipt.write", "отгружена"),
     "written_off": ({"shipped"}, "srm.receipt.write", "списана"),
     "cancelled": ({"submitted", "picking"}, "srm.issues.pto", "отменена"),
 }
@@ -776,13 +804,18 @@ async def _notify_issue_users(
                         f"Заявка {issue.number} от {issue.created_by_name}: "
                         f"{len(issue.items)} поз. Ожидает комплектации."
                     ),
-                    meta={"link": "/mto?tab=issues"},
+                    meta={
+                        "link": "/mto?tab=issues",
+                        "issue_id": issue.id,
+                        "issue_number": issue.number,
+                    },
                 )
             return
         status_text = {
             "picking": "взята в комплектацию кладовщиком",
             "issued": "выдана монтажникам",
             "accepted": "принято в работу монтажником",
+            "packed": "упакована и готова к отгрузке",
             "shipped": "отгружена",
             "written_off": "списана",
             "cancelled": "отменена",
@@ -799,7 +832,11 @@ async def _notify_issue_users(
                 type="issue_request",
                 title=title,
                 message=message,
-                meta={"link": link},
+                meta={
+                    "link": link,
+                    "issue_id": issue.id,
+                    "issue_number": issue.number,
+                },
             )
     except Exception as exc:  # noqa: BLE001 — уведомления не должны ломать API
         logger.warning("Failed to notify issue users: %s", exc)
@@ -840,9 +877,7 @@ async def get_issue_request(
     return await _load_issue(db, issue_id)
 
 
-@router.get(
-    "/issue-requests/{issue_id}/returns", response_model=IssueRequestReturns
-)
+@router.get("/issue-requests/{issue_id}/returns", response_model=IssueRequestReturns)
 async def get_issue_request_returns(
     issue_id: int,
     db: AsyncSession = Depends(get_db),
@@ -888,9 +923,7 @@ async def get_issue_request_returns(
     accepted_by_name: dict[str, float] = {}
     pending_by_name: dict[str, float] = {}
     for ret in returns:
-        bucket = (
-            accepted_by_name if ret.status == "accepted" else pending_by_name
-        )
+        bucket = accepted_by_name if ret.status == "accepted" else pending_by_name
         for it in ret.items:
             bucket[it.name] = bucket.get(it.name, 0.0) + float(it.quantity)
 
@@ -908,7 +941,9 @@ async def get_issue_request_returns(
 
 
 @router.post(
-    "/issue-requests", response_model=IssueRequestResponse, status_code=status.HTTP_201_CREATED
+    "/issue-requests",
+    response_model=IssueRequestResponse,
+    status_code=status.HTTP_201_CREATED,
 )
 async def create_issue_request(
     payload: IssueRequestCreate,
@@ -946,7 +981,10 @@ async def create_issue_request(
     await db.commit()
     # Геймификация: ПТО получает баллы за формирование заявки на комплектацию
     await GamificationService(db).award_event(
-        current_user.id, "issue_request_created", points=5, xp=5,
+        current_user.id,
+        "issue_request_created",
+        points=5,
+        xp=5,
         comment=f"Создана заявка на выдачу {item.number}",
     )
     item = await _load_issue(db, item.id)
@@ -989,7 +1027,9 @@ async def update_issue_request(
     return await _load_issue(db, issue_id)
 
 
-@router.post("/issue-requests/{issue_id}/transition", response_model=IssueRequestResponse)
+@router.post(
+    "/issue-requests/{issue_id}/transition", response_model=IssueRequestResponse
+)
 async def transition_issue_request(
     issue_id: int,
     payload: IssueRequestTransition,
@@ -1088,22 +1128,34 @@ async def transition_issue_request(
     gam = GamificationService(db)
     if payload.status == "picking":
         await gam.award_event(
-            current_user.id, "issue_picking_started", points=10, xp=10,
+            current_user.id,
+            "issue_picking_started",
+            points=10,
+            xp=10,
             comment=f"Взята в комплектацию заявка {issue.number}",
         )
     elif payload.status == "issued":
         await gam.award_event(
-            current_user.id, "issue_issued", points=15, xp=15,
+            current_user.id,
+            "issue_issued",
+            points=15,
+            xp=15,
             comment=f"Выдано оборудование по заявке {issue.number}",
         )
     elif payload.status == "accepted":
         await gam.award_event(
-            issue.assignee_id or current_user.id, "issue_accepted", points=10, xp=10,
+            issue.assignee_id or current_user.id,
+            "issue_accepted",
+            points=10,
+            xp=10,
             comment=f"Принято в работу по заявке {issue.number}",
         )
     elif payload.status == "shipped":
         await gam.award_event(
-            current_user.id, "issue_shipped", points=5, xp=5,
+            current_user.id,
+            "issue_shipped",
+            points=5,
+            xp=5,
             comment=f"Отгружена заявка {issue.number}",
         )
     issue = await _load_issue(db, issue.id)
@@ -1290,8 +1342,10 @@ async def stock_availability(
     result: list[StockAvailability] = []
     for name in names:
         rows = (
-            await db.execute(select(WarehouseItem).where(WarehouseItem.name == name))
-        ).scalars().all()
+            (await db.execute(select(WarehouseItem).where(WarehouseItem.name == name)))
+            .scalars()
+            .all()
+        )
         result.append(
             StockAvailability(
                 name=name,
@@ -1333,7 +1387,9 @@ async def receive_arrival(
     current_user: User = Depends(require_permission("srm.receipt.write")),
 ):
     """Кладовщик нажал «Приход»: позиция уходит на склад с привязкой к проекту."""
-    arrival = await _get_or_404(db, StockArrival, arrival_id, "Позиция прихода не найдена")
+    arrival = await _get_or_404(
+        db, StockArrival, arrival_id, "Позиция прихода не найдена"
+    )
     if arrival.status == "received":
         return arrival
     arrival.status = "received"
@@ -1377,7 +1433,10 @@ async def receive_arrival(
     await db.commit()
     # Геймификация: баллы кладовщику за приёмку на склад
     await GamificationService(db).award_event(
-        current_user.id, "stock_received", points=10, xp=10,
+        current_user.id,
+        "stock_received",
+        points=10,
+        xp=10,
         comment=f"Приёмка на склад: {arrival.item_name} ({arrival.quantity:g} {arrival.unit})",
     )
     await db.refresh(arrival)
@@ -1400,16 +1459,16 @@ def _can_read_returns(user: User) -> bool:
 
 
 async def _load_return(db: AsyncSession, return_id: int) -> ReturnRequest:
-    result = await db.execute(select(ReturnRequest).where(ReturnRequest.id == return_id))
+    result = await db.execute(
+        select(ReturnRequest).where(ReturnRequest.id == return_id)
+    )
     item = result.scalar_one_or_none()
     if not item:
         raise HTTPException(status_code=404, detail="Возврат не найден")
     return item
 
 
-async def _notify_return_users(
-    db: AsyncSession, ret: ReturnRequest, kind: str
-) -> None:
+async def _notify_return_users(db: AsyncSession, ret: ReturnRequest, kind: str) -> None:
     """Уведомления по возврату: кладовщики при создании, монтажник при приёмке/отмене."""
     try:
         from app.modules.gamification.repository import NotificationRepository
@@ -1497,7 +1556,7 @@ async def my_equipment(
         select(IssueRequest)
         .where(
             IssueRequest.assignee_id == current_user.id,
-            IssueRequest.status.in_(["issued", "accepted", "shipped"]),
+            IssueRequest.status.in_(["issued", "accepted", "packed", "shipped"]),
         )
         .order_by(IssueRequest.issued_at.desc())
     )
@@ -1521,7 +1580,9 @@ async def my_equipment(
 
 
 @router.post(
-    "/returns", response_model=ReturnRequestResponse, status_code=status.HTTP_201_CREATED
+    "/returns",
+    response_model=ReturnRequestResponse,
+    status_code=status.HTTP_201_CREATED,
 )
 async def create_return_request(
     payload: ReturnRequestCreate,
@@ -1536,9 +1597,7 @@ async def create_return_request(
     if project_id is None and project_name:
         # Фронт передаёт только имя проекта (снапшот из заявки на выдачу) —
         # восстанавливаем привязку к справочнику для истории «выдано -> возвращено»
-        result = await db.execute(
-            select(Project).where(Project.name == project_name)
-        )
+        result = await db.execute(select(Project).where(Project.name == project_name))
         project = result.scalar_one_or_none()
         if project:
             project_id = project.id
@@ -1562,7 +1621,10 @@ async def create_return_request(
     # Геймификация: монтажник получает баллы за оформление возврата
     # (брак/излишек с указанием причины — возвращает оборудование на склад)
     await GamificationService(db).award_event(
-        current_user.id, "return_submitted", points=10, xp=10,
+        current_user.id,
+        "return_submitted",
+        points=10,
+        xp=10,
         comment=f"Оформлен возврат {item.number}",
     )
     item = await _load_return(db, item.id)
@@ -1588,9 +1650,7 @@ async def accept_return_request(
     for it in item.items:
         qty = float(it.quantity)
         result = await db.execute(
-            select(WarehouseItem)
-            .where(WarehouseItem.name == it.name)
-            .with_for_update()
+            select(WarehouseItem).where(WarehouseItem.name == it.name).with_for_update()
         )
         wh_items = list(result.scalars().all())
         if wh_items:
@@ -1629,7 +1689,10 @@ async def accept_return_request(
     await db.commit()
     # Геймификация: баллы кладовщику за приём возврата на склад
     await GamificationService(db).award_event(
-        current_user.id, "return_accepted", points=10, xp=10,
+        current_user.id,
+        "return_accepted",
+        points=10,
+        xp=10,
         comment=f"Принят возврат {item.number}",
     )
     item = await _load_return(db, item.id)

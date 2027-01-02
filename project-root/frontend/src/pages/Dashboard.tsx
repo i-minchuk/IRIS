@@ -31,8 +31,9 @@ import {
   Award, DollarSign, Briefcase, Users, Clock,
   ChevronRight, Zap, ArrowDown, Loader2,
   Gavel, BarChart3, Calendar as CalendarIcon,
-  RefreshCw, Timer, Check, X,
+  Check, X, FileText, Package, ExternalLink,
 } from 'lucide-react';
+import client from '@/shared/api/client';
 import { DepartmentLoad } from '@/components/DepartmentLoad';
 import {
   ResponsiveContainer,
@@ -125,6 +126,57 @@ function tooltipStyle(isDark: boolean) {
 /* ═══════════════════════════════════════════
    COMPONENT
    ═══════════════════════════════════════════ */
+type ActionPreviewKind = 'issue' | 'document' | 'remark' | 'tender' | 'task' | 'notification';
+
+interface ActionPreviewState {
+  item: ActionItem;
+  kind: ActionPreviewKind;
+  loading: boolean;
+  error: string | null;
+  data: any;
+}
+
+const ISSUE_STATUS_META: Record<string, { label: string; color: string }> = {
+  submitted: { label: 'Подана', color: '#3B82F6' },
+  picking: { label: 'Комплектация', color: '#D4AF37' },
+  issued: { label: 'Выдана монтажникам', color: '#0EA5E9' },
+  accepted: { label: 'Принята в работу', color: '#8B5CF6' },
+  shipped: { label: 'Отгружена', color: '#10B981' },
+  written_off: { label: 'Списана', color: '#6B7280' },
+  cancelled: { label: 'Отменена', color: '#EF4444' },
+};
+
+const DOC_STATUS_META: Record<string, { label: string; color: string }> = {
+  draft: { label: 'Черновик', color: '#6B7280' },
+  in_review: { label: 'На согласовании', color: '#F59E0B' },
+  review: { label: 'На согласовании', color: '#F59E0B' },
+  review_ok: { label: 'Проверен', color: '#3B82F6' },
+  approval: { label: 'На утверждении', color: '#F59E0B' },
+  approved: { label: 'Согласован', color: '#10B981' },
+  confirmed: { label: 'Подтверждён', color: '#10B981' },
+  crs_pending: { label: 'На утверждении (CRS)', color: '#F59E0B' },
+  crs_approved: { label: 'Утверждён (CRS)', color: '#10B981' },
+  release: { label: 'Выпущен', color: '#0EA5E9' },
+  archived: { label: 'В архиве', color: '#6B7280' },
+  cancelled: { label: 'Отменён', color: '#EF4444' },
+};
+
+const fmtDateTime = (value?: string | null): string => {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleString('ru-RU', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  });
+};
+
+const fmtDateOnly = (value?: string | null): string => {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const { theme } = useTheme();
@@ -155,6 +207,7 @@ export default function Dashboard() {
   const [trendDataRaw, setTrendDataRaw] = useState<TrendData | null>(null);
   const [portfolioDataRaw, setPortfolioDataRaw] = useState<PortfolioChartData | null>(null);
   const [actionItemsRaw, setActionItemsRaw] = useState<ActionItem[]>([]);
+  const [preview, setPreview] = useState<ActionPreviewState | null>(null);
   const [dismissedActionIds, setDismissedActionIds] = useState<Set<string>>(() => {
     try {
       const raw = localStorage.getItem('dashboard:dismissedActions');
@@ -167,48 +220,8 @@ export default function Dashboard() {
   const [teamTimeLoading, setTeamTimeLoading] = useState(true);
   const [financeSummary, setFinanceSummary] = useState<FinanceSummary | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('dashboard:autoRefresh') !== 'false';
-    } catch {
-      return true;
-    }
-  });
-  const [refreshIntervalMs, setRefreshIntervalMs] = useState<number>(() => {
-    try {
-      return Number(localStorage.getItem('dashboard:refreshInterval') || '30000');
-    } catch {
-      return 30000;
-    }
-  });
-  const [autoRefreshFired, setAutoRefreshFired] = useState(false);
-  const [showRefreshMenu, setShowRefreshMenu] = useState(false);
-
   // Derived flags — no mock fallback, show empty states instead
   const hasData = scorecard.length > 0 || alerts.length > 0 || tenderPipeline !== null || teamTimeData.length > 0;
-
-  // Auto-refresh data on a chosen interval (silent — no loaders)
-  useEffect(() => {
-    if (!autoRefreshEnabled || refreshIntervalMs < 5000) return;
-    const refreshTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        setAutoRefreshFired(true);
-        loadDashboardData({ silent: true });
-        setTimeout(() => setAutoRefreshFired(false), 800);
-      }
-    }, refreshIntervalMs);
-    return () => clearInterval(refreshTimer);
-  }, [period, autoRefreshEnabled, refreshIntervalMs]);
-
-  // Persist auto-refresh preferences
-  useEffect(() => {
-    try {
-      localStorage.setItem('dashboard:autoRefresh', String(autoRefreshEnabled));
-      localStorage.setItem('dashboard:refreshInterval', String(refreshIntervalMs));
-    } catch {
-      // ignore
-    }
-  }, [autoRefreshEnabled, refreshIntervalMs]);
 
   // Persist dismissed action item IDs
   useEffect(() => {
@@ -218,19 +231,6 @@ export default function Dashboard() {
       // ignore
     }
   }, [dismissedActionIds]);
-
-  // Close refresh interval menu on click outside
-  useEffect(() => {
-    if (!showRefreshMenu) return;
-    const handleClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!target.closest('[data-refresh-menu]')) {
-        setShowRefreshMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [showRefreshMenu]);
 
   // Initial data load
   useEffect(() => {
@@ -369,34 +369,86 @@ export default function Dashboard() {
     return [];
   }, [hasData, actionItemsRaw, dismissedActionIds]);
 
-  const handleActionClick = (item: ActionItem, dismiss = false) => {
-    if (item.link) {
-      navigate(item.link);
-    } else {
-      switch (item.category || item.type) {
-        case 'task':
-          navigate(item.entity_id ? `/project-tasks/${item.entity_id}` : '/tasks');
-          break;
-        case 'remark':
-          navigate(item.entity_id ? `/documents/${item.entity_id}?tab=remarks` : '/remarks');
-          break;
-        case 'document':
-        case 'approval':
-          navigate(item.entity_id ? `/documents/${item.entity_id}?tab=approval` : '/documents');
-          break;
-        case 'tender':
-          navigate(item.entity_id ? `/portfolio?tender=${item.entity_id}` : '/portfolio');
-          break;
-        case 'notification':
-          navigate('/notifications');
-          break;
-        default:
-          navigate('/workflow');
+  /* Клик по строке уведомления/замечания открывает всплывающее окно с сутью:
+     карточка заявки МТО, карточка документа/замечания/тендера — без перехода во вкладку. */
+  const openActionPreview = async (item: ActionItem) => {
+    const meta: Record<string, any> = (item.meta as Record<string, any>) || {};
+    const link = String(meta.link || item.link || '');
+    const textAll = `${item.text || ''} ${item.message || ''}`;
+    const docFromLink = link.match(/\/documents\/(\d+)/);
+    const notifType = item.notification_type || '';
+    const isNotif = item.type === 'notification' || item.category === 'notification';
+
+    let kind: ActionPreviewKind = 'notification';
+    let docId: number | null = null;
+    let issueId: number | null = null;
+
+    if (isNotif) {
+      if (
+        meta.document_id != null || docFromLink ||
+        notifType.startsWith('document') || notifType.startsWith('approval')
+      ) {
+        kind = 'document';
+        docId = meta.document_id != null ? Number(meta.document_id) : docFromLink ? Number(docFromLink[1]) : null;
+      } else if (
+        meta.issue_id != null || notifType === 'issue_request' ||
+        link.includes('/mto') || link.includes('/issues') || /ЗВ-\d{4}-\d+/.test(textAll)
+      ) {
+        kind = 'issue';
+        issueId = meta.issue_id != null ? Number(meta.issue_id) : null;
       }
+    } else if (item.type === 'document' || item.category === 'approval') {
+      kind = 'document';
+      docId = item.entity_id != null ? Number(item.entity_id) : null;
+    } else if (item.type === 'remark' || item.category === 'remark') {
+      kind = 'remark';
+    } else if (item.type === 'tender' || item.category === 'tender') {
+      kind = 'tender';
+    } else if (item.type === 'task' || item.category === 'task') {
+      kind = 'task';
     }
-    if (dismiss) {
-      setDismissedActionIds((prev) => new Set([...prev, item.id]));
+
+    setPreview({ item, kind, loading: kind !== 'notification', error: null, data: null });
+    if (kind === 'notification') return;
+
+    const apply = (patch: Partial<ActionPreviewState>) => {
+      setPreview((cur) => (cur && cur.item.id === item.id ? { ...cur, ...patch } : cur));
+    };
+
+    try {
+      let data: any = null;
+      if (kind === 'issue') {
+        if (issueId) {
+          data = (await client.get(`/srm/issue-requests/${issueId}`)).data;
+        } else {
+          const numMatch = textAll.match(/ЗВ-\d{4}-\d+/);
+          const res = await client.get('/srm/issue-requests');
+          const list: any[] = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+          if (numMatch) data = list.find((x) => x?.number === numMatch[0]) || null;
+        }
+        if (!data) throw new Error('Заявка не найдена — возможно, она удалена');
+      } else if (kind === 'document') {
+        if (!docId || Number.isNaN(docId)) throw new Error('Не удалось определить документ уведомления');
+        data = (await client.get(`/documents/${docId}`)).data;
+      } else if (kind === 'remark') {
+        const res = await client.get(`/remarks/${item.entity_id}`);
+        data = res.data?.remark || res.data;
+      } else if (kind === 'tender') {
+        data = (await client.get(`/tenders/${item.entity_id}`)).data;
+      } else if (kind === 'task') {
+        const res = await client.get(`/tasks/${item.entity_id}`);
+        data = res.data?.task || res.data;
+      }
+      apply({ loading: false, data });
+    } catch (e: any) {
+      const detail = e?.response?.data?.detail;
+      const message = typeof detail === 'string' ? detail : (e?.message || 'Не удалось загрузить данные');
+      apply({ loading: false, error: message });
     }
+  };
+
+  const handleActionClick = (item: ActionItem) => {
+    void openActionPreview(item);
   };
 
   /* Кнопка «Ознакомлен» для уведомлений: отмечает уведомление прочитанным
@@ -554,6 +606,15 @@ export default function Dashboard() {
     useCountUp(kpiValues[3], 1200, 0),
   ];
 
+  const previewTargetLink = (() => {
+    if (!preview) return '';
+    const meta = (preview.item.meta as Record<string, any>) || {};
+    if (preview.kind === 'document' && preview.data?.id) return `/documents/${preview.data.id}`;
+    if (preview.kind === 'issue') return String(meta.link || preview.item.link || '/mto?tab=issues');
+    if (preview.kind === 'tender') return preview.item.link || `/portfolio?tender=${preview.data?.id ?? preview.item.entity_id ?? ''}`;
+    return String(meta.link || preview.item.link || '/dashboard');
+  })();
+
   const chartTextColor = isDark ? '#8892A8' : '#4A5068';
   const chartGridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
 
@@ -590,12 +651,6 @@ export default function Dashboard() {
                   {lastUpdated && (
                     <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
                       Обновлено: {lastUpdated.toLocaleTimeString('ru-RU')}
-                      <span className="hidden sm:inline">
-                        {' · '}
-                        {autoRefreshEnabled
-                          ? `автообновление каждые ${refreshIntervalMs >= 60000 ? `${refreshIntervalMs / 60000} мин` : `${refreshIntervalMs / 1000} сек`}`
-                          : 'автообновление выключено'}
-                      </span>
                     </p>
                   )}
                 </div>
@@ -618,77 +673,6 @@ export default function Dashboard() {
                     </button>
                   ))}
                 </div>
-
-                <div className="relative flex items-center">
-                  <button
-                    onClick={() => loadDashboardData()}
-                    disabled={loading}
-                    title="Обновить данные"
-                    className="flex items-center justify-center w-9 h-9 rounded-l-lg transition-colors disabled:opacity-50"
-                    style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', borderRight: 'none', color: 'var(--text-secondary)' }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--iris-bg-hover)'; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--card-bg)'; }}
-                  >
-                    <RefreshCw
-                      size={16}
-                      className={(loading || autoRefreshFired) ? 'animate-spin' : ''}
-                    />
-                  </button>
-                  <button
-                    onClick={() => setAutoRefreshEnabled((v) => !v)}
-                    title={autoRefreshEnabled ? 'Автообновление включено' : 'Автообновление выключено'}
-                    className="flex items-center justify-center w-9 h-9 rounded-r-lg transition-colors"
-                    style={{
-                      background: autoRefreshEnabled ? 'rgba(59,130,246,0.12)' : 'var(--card-bg)',
-                      border: '1px solid var(--border-color)',
-                      color: autoRefreshEnabled ? '#3B82F6' : 'var(--text-secondary)',
-                    }}
-                    onMouseEnter={(e) => { if (!autoRefreshEnabled) e.currentTarget.style.background = 'var(--iris-bg-hover)'; }}
-                    onMouseLeave={(e) => { if (!autoRefreshEnabled) e.currentTarget.style.background = 'var(--card-bg)'; }}
-                  >
-                    <Timer size={16} />
-                  </button>
-
-                  {autoRefreshEnabled && (
-                    <button
-                      onClick={() => setShowRefreshMenu((v) => !v)}
-                      title="Интервал автообновления"
-                      data-refresh-menu
-                      className="ml-1 flex items-center justify-center px-2 h-9 rounded-lg text-xs font-medium transition-colors"
-                      style={{ background: 'var(--card-bg)', border: '1px solid var(--border-color)', color: 'var(--text-secondary)' }}
-                    >
-                      {refreshIntervalMs >= 60000 ? `${refreshIntervalMs / 60000} м` : `${refreshIntervalMs / 1000} с`}
-                    </button>
-                  )}
-
-                  {showRefreshMenu && (
-                    <div
-                      data-refresh-menu
-                      className="absolute right-0 top-10 z-20 rounded-lg border py-1 min-w-[140px]"
-                      style={{ background: 'var(--card-bg)', borderColor: 'var(--border-color)', boxShadow: 'var(--shadow-lg)' }}
-                    >
-                      {[30000, 60000, 300000].map((ms) => (
-                        <button
-                          key={ms}
-                          type="button"
-                          onClick={() => {
-                            setRefreshIntervalMs(ms);
-                            setShowRefreshMenu(false);
-                          }}
-                          className="w-full flex items-center justify-between px-3 py-2 text-sm text-left transition-colors hover:bg-white/5"
-                          style={{ color: 'var(--text-primary)' }}
-                        >
-                          <span>
-                            {ms === 30000 && '30 секунд'}
-                            {ms === 60000 && '1 минута'}
-                            {ms === 300000 && '5 минут'}
-                          </span>
-                          {refreshIntervalMs === ms && <Check size={14} style={{ color: '#3B82F6' }} />}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
                 </>
                 )}
 
@@ -710,7 +694,7 @@ export default function Dashboard() {
                     key={item.id}
                     className="flex items-center justify-between gap-3 p-3 rounded-lg cursor-pointer transition-all hover:translate-x-1"
                     style={{ background: item.color + '08', borderLeft: '4px solid', borderColor: item.color }}
-                    onClick={() => handleActionClick(item, false)}
+                    onClick={() => handleActionClick(item)}
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
                       <Zap size={16} className="shrink-0" style={{ color: item.color }} />
@@ -726,7 +710,7 @@ export default function Dashboard() {
                         style={{ color: item.color, background: item.color + '15' }}
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleActionClick(item, true);
+                          handleActionClick(item);
                         }}
                       >
                         {item.action || 'Ответить'}
@@ -1300,6 +1284,249 @@ export default function Dashboard() {
         </div>
 
       </div>
+
+      {/* Всплывающее окно: суть уведомления / карточка заявки или документа */}
+      {preview && (
+        <div
+          className="fixed inset-0 z-[95] flex items-center justify-center p-4"
+          style={{ background: 'rgba(0, 0, 0, 0.55)' }}
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setPreview(null);
+          }}
+        >
+          <div
+            className="w-full max-w-2xl rounded-2xl border overflow-hidden flex flex-col"
+            style={{
+              maxHeight: '86vh',
+              background: 'var(--iris-bg-surface)',
+              borderColor: 'var(--iris-border-subtle)',
+              boxShadow: 'var(--iris-shadow-xl)',
+            }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Просмотр уведомления"
+          >
+            <div className="flex items-start justify-between gap-3 px-5 py-4 border-b" style={{ borderColor: 'var(--iris-border-subtle)' }}>
+              <div className="flex items-start gap-3 min-w-0">
+                <div
+                  className="flex items-center justify-center w-9 h-9 rounded-lg shrink-0"
+                  style={{ background: preview.item.color + '18', color: preview.item.color }}
+                >
+                  {preview.kind === 'issue' ? <Package size={18} /> : preview.kind === 'document' ? <FileText size={18} /> : <Zap size={18} />}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                    {preview.kind === 'issue' && preview.data?.number
+                      ? `Заявка ${preview.data.number}`
+                      : preview.kind === 'document' && preview.data?.number
+                      ? `Документ ${preview.data.number}`
+                      : preview.item.text}
+                  </h3>
+                  <p className="text-xs mt-0.5 truncate" style={{ color: 'var(--text-muted)' }} title={preview.item.text}>
+                    {preview.item.text}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                className="p-1 rounded-lg transition-colors cursor-pointer shrink-0"
+                style={{ color: 'var(--text-secondary)' }}
+                title="Закрыть"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4">
+              {preview.loading ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                  <Loader2 size={16} className="animate-spin" /> Загружаем данные…
+                </div>
+              ) : preview.error ? (
+                <div className="space-y-2">
+                  <div className="rounded-lg p-3 text-sm" style={{ background: 'rgba(220,38,38,0.08)', border: '1px solid rgba(220,38,38,0.3)', color: '#DC2626' }}>
+                    {preview.error}
+                  </div>
+                  {(preview.item.message || preview.item.deadline) && (
+                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                      {preview.item.message || preview.item.deadline}
+                    </p>
+                  )}
+                </div>
+              ) : preview.kind === 'issue' && preview.data ? (
+                (() => {
+                  const iss = preview.data;
+                  const stMeta = ISSUE_STATUS_META[iss.status] || { label: iss.status || '—', color: 'var(--text-secondary)' };
+                  const dates: Array<[string, string | null | undefined]> = [
+                    ['Создана', iss.created_at],
+                    ['Выдана', iss.issued_at],
+                    ['Принята', iss.accepted_at],
+                    ['Отгружена', iss.shipped_at],
+                    ['Списана', iss.written_off_at],
+                  ];
+                  return (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ color: stMeta.color, background: stMeta.color + '18' }}>
+                          {stMeta.label}
+                        </span>
+                        {iss.project_name && (
+                          <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                            Объект: <span style={{ color: 'var(--text-primary)' }}>{iss.project_name}</span>
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                        <div><span style={{ color: 'var(--text-muted)' }}>Получатель: </span><span style={{ color: 'var(--text-primary)' }}>{iss.assignee_name || '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Автор заявки: </span><span style={{ color: 'var(--text-primary)' }}>{iss.created_by_name || '—'}</span></div>
+                        <div className="sm:col-span-2"><span style={{ color: 'var(--text-muted)' }}>Комментарий: </span><span style={{ color: 'var(--text-primary)' }}>{iss.comment || '—'}</span></div>
+                      </div>
+                      {Array.isArray(iss.items) && iss.items.length > 0 && (
+                        <div className="rounded-xl border overflow-hidden" style={{ borderColor: 'var(--iris-border-subtle)' }}>
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr style={{ background: 'var(--bg-surface)' }}>
+                                <th className="text-left font-semibold px-3 py-2" style={{ color: 'var(--text-muted)' }}>Позиция</th>
+                                <th className="text-right font-semibold px-3 py-2" style={{ color: 'var(--text-muted)' }}>Кол-во</th>
+                                <th className="text-right font-semibold px-3 py-2" style={{ color: 'var(--text-muted)' }}>Ед.</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {iss.items.map((it: any, idx: number) => (
+                                <tr key={idx} className="border-t" style={{ borderColor: 'var(--iris-border-subtle)' }}>
+                                  <td className="px-3 py-1.5" style={{ color: 'var(--text-primary)' }}>{it.name}</td>
+                                  <td className="px-3 py-1.5 text-right" style={{ color: 'var(--text-primary)' }}>{it.quantity}</td>
+                                  <td className="px-3 py-1.5 text-right" style={{ color: 'var(--text-secondary)' }}>{it.unit}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {dates.map(([label, value]) => (
+                          <div key={label} className="rounded-lg px-3 py-2" style={{ background: 'var(--bg-surface)', border: '1px solid var(--iris-border-subtle)' }}>
+                            <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{label}</div>
+                            <div className="text-xs font-medium mt-0.5" style={{ color: value ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                              {value ? fmtDateTime(value) : '—'}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  );
+                })()
+              ) : preview.kind === 'document' && preview.data ? (
+                (() => {
+                  const doc = preview.data;
+                  const stMeta = DOC_STATUS_META[doc.status] || { label: doc.status || '—', color: 'var(--text-secondary)' };
+                  const assigneesCount = Array.isArray(doc.assignee_ids) ? doc.assignee_ids.length : 0;
+                  return (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full" style={{ color: stMeta.color, background: stMeta.color + '18' }}>
+                          {stMeta.label}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                        <div className="sm:col-span-2"><span style={{ color: 'var(--text-muted)' }}>Название: </span><span style={{ color: 'var(--text-primary)' }}>{doc.name || '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Шифр: </span><span style={{ color: 'var(--text-primary)' }}>{doc.number || '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Тип: </span><span style={{ color: 'var(--text-primary)' }}>{doc.doc_type || '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Дисциплина: </span><span style={{ color: 'var(--text-primary)' }}>{doc.discipline || '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Создан: </span><span style={{ color: 'var(--text-primary)' }}>{fmtDateTime(doc.created_at)}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Файл: </span><span style={{ color: 'var(--text-primary)' }}>{doc.has_file ? 'загружен' : 'не загружен'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Исполнители: </span><span style={{ color: 'var(--text-primary)' }}>{assigneesCount ? `${assigneesCount} чел.` : 'не назначены'}</span></div>
+                      </div>
+                    </>
+                  );
+                })()
+              ) : preview.kind === 'remark' && preview.data ? (
+                (() => {
+                  const rem = preview.data;
+                  return (
+                    <>
+                      <div className="text-sm" style={{ color: 'var(--text-primary)' }}>{rem.title || rem.text || 'Замечание'}</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                        <div><span style={{ color: 'var(--text-muted)' }}>Статус: </span><span style={{ color: 'var(--text-primary)' }}>{rem.status || '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Приоритет: </span><span style={{ color: 'var(--text-primary)' }}>{rem.priority || '—'}</span></div>
+                        <div className="sm:col-span-2"><span style={{ color: 'var(--text-muted)' }}>Описание: </span><span style={{ color: 'var(--text-primary)' }}>{rem.description || rem.text || '—'}</span></div>
+                      </div>
+                    </>
+                  );
+                })()
+              ) : preview.kind === 'tender' && preview.data ? (
+                (() => {
+                  const td = preview.data;
+                  return (
+                    <>
+                      <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{td.name || preview.item.text}</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                        <div><span style={{ color: 'var(--text-muted)' }}>Заказчик: </span><span style={{ color: 'var(--text-primary)' }}>{td.customer_name || '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Стадия: </span><span style={{ color: 'var(--text-primary)' }}>{td.stage || '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Дедлайн: </span><span style={{ color: 'var(--text-primary)' }}>{fmtDateOnly(td.deadline)}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Вероятность: </span><span style={{ color: 'var(--text-primary)' }}>{td.probability != null ? `${td.probability}%` : '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>НМЦ: </span><span style={{ color: 'var(--text-primary)' }}>{td.nmc != null ? `${Number(td.nmc).toLocaleString('ru-RU')} ₽` : '—'}</span></div>
+                        <div><span style={{ color: 'var(--text-muted)' }}>Наша цена: </span><span style={{ color: 'var(--text-primary)' }}>{td.our_price != null ? `${Number(td.our_price).toLocaleString('ru-RU')} ₽` : '—'}</span></div>
+                      </div>
+                    </>
+                  );
+                })()
+              ) : (
+                <div className="space-y-2">
+                  <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{preview.item.text}</div>
+                  <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    {preview.item.message || preview.item.deadline || 'Дополнительные данные отсутствуют'}
+                  </div>
+                  {(preview.item.created_at) && (
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{fmtDateTime(preview.item.created_at)}</div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3.5 border-t" style={{ borderColor: 'var(--iris-border-subtle)' }}>
+              {preview.item.deadline === 'Требуется ознакомление' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const it = preview.item;
+                    setPreview(null);
+                    void handleAcknowledge(it);
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-opacity hover:opacity-90 cursor-pointer mr-auto"
+                  style={{ background: preview.item.color, color: '#fff' }}
+                >
+                  <Check size={14} /> Ознакомлен
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                className="px-4 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer"
+                style={{ color: 'var(--text-secondary)', border: '1px solid var(--iris-border-subtle)' }}
+              >
+                Закрыть
+              </button>
+              {previewTargetLink && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = previewTargetLink;
+                    setPreview(null);
+                    navigate(target);
+                  }}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-opacity hover:opacity-90 cursor-pointer"
+                  style={{ background: '#3B82F6', color: '#fff' }}
+                >
+                  {preview.kind === 'document' ? 'Открыть карточку' : preview.kind === 'issue' ? 'Открыть в МТО' : 'Открыть раздел'}
+                  <ExternalLink size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

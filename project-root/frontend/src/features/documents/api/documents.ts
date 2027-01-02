@@ -13,7 +13,9 @@ export interface DocumentItem {
   discipline?: string;
   crs_code?: string;
   author_id?: number;
+  author_name?: string | null;
   project_id: number;
+  project?: string | null;
   section_id?: number;
   current_revision_id?: number | null;
   ai_classified_type?: string;
@@ -64,6 +66,25 @@ export interface Revision {
 export const getDocuments = async (params?: { project_id?: number; section_id?: number; page?: number; page_size?: number }): Promise<DocumentItem[]> => {
   const { data } = await client.get('/documents', { params });
   return data;
+};
+
+/** Загрузить ВСЕ документы (по всем страницам) — чтобы дерево проектов и реестр
+ *  не теряли документы после первых 20 (page_size бэкенда по умолчанию). */
+export const getAllDocuments = async (params?: { project_id?: number; section_id?: number }): Promise<DocumentItem[]> => {
+  const pageSize = 100;
+  let page = 1;
+  const all: DocumentItem[] = [];
+  for (let guard = 0; guard < 100; guard += 1) {
+    const { data } = await client.get('/documents', {
+      params: { ...(params || {}), page, page_size: pageSize },
+    });
+    const items: DocumentItem[] = Array.isArray(data) ? data : (data?.items ?? []);
+    all.push(...items);
+    const pages = Number(data?.pages ?? 1);
+    if (page >= pages || items.length === 0) break;
+    page += 1;
+  }
+  return all;
 };
 
 export interface DocumentListParams {

@@ -14,6 +14,13 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from migration_helpers import (
+    add_column_if_missing,
+    create_foreign_key_if_missing,
+    create_index_if_missing,
+    create_table_if_missing,
+)
+
 # revision identifiers, used by Alembic.
 revision: str = 'ffe7d2ef422e'
 down_revision: Union[str, None] = 'b6c7d8e9f0a1'
@@ -22,7 +29,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
+    create_table_if_missing(
         'document_delegations',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('user_id', sa.Integer(), nullable=False),
@@ -40,19 +47,16 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
     )
-    op.create_index(
-        op.f('ix_document_delegations_delegate_id'),
+    create_index_if_missing(
+        'ix_document_delegations_delegate_id',
         'document_delegations',
         ['delegate_id'],
-        unique=False,
     )
-    op.create_index(
-        op.f('ix_document_delegations_user_id'),
+    create_index_if_missing(
+        'ix_document_delegations_user_id',
         'document_delegations',
         ['user_id'],
-        unique=False,
     )
-
 
 def downgrade() -> None:
     op.drop_index(op.f('ix_document_delegations_user_id'), table_name='document_delegations')

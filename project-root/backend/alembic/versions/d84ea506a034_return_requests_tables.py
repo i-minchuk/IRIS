@@ -10,6 +10,13 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from migration_helpers import (
+    add_column_if_missing,
+    create_foreign_key_if_missing,
+    create_index_if_missing,
+    create_table_if_missing,
+)
+
 # revision identifiers, used by Alembic.
 revision: str = 'd84ea506a034'
 down_revision: Union[str, None] = 'c73d94f15f23'
@@ -18,7 +25,7 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.create_table(
+    create_table_if_missing(
         'srm_return_requests',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('number', sa.String(length=50), nullable=False),
@@ -33,10 +40,10 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['installer_id'], ['users.id']),
         sa.PrimaryKeyConstraint('id'),
     )
-    op.create_index(
-        'ix_srm_return_requests_status', 'srm_return_requests', ['status'], unique=False
+    create_index_if_missing(
+        'ix_srm_return_requests_status', 'srm_return_requests', ['status']
     )
-    op.create_table(
+    create_table_if_missing(
         'srm_return_items',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('return_id', sa.Integer(), nullable=False),
@@ -48,7 +55,6 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint('id'),
     )
-
 
 def downgrade() -> None:
     op.drop_table('srm_return_items')

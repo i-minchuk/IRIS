@@ -10,6 +10,13 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
+from migration_helpers import (
+    add_column_if_missing,
+    create_foreign_key_if_missing,
+    create_index_if_missing,
+    create_table_if_missing,
+)
+
 # revision identifiers, used by Alembic.
 revision: str = 'e7f8a9b0c1d2'
 down_revision: Union[str, None] = 'd6e7f8a9b0c1'
@@ -19,15 +26,15 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     # Проект (из выигранных тендеров) у счёта
-    op.add_column('srm_invoices', sa.Column('project_id', sa.Integer(), nullable=True))
-    op.add_column('srm_invoices', sa.Column('project_name', sa.String(length=255), nullable=True))
+    add_column_if_missing('srm_invoices', sa.Column('project_id', sa.Integer(), nullable=True))
+    add_column_if_missing('srm_invoices', sa.Column('project_name', sa.String(length=255), nullable=True))
 
     # Проект у складской позиции (при приходе по счёту с проектом)
-    op.add_column('srm_warehouse_items', sa.Column('project_id', sa.Integer(), nullable=True))
-    op.add_column('srm_warehouse_items', sa.Column('project_name', sa.String(length=255), nullable=True))
+    add_column_if_missing('srm_warehouse_items', sa.Column('project_id', sa.Integer(), nullable=True))
+    add_column_if_missing('srm_warehouse_items', sa.Column('project_name', sa.String(length=255), nullable=True))
 
     # Приход по оплаченным счетам
-    op.create_table(
+    create_table_if_missing(
         'srm_stock_arrivals',
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('invoice_id', sa.Integer(), nullable=False),
@@ -45,19 +52,12 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['invoice_id'], ['srm_invoices.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
     )
-    op.create_index(
-        'ix_srm_stock_arrivals_invoice_id',
-        'srm_stock_arrivals',
-        ['invoice_id'],
-        unique=False,
+    create_index_if_missing(
+        'ix_srm_stock_arrivals_invoice_id', 'srm_stock_arrivals', ['invoice_id']
     )
-    op.create_index(
-        'ix_srm_stock_arrivals_status',
-        'srm_stock_arrivals',
-        ['status'],
-        unique=False,
+    create_index_if_missing(
+        'ix_srm_stock_arrivals_status', 'srm_stock_arrivals', ['status']
     )
-
 
 def downgrade() -> None:
     op.drop_index('ix_srm_stock_arrivals_status', table_name='srm_stock_arrivals')

@@ -13,7 +13,7 @@ export default function InstallerIssuesPage() {
         title="Мне выдано"
         subtitle="Оборудование, выданное по заявкам ПТО: позиции, статусы и даты"
       />
-      <IssueRequestsPanel />
+      <IssueRequestsPanel accentColor="#0E7490" />
       <div className="mt-8">
         <PageHeader
           title="Возвраты на склад"

@@ -297,6 +297,14 @@ class DocumentBulkImportResponse(BaseModel):
     items: list[dict]
 
 
+class ApprovalDecisionInput(BaseModel):
+    """Решение по этапу CRS-маршрута утверждения документа."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    comment: Optional[str] = Field(None, max_length=1000)
+
+
 class ApprovalWorkflowCreateInput(BaseModel):
     """Schema for router start_approval_workflow endpoint."""
 

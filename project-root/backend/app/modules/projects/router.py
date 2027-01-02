@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.cache import invalidate_cache
+from app.core.permissions import require_permission
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
 from app.modules.auth.models import User
@@ -79,9 +80,14 @@ async def create_project(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    # Код проекта обязателен в БД (NOT NULL): если не передан — генерируем PRJ-NNNN
+    code = data.code
+    if not code:
+        max_id = await db.scalar(select(func.max(Project.id))) or 0
+        code = f"PRJ-{max_id + 1:04d}"
     project = Project(
         name=data.name,
-        code=data.code,
+        code=code,
         customer_name=data.customer_name,
         contract_number=data.contract_number,
         stage=data.stage,
@@ -198,7 +204,7 @@ async def archive_project(
     project_id: int,
     data: ProjectArchiveRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_permission("projects.archive")),
 ):
     """Переместить проект в архив: исключён из работы, скрыт из списков, данные сохранены."""
     result = await db.execute(select(Project).where(Project.id == project_id))
@@ -208,6 +214,24 @@ async def archive_project(
     project.status = "archived"
     project.archived_at = datetime.now(timezone.utc)
     project.archive_reason = data.reason
+    # Автоматическая запись в модуле «Архив» (история событий проекта)
+    from uuid import uuid4 as _uuid4
+
+    from app.models.archive import ArchiveEntry as _ArchiveEntry
+
+    db.add(
+        _ArchiveEntry(
+            project_id=project.id,
+            entry_type="project_event",
+            source_table="projects",
+            source_id=_uuid4(),
+            title=f"Проект «{project.name}» перемещён в архив",
+            description=data.reason,
+            author_id=current_user.id,
+            occurred_at=datetime.now(timezone.utc),
+            tags=["archive"],
+        )
+    )
     await db.commit()
     await invalidate_cache("cache:*portfolio*")
     await invalidate_cache("cache:*dashboard*")
@@ -218,7 +242,7 @@ async def archive_project(
 async def unarchive_project(
     project_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_permission("projects.unarchive")),
 ):
     """Вернуть архивный проект в работу."""
     result = await db.execute(select(Project).where(Project.id == project_id))
@@ -228,6 +252,23 @@ async def unarchive_project(
     project.status = "active"
     project.archived_at = None
     project.archive_reason = None
+    from uuid import uuid4 as _uuid4
+
+    from app.models.archive import ArchiveEntry as _ArchiveEntry
+
+    db.add(
+        _ArchiveEntry(
+            project_id=project.id,
+            entry_type="project_event",
+            source_table="projects",
+            source_id=_uuid4(),
+            title=f"Проект «{project.name}» возвращён из архива",
+            description="Возврат проекта в работу",
+            author_id=current_user.id,
+            occurred_at=datetime.now(timezone.utc),
+            tags=["archive"],
+        )
+    )
     await db.commit()
     await invalidate_cache("cache:*portfolio*")
     await invalidate_cache("cache:*dashboard*")
@@ -265,6 +306,8 @@ async def get_project(
         manager_name=project.manager.full_name if project.manager else None,
         variables=project.variables,
         created_at=project.created_at.isoformat() if project.created_at else None,
+        archived_at=project.archived_at.isoformat() if project.archived_at else None,
+        archive_reason=project.archive_reason,
         stages=[
             {
                 "id": s.id,

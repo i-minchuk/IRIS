@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Archive, FolderKanban, RotateCcw } from 'lucide-react';
+import { Archive, ChevronRight, FolderKanban, RotateCcw } from 'lucide-react';
+import { useCan } from '@/lib/useCan';
+import { ProjectDetail } from '@/pages/ArchivePage';
+import { getYearArchive, type YearArchiveProject } from '@/pages/ArchivePage/api/archiveApi';
 import { toast } from 'sonner';
 import {
   getProjects,
@@ -15,6 +18,12 @@ export default function ProjectsArchiveView() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [restoringId, setRestoringId] = useState<number | null>(null);
+  // Развёрнутая карточка архивного проекта (как в разделе «Архив»)
+  const [detailProject, setDetailProject] = useState<YearArchiveProject | null>(null);
+  const [loadingDetailId, setLoadingDetailId] = useState<number | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const can = useCan();
+  const canUnarchive = can('projects.unarchive');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -31,6 +40,25 @@ export default function ProjectsArchiveView() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const openProjectDetail = async (project: Project) => {
+    setLoadingDetailId(project.id);
+    setDetailError(null);
+    try {
+      const year = project.created_at ? new Date(project.created_at).getFullYear() : new Date().getFullYear();
+      const data = await getYearArchive(year);
+      const found = data.projects.find(p => p.id === project.id) || null;
+      if (!found) {
+        setDetailError('Не удалось найти данные проекта в архиве');
+        return;
+      }
+      setDetailProject(found);
+    } catch {
+      setDetailError('Не удалось загрузить карточку проекта из архива');
+    } finally {
+      setLoadingDetailId(null);
+    }
+  };
 
   const handleRestore = async (project: Project) => {
     setRestoringId(project.id);
@@ -73,17 +101,40 @@ export default function ProjectsArchiveView() {
     );
   }
 
+  // Развёрнутый вид архивного проекта — дублирует карточку из модуля «Архив»
+  if (detailProject) {
+    return (
+      <div>
+        <ProjectDetail project={detailProject} onBack={() => setDetailProject(null)} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2">
       <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
         Архивных проектов: {projects.length}. Возврат в работу восстанавливает проект
-        со всеми документами, этапами, комплектами и разделами.
+        со всеми документами, этапами, комплектами и разделами. Нажмите на проект,
+        чтобы развернуть его карточку.
+        {!canUnarchive && (
+          <> Возврат проекта из архива доступен администратору.</>
+        )}
       </p>
+      {detailError && (
+        <div className="text-xs px-3 py-2 rounded-md" style={{ background: 'rgba(255,107,107,0.12)', color: '#FF6B6B' }}>
+          {detailError}
+        </div>
+      )}
       {projects.map(project => (
         <div
           key={project.id}
-          className="flex items-center gap-3 p-3 rounded-lg"
+          role="button"
+          tabIndex={0}
+          onClick={() => void openProjectDetail(project)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); void openProjectDetail(project); } }}
+          className="flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors"
           style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-default)' }}
+          title="Нажмите, чтобы развернуть карточку архивного проекта"
         >
           <div
             className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
@@ -110,16 +161,21 @@ export default function ProjectsArchiveView() {
               )}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleRestore(project)}
-            disabled={restoringId === project.id}
-            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white transition-opacity"
-            style={{ background: '#8B5CF6', opacity: restoringId === project.id ? 0.6 : 1 }}
-          >
-            <RotateCcw size={12} />
-            {restoringId === project.id ? 'Возврат…' : 'Вернуть в работу'}
-          </button>
+          <span className="shrink-0 inline-flex items-center gap-1 text-xs" style={{ color: 'var(--text-muted)' }}>
+            {loadingDetailId === project.id ? 'Загрузка…' : (<><span className="hidden sm:inline">Развернуть</span><ChevronRight size={14} /></>)}
+          </span>
+          {canUnarchive && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); void handleRestore(project); }}
+              disabled={restoringId === project.id}
+              className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium text-white transition-opacity"
+              style={{ background: '#8B5CF6', opacity: restoringId === project.id ? 0.6 : 1 }}
+            >
+              <RotateCcw size={12} />
+              {restoringId === project.id ? 'Возврат…' : 'Вернуть в работу'}
+            </button>
+          )}
         </div>
       ))}
     </div>

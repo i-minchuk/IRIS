@@ -289,7 +289,12 @@ def test_delete_task(task_db):
     assert resp.status_code == 404
 
 
-def test_recommendations_endpoint(task_db):
+def test_recommendations_endpoint(task_db, monkeypatch):
+    # Без ключа эндпоинт возвращает пустой список, не обращаясь к OpenAI
+    # (в CI OPENAI_API_KEY задан в env — иначе тест ушёл бы в сеть).
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "", raising=False)
     resp = task_db.get("/api/v1/tasks/recommendations")
     assert resp.status_code == 200
     assert isinstance(resp.json(), list)

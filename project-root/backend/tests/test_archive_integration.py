@@ -118,3 +118,45 @@ async def test_archive_statistics(client_with_project_db):
 
         response = client.get("/api/v1/archive/search/suggestions", params={"q": "te"})
         assert response.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_archive_years_and_year_summary(client_with_project_db):
+    from datetime import datetime, timezone
+
+    year = datetime.now(timezone.utc).year
+    with client_with_project_db as client:
+        response = client.get("/api/v1/archive/years")
+        assert response.status_code == 200, response.text
+        years = response.json()
+        assert any(y["year"] == year and y["projects_count"] >= 1 for y in years)
+
+        response = client.get(f"/api/v1/archive/year/{year}")
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["year"] == year
+        assert any(p["id"] == 1 for p in data["projects"])
+        assert data["summary"]["projects_count"] == len(data["projects"])
+
+        # Год без проектов — пустая сводка, без ошибок
+        response = client.get("/api/v1/archive/year/1999")
+        assert response.status_code == 200, response.text
+        empty = response.json()
+        assert empty["projects"] == []
+        assert empty["summary"]["projects_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_archive_export_excel_and_pdf(client_with_project_db):
+    with client_with_project_db as client:
+        response = client.get(
+            "/api/v1/archive/export", params={"project_id": 1, "format": "excel"}
+        )
+        assert response.status_code == 200, response.text
+        assert "spreadsheetml" in response.headers["content-type"]
+        assert len(response.content) > 0
+
+        response = client.get(
+            "/api/v1/archive/export", params={"project_id": 1, "format": "pdf"}
+        )
+        assert response.status_code == 501

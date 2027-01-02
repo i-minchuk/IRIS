@@ -15,6 +15,7 @@ from typing import Any, Dict, List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.db.session import get_db
 from app.modules.auth.deps import get_current_active_user
@@ -79,6 +80,7 @@ async def get_tender_detail(
     if tender.project_id:
         tasks_result = await db.execute(
             select(Task)
+            .options(selectinload(Task.assignee))
             .where(Task.project_id == tender.project_id)
             .order_by(Task.due_date)
         )
@@ -86,7 +88,9 @@ async def get_tender_detail(
     # Also search for tasks with tender_id in task_data (JSON)
     # Use PostgreSQL JSON containment operator @> or cast to text
     try:
-        all_tasks_result = await db.execute(select(Task))
+        all_tasks_result = await db.execute(
+            select(Task).options(selectinload(Task.assignee))
+        )
         all_tasks = all_tasks_result.scalars().all()
         for t in all_tasks:
             if (
@@ -230,7 +234,7 @@ async def get_team_availability(
 
     # Get all active users
     users_result = await db.execute(
-        select(User).where(User.is_active is True).order_by(User.role, User.full_name)
+        select(User).where(User.is_active.is_(True)).order_by(User.role, User.full_name)
     )
     all_users = users_result.scalars().all()
 
@@ -346,7 +350,9 @@ async def get_production_capacity(
     tender = await _get_tender_or_404(db, tender_id)
 
     # Get all work centers
-    wc_result = await db.execute(select(WorkCenter).where(WorkCenter.is_active is True))
+    wc_result = await db.execute(
+        select(WorkCenter).where(WorkCenter.is_active.is_(True))
+    )
     work_centers = wc_result.scalars().all()
 
     wc_data = []

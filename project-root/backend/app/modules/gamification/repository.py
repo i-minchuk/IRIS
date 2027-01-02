@@ -305,7 +305,7 @@ class ComboAchievementRepository:
             select(ComboAchievement)
             .where(ComboAchievement.user_id == user_id)
             .where(ComboAchievement.combo_type == combo_type)
-            .where(ComboAchievement.is_active is True)
+            .where(ComboAchievement.is_active.is_(True))
         )
         return result.scalar_one_or_none()
 

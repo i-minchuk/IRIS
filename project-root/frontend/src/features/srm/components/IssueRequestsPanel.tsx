@@ -35,6 +35,7 @@ const STATUS_CONFIG: Record<
   picking: { label: 'Комплектация', variant: 'warning' },
   issued: { label: 'Выдана монтажникам', variant: 'success' },
   accepted: { label: 'Принято в работу', variant: 'success' },
+  packed: { label: 'Упаковано', variant: 'warning' },
   shipped: { label: 'Отгружена', variant: 'success' },
   written_off: { label: 'Списана', variant: 'neutral' },
   cancelled: { label: 'Отменена', variant: 'error' },
@@ -46,7 +47,8 @@ const STOREKEEPER_ACTIONS: Partial<
 > = {
   submitted: { target: 'picking', label: 'В комплектацию' },
   picking: { target: 'issued', label: 'Выдано монтажникам' },
-  accepted: { target: 'shipped', label: 'Отгружено' },
+  accepted: { target: 'packed', label: 'Упаковано / готово к отгрузке' },
+  packed: { target: 'shipped', label: 'Отгружено' },
   shipped: { target: 'written_off', label: 'Списать' },
 };
 
@@ -66,7 +68,7 @@ const SORT_OPTIONS: { value: SortMode; label: string }[] = [
 
 /** Порядок статусов для сортировки «по статусу» (этапы маршрута). */
 const STATUS_ORDER: IssueRequestStatus[] = [
-  'submitted', 'picking', 'issued', 'accepted', 'shipped', 'written_off', 'cancelled',
+  'submitted', 'picking', 'issued', 'accepted', 'packed', 'shipped', 'written_off', 'cancelled',
 ];
 
 /** Чипы фильтра по статусу: ключ -> подпись. */
@@ -76,6 +78,7 @@ const STATUS_FILTERS: { key: IssueRequestStatus | 'all'; label: string }[] = [
   { key: 'picking', label: 'Комплектация' },
   { key: 'issued', label: 'Выдана' },
   { key: 'accepted', label: 'Принято' },
+  { key: 'packed', label: 'Упаковано' },
   { key: 'shipped', label: 'Отгружена' },
   { key: 'written_off', label: 'Списана' },
   { key: 'cancelled', label: 'Отменена' },
@@ -107,7 +110,18 @@ function formatDate(value?: string | null): string {
   return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('ru-RU');
 }
 
-export default function IssueRequestsPanel() {
+/** Hex (#RRGGBB) → rgba() для подсветки активных чипов. */
+function hexToRgba(hex: string, alpha: number): string {
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if ([r, g, b].some((v) => Number.isNaN(v))) return hex;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+export default function IssueRequestsPanel({ accentColor = '#B45309' }: { accentColor?: string } = {}) {
   const canPto = useCan('srm.issues.pto');
   const canStore = useCan('srm.receipt.write');
   const canInstall = useCan('srm.issues.installer');
@@ -168,7 +182,14 @@ export default function IssueRequestsPanel() {
   const visibleRequests = useMemo(() => {
     const q = search.trim().toLowerCase();
     const filtered = requests.filter((req) => {
-      if (statusFilter !== 'all' && req.status !== statusFilter) return false;
+      if (statusFilter !== 'all') {
+        // «Отгружена» — все когда-либо отгруженные (включая уже списанные после отгрузки)
+        if (statusFilter === 'shipped') {
+          if (req.status !== 'shipped' && req.status !== 'written_off') return false;
+        } else if (req.status !== statusFilter) {
+          return false;
+        }
+      }
       if (!q) return true;
       const haystack = [
         req.number,
@@ -380,7 +401,11 @@ export default function IssueRequestsPanel() {
           <div className="flex items-center gap-1 flex-wrap">
             {STATUS_FILTERS.map((f) => {
               const active = statusFilter === f.key;
-              const count = f.key === 'all' ? requests.length : statusCounts[f.key] ?? 0;
+              const count = f.key === 'all'
+                ? requests.length
+                : f.key === 'shipped'
+                ? (statusCounts.shipped ?? 0) + (statusCounts.written_off ?? 0)
+                : statusCounts[f.key] ?? 0;
               return (
                 <button
                   key={f.key}
@@ -388,9 +413,9 @@ export default function IssueRequestsPanel() {
                   onClick={() => setStatusFilter(f.key)}
                   className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium transition-all"
                   style={{
-                    color: active ? '#0E7490' : 'var(--text-secondary)',
-                    backgroundColor: active ? 'rgba(14, 116, 144, 0.15)' : 'var(--bg-surface-2)',
-                    border: active ? '2px solid #0E7490' : '2px solid transparent',
+                    color: active ? accentColor : 'var(--text-secondary)',
+                    backgroundColor: active ? hexToRgba(accentColor, 0.14) : 'var(--bg-surface-2)',
+                    border: active ? `2px solid ${accentColor}` : '2px solid transparent',
                   }}
                 >
                   {f.label}
@@ -503,6 +528,7 @@ export default function IssueRequestsPanel() {
                         style={{ backgroundColor: 'var(--brand-iris)', color: '#fff' }}
                       >
                         {action.target === 'issued' && <CheckCircle2 size={13} />}
+                        {action.target === 'packed' && <Package size={13} />}
                         {action.target === 'shipped' && <Truck size={13} />}
                         {action.target === 'written_off' && <Archive size={13} />}
                         {action.target === 'picking' && <ClipboardList size={13} />}

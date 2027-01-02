@@ -141,7 +141,7 @@ class Settings(BaseSettings):
     SAML_IDP_CERT: Optional[str] = None
 
     @property
-    def SSO_ENABLED(self) -> bool:
+    def sso_enabled(self) -> bool:
         """SSO считается настроенным, когда заданы все параметры IdP."""
         return all(
             [

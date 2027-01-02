@@ -82,13 +82,18 @@ async def get_dashboard(
     active_projects_result = await db.execute(active_projects_query)
     active_projects = active_projects_result.scalar() or 0
 
-    total_docs_query = select(func.count()).select_from(Document)
+    # Исключённые (is_deleted) документы не учитываем в счётчиках
+    total_docs_query = (
+        select(func.count()).select_from(Document).where(Document.is_deleted.is_(False))
+    )
     if start_date is not None:
         total_docs_query = total_docs_query.where(Document.created_at >= start_date)
     total_docs_result = await db.execute(total_docs_query)
     total_docs = total_docs_result.scalar() or 0
 
-    approved_docs_query = select(func.count()).where(Document.status == "approved")
+    approved_docs_query = select(func.count()).where(
+        Document.status == "approved", Document.is_deleted.is_(False)
+    )
     if start_date is not None:
         approved_docs_query = approved_docs_query.where(
             Document.created_at >= start_date
@@ -126,11 +131,17 @@ async def get_dashboard(
     # --- Project Scorecard ---
     # Single query for all project document stats
 
-    doc_stats_query = select(
-        Document.project_id,
-        func.count().label("total"),
-        func.sum(case((Document.status == "approved", 1), else_=0)).label("approved"),
-    ).group_by(Document.project_id)
+    doc_stats_query = (
+        select(
+            Document.project_id,
+            func.count().label("total"),
+            func.sum(case((Document.status == "approved", 1), else_=0)).label(
+                "approved"
+            ),
+        )
+        .where(Document.is_deleted.is_(False))
+        .group_by(Document.project_id)
+    )
     if start_date is not None:
         doc_stats_query = doc_stats_query.where(Document.created_at >= start_date)
     doc_stats_result = await db.execute(doc_stats_query)
@@ -193,8 +204,10 @@ async def get_dashboard(
 
     # --- Team Performance ---
     # Batch queries for team stats
-    doc_counts_query = select(Document.author_id, func.count().label("count")).group_by(
-        Document.author_id
+    doc_counts_query = (
+        select(Document.author_id, func.count().label("count"))
+        .where(Document.is_deleted.is_(False))
+        .group_by(Document.author_id)
     )
     if start_date is not None:
         doc_counts_query = doc_counts_query.where(Document.created_at >= start_date)
@@ -205,7 +218,9 @@ async def get_dashboard(
         select(Document.author_id, func.count().label("count"))
         .select_from(Remark)
         .join(Document, Remark.document_id == Document.id)
-        .where(~Remark.status.in_(["closed", "resolved"]))
+        .where(
+            ~Remark.status.in_(["closed", "resolved"]), Document.is_deleted.is_(False)
+        )
         .group_by(Document.author_id)
     )
     if start_date is not None:
@@ -347,6 +362,7 @@ async def get_kpi_tiles(
     overdue_docs_result = await db.execute(
         select(func.count()).where(
             and_(
+                Document.is_deleted.is_(False),
                 Document.status != "approved",
                 Document.created_at < datetime.now(timezone.utc) - timedelta(days=30),
             )
@@ -1224,7 +1240,9 @@ async def get_documents_by_project(
                     else_=0,
                 )
             ).label("overdue"),
-        ).group_by(Document.project_id)
+        )
+        .where(Document.is_deleted.is_(False))
+        .group_by(Document.project_id)
     )
     stats_by_project = {row.project_id: row for row in stats_result.mappings().all()}
 
@@ -1341,6 +1359,7 @@ async def get_action_items(
         select(Document)
         .where(
             and_(
+                Document.is_deleted.is_(False),
                 Document.status.in_(["in_review", "review", "pending"]),
                 Document.created_at < five_days_ago,
             )
@@ -1429,6 +1448,10 @@ async def get_action_items(
                 "category": "notification",
                 "entity_id": n.id,
                 "link": link,
+                "meta": meta,
+                "message": n.message,
+                "notification_type": n.type,
+                "created_at": n.created_at.isoformat() if n.created_at else None,
             }
         )
 

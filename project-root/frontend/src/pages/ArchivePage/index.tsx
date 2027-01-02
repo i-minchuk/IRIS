@@ -9,7 +9,7 @@ import {
 } from './api/archiveApi';
 import {
   Archive, FolderOpen, FileText, AlertTriangle, ShoppingCart, Users,
-  ListChecks, History, ChevronLeft, FileSignature, Send, Package,
+  ListChecks, History, ChevronLeft, ChevronUp, FileSignature, Send, Package,
 } from 'lucide-react';
 import { useAuthStore } from '@/features/auth/store/authStore';
 import { canSeeTenders } from '@/shared/constants/tenderVisibility';
@@ -286,7 +286,7 @@ const ArchivePage: React.FC = () => {
   );
 };
 
-const ProjectDetail: React.FC<{ project: YearArchiveProject; onBack: () => void }> = ({ project, onBack }) => {
+export const ProjectDetail: React.FC<{ project: YearArchiveProject; onBack: () => void }> = ({ project, onBack }) => {
   // Тендеры в архиве — только для ролей, которым тендеры видны вообще
   const canTenders = canSeeTenders(useAuthStore.getState().user?.role);
   return (
@@ -299,7 +299,15 @@ const ProjectDetail: React.FC<{ project: YearArchiveProject; onBack: () => void 
       <ChevronLeft size={16} /> К списку проектов
     </button>
 
-    <div className="rounded-xl p-4" style={{ background: 'var(--iris-bg-surface)', border: '1px solid var(--iris-border-default)' }}>
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onBack}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onBack(); } }}
+      className="rounded-xl p-4 cursor-pointer transition-colors hover:opacity-95"
+      style={{ background: 'var(--iris-bg-surface)', border: '1px solid var(--iris-border-default)' }}
+      title="Нажмите на карточку проекта, чтобы свернуть развёрнутые данные"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="text-xs" style={{ color: 'var(--iris-text-muted)' }}>{project.code}</div>
@@ -309,9 +317,12 @@ const ProjectDetail: React.FC<{ project: YearArchiveProject; onBack: () => void 
             {project.planned_finish && <> · Плановая готовность {fmtDate(project.planned_finish)}</>}
           </div>
         </div>
-        <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: 'var(--iris-bg-app)', color: 'var(--iris-text-secondary)' }}>
-          {PROJECT_STATUS[project.status] || project.status}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ background: 'var(--iris-bg-app)', color: 'var(--iris-text-secondary)' }}>
+            {PROJECT_STATUS[project.status] || project.status}
+          </span>
+          <ChevronUp size={16} style={{ color: 'var(--iris-text-muted)' }} />
+        </div>
       </div>
     </div>
 

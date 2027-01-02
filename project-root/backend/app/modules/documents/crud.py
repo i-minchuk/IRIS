@@ -60,7 +60,7 @@ async def get_documents(
     if filters:
         query = query.where(and_(*filters))
 
-    query = query.offset(skip).limit(limit)
+    query = query.order_by(Document.id.desc()).offset(skip).limit(limit)
     result = await db.execute(query)
     return result.scalars().all()
 

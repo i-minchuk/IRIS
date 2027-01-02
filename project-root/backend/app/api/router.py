@@ -3,12 +3,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.api.v1.endpoints import archive as archive_router
 from app.core.config import settings
 from app.core.permissions import has_permission, require_permission
-from app.modules.auth.deps import get_current_active_user
-from app.modules.auth.models import User
 from app.modules.ai.router import router as ai_chatbot_router
 from app.modules.analytics import router as analytics_router
 from app.modules.audit import router as audit_router
 from app.modules.auth import router as auth_router
+from app.modules.auth.deps import get_current_active_user
+from app.modules.auth.models import User
 from app.modules.calendar import router as calendar_router
 from app.modules.chat import router as chat_router
 from app.modules.collaboration import router as collaboration_router
@@ -22,10 +22,10 @@ from app.modules.production.router import router as production_router
 from app.modules.projects import router as projects_router
 from app.modules.references.router import router as references_router
 from app.modules.releases.router import router as releases_router
-from app.modules.search.router import router as search_router
 from app.modules.remarks import router as remarks_router
 from app.modules.reports import router as reports_router
 from app.modules.resources import router as resources_router
+from app.modules.search.router import router as search_router
 from app.modules.srm.router import router as srm_router
 from app.modules.support.router import router as support_router
 from app.modules.tasks import router as tasks_router
@@ -170,7 +170,11 @@ api_router.include_router(
 api_router.include_router(
     support_router, prefix=f"{settings.API_V1_STR}/support", tags=["Support"]
 )
-async def _require_srm_access(current_user: User = Depends(get_current_active_user)) -> User:
+
+
+async def _require_srm_access(
+    current_user: User = Depends(get_current_active_user),
+) -> User:
     """Доступ к SRM: полный — с srm.read; заявки на выдачу — у ПТО/кладовщика/монтажника."""
     if (
         has_permission(current_user, "srm.read")

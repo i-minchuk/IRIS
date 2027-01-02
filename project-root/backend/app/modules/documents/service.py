@@ -122,6 +122,23 @@ class DocumentService:
                 "full_name": doc.locked_by.full_name or doc.locked_by.email,
             }
 
+        from sqlalchemy import select as _select
+
+        project_name = None
+        if doc.project_id:
+            from app.modules.projects.models import Project as _Project
+
+            project_name = await self.db.scalar(
+                _select(_Project.name).where(_Project.id == doc.project_id)
+            )
+        author_name = None
+        if doc.author_id:
+            from app.modules.auth.models import User as _Author
+
+            _author = await self.db.get(_Author, doc.author_id)
+            if _author is not None:
+                author_name = _author.full_name or _author.username or _author.email
+
         return {
             "id": doc.id,
             "number": doc.number,
@@ -129,6 +146,9 @@ class DocumentService:
             "doc_type": doc.doc_type,
             "status": doc.status,
             "discipline": doc.discipline,
+            "project_id": doc.project_id,
+            "project": project_name,
+            "author_name": author_name,
             "crs_code": doc.crs_code,
             "crs_approved_date": doc.crs_approved_date.isoformat()
             if doc.crs_approved_date
@@ -253,6 +273,32 @@ class DocumentService:
             data["kit_id"] = None
             data["section_id"] = None
         doc = await self.doc_repo.update(doc, data)
+
+        # Автоматическая запись в модуль «Архив» при переводе документа в архив
+        if data.get("status") == "archived" and doc.project_id:
+            try:
+                from uuid import uuid4 as _uuid4
+
+                from app.models.archive import ArchiveEntry as _ArchiveEntry
+
+                self.db.add(
+                    _ArchiveEntry(
+                        project_id=doc.project_id,
+                        entry_type="document",
+                        source_table="documents",
+                        source_id=_uuid4(),
+                        title=f"Документ «{doc.name}» перемещён в архив",
+                        description=f"Шифр: {doc.number or '—'}",
+                        author_id=actor_id,
+                        occurred_at=datetime.now(timezone.utc),
+                        tags=["archive"],
+                    )
+                )
+                await self.db.commit()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "Failed to create archive entry for doc %s: %s", doc.id, exc
+                )
 
         # Gamification: award XP/points when document is approved.
         # Bonus points are given for speed (approved before planned deadline)
@@ -426,6 +472,27 @@ class DocumentService:
             user = await self.db.get(User, uid)
             if user is None:
                 continue
+            # Не дублируем непрочитанное уведомление о том же документе
+            # (повторный вызов при передаче цепочки следующему согласующему).
+            try:
+                from sqlalchemy import select as _sel
+
+                from app.modules.gamification.models import Notification as _Notif
+
+                _dup = await self.db.scalar(
+                    _sel(_Notif.id)
+                    .where(
+                        _Notif.user_id == user.id,
+                        _Notif.type == notif_type,
+                        _Notif.is_read.is_(False),
+                        _Notif.title == f"Документ на согласовании: {title_doc}",
+                    )
+                    .limit(1)
+                )
+                if _dup:
+                    continue
+            except Exception:  # noqa: BLE001
+                pass
             try:
                 await self.notif_repo.create_and_notify(
                     user_id=user.id,
@@ -459,6 +526,11 @@ class DocumentService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Cannot copy an excluded document",
             )
+        # Копия — новый черновик: историю согласований исходного документа
+        # не переносим (иначе в цепочке согласования всплывают чужие/устаревшие
+        # согласования и «Согласовано N из M»).
+        copy_content = dict(doc.content) if isinstance(doc.content, dict) else {}
+        copy_content.pop("approvals", None)
         new_doc = await self.doc_repo.create(
             {
                 "project_id": doc.project_id,
@@ -470,7 +542,7 @@ class DocumentService:
                 "doc_type": doc.doc_type,
                 "status": "draft",
                 "author_id": user_id,
-                "content": doc.content,
+                "content": copy_content,
                 "variables_snapshot": doc.variables_snapshot,
                 "assignee_ids": doc.assignee_ids or [],
                 "standard_ids": doc.standard_ids or [],
@@ -694,9 +766,7 @@ class DocumentService:
                 comment=f"Загружен файл документа: {file_name}",
             )
         except Exception as exc:  # noqa: BLE001
-            logger.warning(
-                "Gamification award failed for doc %s: %s", document_id, exc
-            )
+            logger.warning("Gamification award failed for doc %s: %s", document_id, exc)
 
         return {
             "document_id": document_id,
@@ -779,6 +849,112 @@ class DocumentService:
             "document_id": doc.id,
             "status": doc.status,
             "workflow_id": workflow.id,
+        }
+
+    async def decide_crs_stage(
+        self,
+        document_id: int,
+        workflow_id: int,
+        user_id: int,
+        approve: bool,
+        comment: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Согласовать/отклонить текущий этап CRS-маршрута утверждения.
+
+        При утверждении последнего этапа документ переходит в crs_approved,
+        при отклонении — возвращается в draft. Устранён «тупик» submit-for-approval,
+        когда этапы approval_stages создавались, но согласовать их было нечем.
+        """
+        from sqlalchemy import select
+
+        from app.modules.auth.models import User
+        from app.modules.documents.models import ApprovalStage, ApprovalWorkflow
+
+        doc = await self.doc_repo.get_by_id(document_id)
+        if not doc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Document not found"
+            )
+        wf = await self.db.get(ApprovalWorkflow, workflow_id)
+        if not wf or wf.document_id != document_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Approval workflow not found",
+            )
+        if wf.status != "in_progress":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Маршрут утверждения уже завершён (статус: {wf.status})",
+            )
+        result = await self.db.execute(
+            select(ApprovalStage)
+            .where(ApprovalStage.workflow_id == workflow_id)
+            .order_by(ApprovalStage.sort_order, ApprovalStage.id)
+        )
+        stages = list(result.scalars().all())
+        current = next((s for s in stages if s.status == "in_progress"), None) or next(
+            (s for s in stages if s.status == "pending"), None
+        )
+        if current is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="В маршруте нет активных этапов",
+            )
+        now = datetime.now(timezone.utc)
+        actor = await self.db.get(User, user_id)
+        actor_name = (
+            (actor.full_name or actor.username or actor.email) if actor else None
+        ) or f"Пользователь #{user_id}"
+        if current.status == "pending":
+            current.status = "in_progress"
+            current.started_at = current.started_at or now
+        if comment:
+            current.comments = comment
+
+        if not approve:
+            current.status = "rejected"
+            current.completed_at = now
+            wf.status = "rejected"
+            wf.completed_at = now
+            doc = await self.doc_repo.update(doc, {"status": "draft"})
+            await self.db.commit()
+            return {
+                "document_id": doc.id,
+                "workflow_id": wf.id,
+                "workflow_status": wf.status,
+                "document_status": doc.status,
+                "stage": current.stage_id,
+                "approved": False,
+            }
+
+        current.status = "approved"
+        current.completed_at = now
+        nxt = next((s for s in stages if s.status == "pending"), None)
+        if nxt:
+            nxt.status = "in_progress"
+            nxt.started_at = now
+            doc_status = doc.status
+        else:
+            wf.status = "completed"
+            wf.completed_at = now
+            doc = await self.doc_repo.update(
+                doc,
+                {
+                    "status": "crs_approved",
+                    "crs_approved_date": now,
+                    "crs_approved_by": actor_name,
+                },
+            )
+            doc_status = doc.status
+        await self.db.commit()
+        return {
+            "document_id": doc.id,
+            "workflow_id": wf.id,
+            "workflow_status": wf.status,
+            "document_status": doc_status,
+            "stage": current.stage_id,
+            "next_stage": nxt.stage_id if nxt else None,
+            "approved": True,
         }
 
     async def submit_for_review(self, document_id: int, user_id: int) -> Dict[str, Any]:

@@ -1,7 +1,5 @@
 """API чата: контакты, история переписки, отправка, непрочитанные."""
 
-from typing import Optional
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +22,9 @@ def _display_name(user: User) -> str:
     return user.full_name or user.username or user.email or f"Пользователь #{user.id}"
 
 
-def _message_schema(msg: ChatMessage, sender: User, recipient: User) -> ChatMessageResponse:
+def _message_schema(
+    msg: ChatMessage, sender: User, recipient: User
+) -> ChatMessageResponse:
     return ChatMessageResponse(
         id=msg.id,
         sender_id=msg.sender_id,
@@ -50,7 +50,9 @@ async def list_contacts(
 
     unread_result = await db.execute(
         select(ChatMessage.sender_id, func.count(ChatMessage.id))
-        .where(ChatMessage.recipient_id == current_user.id, ChatMessage.is_read.is_(False))
+        .where(
+            ChatMessage.recipient_id == current_user.id, ChatMessage.is_read.is_(False)
+        )
         .group_by(ChatMessage.sender_id)
     )
     unread_map = {row[0]: row[1] for row in unread_result.all()}
@@ -168,7 +170,9 @@ async def unread_summary(
     """Счётчики непрочитанных сообщений по отправителям (для бейджей)."""
     result = await db.execute(
         select(ChatMessage.sender_id, func.count(ChatMessage.id))
-        .where(ChatMessage.recipient_id == current_user.id, ChatMessage.is_read.is_(False))
+        .where(
+            ChatMessage.recipient_id == current_user.id, ChatMessage.is_read.is_(False)
+        )
         .group_by(ChatMessage.sender_id)
     )
     return [

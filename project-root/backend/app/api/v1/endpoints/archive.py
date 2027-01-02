@@ -193,7 +193,11 @@ async def search_archive(
     }
 
     for entry in entries:
-        type_key = entry.entry_type.value if hasattr(entry.entry_type, "value") else entry.entry_type
+        type_key = (
+            entry.entry_type.value
+            if hasattr(entry.entry_type, "value")
+            else entry.entry_type
+        )
         facets["by_type"][type_key] = facets["by_type"].get(type_key, 0) + 1
 
     total = len(entries) + len(materials) + len(constructions)
@@ -446,7 +450,9 @@ async def export_archive(
         ws.append(
             [
                 str(entry.id),
-                entry.entry_type.value,
+                entry.entry_type.value
+                if hasattr(entry.entry_type, "value")
+                else entry.entry_type,
                 entry.title,
                 entry.description or "",
                 entry.occurred_at.strftime("%Y-%m-%d %H:%M")
@@ -482,7 +488,7 @@ async def get_timeline(
 ):
     """Хронология проекта"""
     query = select(ArchiveEntry).where(
-        ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted is False
+        ArchiveEntry.project_id == project_id, ArchiveEntry.is_deleted.is_(False)
     )
 
     if date_from:
@@ -493,7 +499,7 @@ async def get_timeline(
     query = query.order_by(ArchiveEntry.occurred_at.desc()).limit(limit)
 
     result = await db.execute(query)
-    entries = result.scalars().all()
+    entries = result.unique().scalars().all()
 
     events = []
     for entry in entries:
@@ -556,9 +562,7 @@ async def list_archive_years(
             y = t.created_at.year if t.created_at else None
             if not y:
                 continue
-            years.setdefault(
-                y, {"year": y, "projects_count": 0, "tenders_count": 0}
-            )
+            years.setdefault(y, {"year": y, "projects_count": 0, "tenders_count": 0})
             years[y]["tenders_count"] += 1
 
     return sorted(years.values(), key=lambda x: x["year"], reverse=True)
@@ -619,11 +623,7 @@ async def get_year_archive(
     # Тендеры — только для ролей с tenders.read: остальным они в интерфейсе не видны.
     if has_permission(current_user, "tenders.read"):
         tenders = (
-            (
-                await db.execute(
-                    select(Tender).where(Tender.project_id.in_(project_ids))
-                )
-            )
+            (await db.execute(select(Tender).where(Tender.project_id.in_(project_ids))))
             .scalars()
             .all()
         )
@@ -635,7 +635,14 @@ async def get_year_archive(
         .all()
     )
     documents = (
-        (await db.execute(select(Document).where(Document.project_id.in_(project_ids))))
+        (
+            await db.execute(
+                select(Document).where(
+                    Document.project_id.in_(project_ids),
+                    Document.is_deleted.is_(False),
+                )
+            )
+        )
         .scalars()
         .all()
     )

@@ -1,7 +1,6 @@
 # app/modules/notifications/router.py
 import logging
 from datetime import date, datetime, timedelta, timezone
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -62,9 +61,7 @@ async def _ensure_due_soon_notifications(
         notified: set[tuple] = set()
         for n in result.scalars().all():
             meta = n.meta or {}
-            notified.add(
-                (meta.get("source"), meta.get("source_id"), meta.get("due"))
-            )
+            notified.add((meta.get("source"), meta.get("source_id"), meta.get("due")))
 
         async def push(
             source: str,
@@ -120,9 +117,7 @@ async def _ensure_due_soon_notifications(
         # 2. События календаря (инвентаризации, приёмки и др.) —
         #    срок = конец периода (end_date) или дата события
         cal_result = await db.execute(
-            select(CalendarEventModel).where(
-                CalendarEventModel.user_id == user.id
-            )
+            select(CalendarEventModel).where(CalendarEventModel.user_id == user.id)
         )
         for event in cal_result.scalars().all():
             effective_end = event.end_date or event.date

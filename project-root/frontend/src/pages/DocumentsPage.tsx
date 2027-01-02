@@ -20,7 +20,7 @@ import apiClient from '@/shared/api/client';
 import { getLeaderboard } from '@/features/gamification/api/gamification';
 import RemarksPage from '@/pages/RemarksPage';
 import { getRemarks, createRemark } from '@/features/remarks/api/remarks';
-import { getDocuments, getDocument, uploadDocumentFile, downloadRevisionFile, approveDocument, getApprovalFeed, getActionTaskStatuses, setActionTaskStatus, updateDocument, copyDocument, deleteDocument, type ApprovalFeedItem, type DocumentItem, type ActionTaskStatus } from '@/features/documents/api/documents';
+import { getAllDocuments, getDocument, uploadDocumentFile, downloadRevisionFile, approveDocument, getApprovalFeed, getActionTaskStatuses, setActionTaskStatus, updateDocument, copyDocument, deleteDocument, type ApprovalFeedItem, type DocumentItem, type ActionTaskStatus } from '@/features/documents/api/documents';
 import ViewerContainer from '@/components/viewers/ViewerContainer';
 import { getProjects, updateProject, deleteProject, archiveProject } from '@/features/projects/api/projects';
 import { useCan } from '@/lib/useCan';
@@ -137,7 +137,8 @@ function mapDocType(value?: string): DocType {
 function mapDocStatus(value?: string): DocStatus {
   const v = (value || '').toLowerCase();
   if (v === 'draft' || v === 'approved' || v === 'confirmed' || v === 'archived') return v;
-  if (v === 'review' || v === 'in_review' || v === 'on_review' || v === 'in_progress') return 'review';
+  if (v === 'crs_approved') return 'approved';
+  if (v === 'review' || v === 'in_review' || v === 'on_review' || v === 'in_progress' || v === 'crs_pending') return 'review';
   return 'draft';
 }
 
@@ -475,14 +476,22 @@ function RegistryView() {
     setDocsLoading(true);
     try {
       const [apiDocs, projectsData, leaderboard] = await Promise.all([
-        getDocuments().catch(() => [] as DocumentItem[]),
+        getAllDocuments().catch(() => [] as DocumentItem[]),
         can('projects.read') ? getProjects().catch(() => [] as ProjectListItem[]) : Promise.resolve([] as ProjectListItem[]),
         getLeaderboard().catch(() => [] as LeaderboardEntry[]),
       ]);
       const projectsList = extractItems<ProjectListItem>(projectsData);
       const projectNamesMap = new Map(projectsList.map(p => [p.id, p.name]));
+      // Архивные проекты и их документы скрыты из раздела «Документы» (см. «Портфель → Архив»)
+      const archivedProjectIds = new Set(
+        projectsList.filter(p => p.status === 'archived').map(p => p.id),
+      );
       setAllProjects(projectsList);
-      setDocs(extractItems<DocumentItem>(apiDocs).map(d => mapApiDocument(d, projectNamesMap.get(d.project_id) || (d.project_id ? `Проект #${d.project_id}` : '—'))));
+      setDocs(
+        extractItems<DocumentItem>(apiDocs)
+          .filter(d => !archivedProjectIds.has(d.project_id))
+          .map(d => mapApiDocument(d, projectNamesMap.get(d.project_id) || (d.project_id ? `Проект #${d.project_id}` : '—'))),
+      );
       setEmployees(extractItems<LeaderboardEntry>(leaderboard).map((l, i) => ({
         id: String(l.user_id),
         name: l.full_name,
@@ -873,6 +882,9 @@ function RegistryView() {
       await archiveProject(proj.id, archiveReason.trim() || undefined);
       toast.success(`Проект «${archiveProjectName}» перемещён в архив`);
       if (selectedProject === archiveProjectName) setSelectedProject(null);
+      // Сразу скрываем архивный проект и его документы из «Документов»
+      setAllProjects(prev => prev.map(p => (p.name === archiveProjectName ? { ...p, status: 'archived' } : p)));
+      setDocs(prev => prev.filter(d => d.project !== archiveProjectName));
       setArchiveProjectName(null);
       setArchiveReason('');
       await loadData();
@@ -1729,11 +1741,13 @@ function RegistryView() {
                     onClick={() => void handlePasteDoc(contextMenu.projectName)}
                   />
                 )}
-                <ContextMenuItem
-                  icon={<Archive size={13} />}
-                  label="Переместить в архив"
-                  onClick={() => handleArchiveProject(contextMenu.projectName)}
-                />
+                {can('projects.archive') && (
+                  <ContextMenuItem
+                    icon={<Archive size={13} />}
+                    label="Переместить в архив"
+                    onClick={() => handleArchiveProject(contextMenu.projectName)}
+                  />
+                )}
                 <ContextMenuItem
                   icon={<Trash2 size={13} />}
                   label="Удалить"
@@ -2144,7 +2158,7 @@ function WorkflowView() {
     Promise.all([
       can('remarks.read') ? getRemarks({ page: 1, page_size: 50 }).catch(() => null) : Promise.resolve(null),
       can('workflow.read') ? getApprovalFeed().catch(() => [] as ApprovalFeedItem[]) : Promise.resolve([] as ApprovalFeedItem[]),
-      getDocuments().catch(() => [] as DocumentItem[]),
+      getAllDocuments().catch(() => [] as DocumentItem[]),
       can('projects.read') ? getProjects().catch(() => [] as { id: number; name: string; status?: string }[]) : Promise.resolve([] as { id: number; name: string; status?: string }[]),
       getActionTaskStatuses().catch(() => ({}) as Record<string, ActionTaskStatus>),
       can('analytics.read') ? apiClient.get('/analytics/escalations').then(r => r.data).catch(() => null) : Promise.resolve(null),

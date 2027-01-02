@@ -269,9 +269,7 @@ class InvoiceItem(Base):
 
     invoice: Mapped["Invoice"] = relationship(back_populates="items")
 
-    __table_args__ = (
-        Index("ix_srm_invoice_items_invoice_id", "invoice_id"),
-    )
+    __table_args__ = (Index("ix_srm_invoice_items_invoice_id", "invoice_id"),)
 
 
 class IssueRequest(Base):
@@ -293,7 +291,7 @@ class IssueRequest(Base):
     assignee_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(
         String(50), default="submitted"
-    )  # submitted, picking, issued, accepted, shipped, written_off, cancelled
+    )  # submitted, picking, issued, accepted, packed, shipped, written_off, cancelled
     comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_by_name: Mapped[str] = mapped_column(String(255))
@@ -373,9 +371,7 @@ class StockMove(Base):
     )
     change: Mapped[float] = mapped_column(Numeric(15, 3))  # +приход / -списание
     balance_after: Mapped[float] = mapped_column(Numeric(15, 3))
-    reason: Mapped[str] = mapped_column(
-        String(50)
-    )  # create, receipt, issue, adjust
+    reason: Mapped[str] = mapped_column(String(50))  # create, receipt, issue, adjust
     request_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("srm_issue_requests.id", ondelete="SET NULL"), nullable=True
     )
@@ -449,7 +445,9 @@ class ReturnRequest(Base):
     # Проект из заявки на выдачу (для истории «выдано -> возвращено» у ПТО)
     project_id: Mapped[Optional[int]] = mapped_column(nullable=True)
     project_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # брак, остаток, ...
+    reason: Mapped[Optional[str]] = mapped_column(
+        Text, nullable=True
+    )  # брак, остаток, ...
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=datetime.utcnow
     )

@@ -230,6 +230,7 @@ class TenderDetail(BaseModel):
 
     id: int
     kp_number: Optional[str] = None
+    project_id: Optional[int] = None
     name: str
     customer_name: str
     project_type: str

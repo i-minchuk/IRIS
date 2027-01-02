@@ -68,6 +68,8 @@ class DocumentRepository:
             "discipline",
             "standard_ids",
             "assignee_ids",
+            "crs_approved_date",
+            "crs_approved_by",
         }
         for key, value in data.items():
             if key in allowed:
@@ -182,6 +184,8 @@ class ApprovalWorkflowRepository:
                 assigned_to_id=stage_data.get("assigned_to_id"),
                 sla_hours=stage_data.get("sla_hours"),
                 sort_order=idx,
+                status="in_progress" if idx == 0 else "pending",
+                started_at=datetime.now(timezone.utc) if idx == 0 else None,
             )
             self.db.add(stage)
 
