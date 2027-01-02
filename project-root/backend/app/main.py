@@ -164,8 +164,21 @@ async def lifespan(app: FastAPI):
     await redis_pubsub.connect()
 
     # Загружаем OpenAI API ключ из БД (если он не задан через env).
-    async with AsyncSessionLocal() as session:
-        await load_openai_api_key_into_settings(session)
+    # Одноразовый движок с NullPool (как в ensure_schema): соединение не
+    # попадает в общий пул, иначе в pytest TestClient на новом event loop
+    # получает «Event loop is closed» с asyncpg.
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    key_engine = create_async_engine(settings.DATABASE_URL, poolclass=NullPool)
+    try:
+        key_sessions = async_sessionmaker(
+            key_engine, class_=AsyncSession, expire_on_commit=False
+        )
+        async with key_sessions() as session:
+            await load_openai_api_key_into_settings(session)
+    finally:
+        await key_engine.dispose()
 
     # Демо-сид строго только в demo-режиме: двойная проверка режима и флага,
     # плюс проверка целевой БД внутри seed_demo_data().
