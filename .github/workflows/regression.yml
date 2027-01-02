@@ -12,7 +12,9 @@ on:
 
 jobs:
   regression:
-    runs-on: ubuntu-latest
+    # Playwright из lockfile не поддерживает ubuntu-26.04 (ubuntu-latest):
+    # фиксируем LTS-образ раннера 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     env:
